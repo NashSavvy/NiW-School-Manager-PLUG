@@ -430,7 +430,7 @@ export default function Register() {
             <div className="form-grid">
               <div className="field-preview"><label htmlFor="headOfSchoolFullName">Headteacher / Head of School <i>*</i></label><input id="headOfSchoolFullName" value={form.headOfSchoolFullName} onChange={(event) => update('headOfSchoolFullName', event.target.value)} placeholder="Full name" />{fieldError('headOfSchoolFullName')}</div>
               <div className="field-preview"><label htmlFor="headOfSchoolPosition">Position / designation <i>*</i></label><input id="headOfSchoolPosition" value={form.headOfSchoolPosition} onChange={(event) => update('headOfSchoolPosition', event.target.value)} placeholder="e.g. Headteacher" />{fieldError('headOfSchoolPosition')}</div>
-              <div className="field-preview field-preview--wide"><label htmlFor="headOfSchoolPhone">Head of school telephone <span>Optional</span></label><input id="headOfSchoolPhone" type="tel" value={form.headOfSchoolPhone} onChange={(event) => update('headOfSchoolPhone', event.target.value)} placeholder="Contact number" /></div
+              <div className="field-preview field-preview--wide"><label htmlFor="headOfSchoolPhone">Head of school telephone <span>Optional</span></label><input id="headOfSchoolPhone" type="tel" value={form.headOfSchoolPhone} onChange={(event) => update('headOfSchoolPhone', event.target.value)} placeholder="Contact number" /></div>
 
             </div>
           </div>
