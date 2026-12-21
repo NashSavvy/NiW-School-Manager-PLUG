@@ -30,7 +30,8 @@ Configure these in Vercel Project Settings for Preview and Production as appropr
 
 ### Google Apps Script proxy (server only)
 - `NIW_APPS_SCRIPT_URL`
-- `NIW_CENTRAL_API_SHARED_SECRET` (or `NIW_PUBLIC_API_SHARED_SECRET` if intentionally shared with registration)
+- `NIW_PUBLIC_API_SHARED_SECRET` (matches Apps Script `NIW_VERCEL_SHARED_SECRET`).
+- Optional `NIW_CENTRAL_API_SHARED_SECRET` (matches Apps Script `NIW_CENTRAL_API_SHARED_SECRET`; if omitted, central API uses the public secret).
 
 ### GhanaPostGPS provider (server only)
 - `GHANAPOSTGPS_RESOLVE_URL`
