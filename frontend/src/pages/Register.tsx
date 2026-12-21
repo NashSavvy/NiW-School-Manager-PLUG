@@ -432,3 +432,27 @@ export default function Register() {
               <div className="field-preview"><label htmlFor="headOfSchoolFullName">Headteacher / Head of School <i>*</i></label><input id="headOfSchoolFullName" value={form.headOfSchoolFullName} onChange={(event) => update('headOfSchoolFullName', event.target.value)} placeholder="Full name" />{fieldError('headOfSchoolFullName')}</div>
               <div className="field-preview"><label htmlFor="headOfSchoolPosition">Position / designation <i>*</i></label><input id="headOfSchoolPosition" value={form.headOfSchoolPosition} onChange={(event) => update('headOfSchoolPosition', event.target.value)} placeholder="e.g. Headteacher" />{fieldError('headOfSchoolPosition')}</div>
               <div className="field-preview field-preview--wide"><label htmlFor="headOfSchoolPhone">Head of school telephone <span>Optional</span></label><input id="headOfSchoolPhone" type="tel" value={form.headOfSchoolPhone} onChange={(event) => update('headOfSchoolPhone', event.target.value)} placeholder="Contact number" /></div
+
+            </div>
+          </div>
+        )}
+
+        {step === 3 && (
+          <div className="form-step">
+            <div className="form-section-heading"><span>04</span><div><h2>Applicant details</h2><p>Provide your details and confirm your authority to submit this application.</p></div></div>
+            <div className="form-grid">
+              <div className="field-preview"><label htmlFor="applicantFullName">Your full name <i>*</i></label><input id="applicantFullName" autoComplete="name" value={form.applicantFullName} onChange={(event) => update('applicantFullName', event.target.value)} placeholder="Full name" />{fieldError('applicantFullName')}</div>
+              <div className="field-preview"><label htmlFor="applicantPosition">Your position <i>*</i></label><input id="applicantPosition" value={form.applicantPosition} onChange={(event) => update('applicantPosition', event.target.value)} placeholder="e.g. Proprietor" />{fieldError('applicantPosition')}</div>
+              <div className="field-preview"><label htmlFor="applicantEmail">Your email <i>*</i></label><input id="applicantEmail" type="email" autoComplete="email" value={form.applicantEmail} onChange={(event) => update('applicantEmail', event.target.value)} placeholder="you@example.com" />{fieldError('applicantEmail')}</div>
+              <div className="field-preview"><label htmlFor="applicantPhone">Your telephone <i>*</i></label><input id="applicantPhone" type="tel" autoComplete="tel" value={form.applicantPhone} onChange={(event) => update('applicantPhone', event.target.value)} placeholder="Your contact number" />{fieldError('applicantPhone')}</div>
+              <div className="field-preview field-preview--wide"><label htmlFor="relationshipToSchool">Relationship to the school <i>*</i></label><select id="relationshipToSchool" value={form.relationshipToSchool} onChange={(event) => update('relationshipToSchool', event.target.value as ApplicantRelationship | '')}><option value="">Select your relationship</option>{Object.entries(APPLICANT_RELATIONSHIPS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>{fieldError('relationshipToSchool')}</div>
+            </div>
+            <div className="form-subsection-heading">School capacity <span>Optional, but helpful</span></div>
+            <div className="form-grid">
+              <div className="field-preview"><label htmlFor="learnerPopulationEstimate">Estimated learner population</label><input id="learnerPopulationEstimate" type="number" min="0" value={form.learnerPopulationEstimate} onChange={(event) => update('learnerPopulationEstimate', event.target.value)} placeholder="e.g. 250" />{fieldError('learnerPopulationEstimate')}</div>
+              <div className="field-preview"><label htmlFor="teacherPopulationEstimate">Estimated teacher population</label><input id="teacherPopulationEstimate" type="number" min="0" value={form.teacherPopulationEstimate} onChange={(event) => update('teacherPopulationEstimate', event.target.value)} placeholder="e.g. 18" />{fieldError('teacherPopulationEstimate')}</div>
+              <div className="field-preview field-preview--wide"><label htmlFor="classLevels">Classes currently offered <span>Optional</span></label><input id="classLevels" value={form.classLevels} onChange={(event) => update('classLevels', event.target.value)} placeholder="e.g. Nursery 1, KG 1, Basic 1, Basic 2" /><small className="field-help">Separate class names with commas.</small></div>
+              <div className="field-preview field-preview--wide"><label htmlFor="academicCalendarNotes">Academic calendar notes <span>Optional</span></label><textarea id="academicCalendarNotes" rows={2} value={form.academicCalendarNotes} onChange={(event) => update('academicCalendarNotes', event.target.value)} placeholder="Any relevant information about the school's academic calendar" /></div>
+            </div>
+            <div className="declaration-box">
+              <label className="declaration-check"><input type="checkbox" checked={form.authorityDeclarationAccepted} onChange={(event) => update('authorityDeclarationAccepted', event.target.checked)} /><span>I confirm that I am authorised to submit this application on behalf of the school. <i>*</i></span></label>
