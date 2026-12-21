@@ -12,8 +12,31 @@ Deploy from the repository root, `NashSavvy/NiW-School-Manager-PLUG`.
 | Production branch | `main` |
 | Node.js | 22.x |
 
-Vercel API functions are in the repository-root `api/` folder. The React frontend is in `frontend/`.
+Vercel Functions are in the repository-root `api/` directory. The React frontend is in `frontend/`. The `vercel.json` file rewrites the public paths, including nested `/control-centre/*` routes, to the SPA entry point without intercepting the `/api/*` functions.
 
-Set the server-only environment variables listed in `docs/registration-module.md` before enabling live submissions or GPS resolution. Never expose the Apps Script URL, HMAC secret or provider key through a `VITE_` variable.
+## Required environment variables
 
-Apps Script is deployed separately as a Google Apps Script Web App. Vercel hosts the frontend and same-origin API proxy functions; it does not host the Apps Script runtime or Google Sheets.
+Configure these in Vercel Project Settings for Preview and Production as appropriate:
+
+### Firebase public web config
+- `VITE_FIREBASE_API_KEY`
+- `VITE_FIREBASE_AUTH_DOMAIN`
+- `VITE_FIREBASE_PROJECT_ID`
+- `VITE_FIREBASE_APP_ID`
+
+### Firebase Admin (server only)
+- `FIREBASE_SERVICE_ACCOUNT_JSON`
+- Optional `FIREBASE_PROJECT_ID`
+
+### Google Apps Script proxy (server only)
+- `NIW_APPS_SCRIPT_URL`
+- `NIW_CENTRAL_API_SHARED_SECRET` (or `NIW_PUBLIC_API_SHARED_SECRET` if intentionally shared with registration)
+
+### GhanaPostGPS provider (server only)
+- `GHANAPOSTGPS_RESOLVE_URL`
+- `GHANAPOSTGPS_REVERSE_URL`
+- Optional provider key/header/request format.
+
+Never expose Apps Script URLs, HMAC secrets or Firebase Admin credentials through a `VITE_*` variable. Only Firebase's normal browser Web App config uses the `VITE_*` prefix.
+
+Apps Script is deployed separately as a Google Apps Script Web App, and Google Sheets/Drive remain server-side data services. See [backend-setup.md](backend-setup.md) and [central-authentication.md](central-authentication.md).
