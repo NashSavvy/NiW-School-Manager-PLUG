@@ -60,6 +60,11 @@ function jsonResponse_(payload) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+/**
+ * Verify that the request came through the same-origin Vercel API proxy.
+ * The HMAC secret is shared between Vercel Environment Variables and Apps
+ * Script Script Properties. It must never be sent to the browser.
+ */
 function verifyVercelProxySignature_(params, timestampValue, signatureValue) {
   const properties = PropertiesService.getScriptProperties();
   const secret = properties.getProperty('NIW_VERCEL_SHARED_SECRET');
@@ -75,6 +80,19 @@ function verifyVercelProxySignature_(params, timestampValue, signatureValue) {
   const expected = bytesToHex_(digest);
   if (!constantTimeEquals_(expected, String(signatureValue || '').toLowerCase())) {
     throw apiError_('INVALID_PROXY_REQUEST', 'The request could not be verified. Please try again.');
+  }
+
+  const replayLock = LockService.getScriptLock();
+  replayLock.waitLock(10000);
+  try {
+    const replayCache = CacheService.getScriptCache();
+    const replayKey = 'NIW_PROXY_REPLAY_' + sha256Hex_(String(signatureValue));
+    if (replayCache.get(replayKey)) {
+      throw apiError_('REPLAYED_PROXY_REQUEST', 'The request could not be verified. Please submit the application again.');
+    }
+    replayCache.put(replayKey, '1', 300);
+  } finally {
+    replayLock.releaseLock();
   }
 }
 
