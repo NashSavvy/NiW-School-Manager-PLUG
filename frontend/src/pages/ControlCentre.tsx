@@ -1,36 +1,49 @@
-import Brand from '../components/Brand';
+import { useEffect, useState } from 'react';
+import CentralLayout from '../components/central/CentralLayout';
+import { centralApi } from '../services/centralApi';
+import type { ApplicationListResponse, ApplicationStats, SchoolApplicationSummary } from '../domain/central';
 
-const modules = [
-  ['01', 'Overview dashboard', 'Platform-wide operational overview'],
-  ['02', 'School applications', 'Private application review and decisions'],
-  ['03', 'School directory', 'Approved school accounts and profiles'],
-  ['04', 'Workspace provisioning', 'Drive, workbook and activation records'],
-  ['05', 'NiW administration', 'Central administrator roles and permissions'],
-  ['06', 'Subscriptions and billing', 'Subscription-ready account structure'],
-  ['07', 'Platform activity', 'Administrative and security audit trail'],
-  ['08', 'System settings', 'Global platform configuration'],
-];
+const emptyStats: ApplicationStats = { total: 0, SUBMITTED: 0, UNDER_REVIEW: 0, CLARIFICATION_REQUESTED: 0, APPROVED: 0, REJECTED: 0 };
+
+function formatDate(value: string) {
+  if (!value) return '—';
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleDateString('en-GH', { day: 'numeric', month: 'short', year: 'numeric' });
+}
 
 export default function ControlCentre() {
+  const [stats, setStats] = useState<ApplicationStats>(emptyStats);
+  const [recent, setRecent] = useState<SchoolApplicationSummary[]>([]);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    centralApi<ApplicationListResponse>('/api/central/applications/list?page=1&pageSize=5')
+      .then((data) => { if (active) { setStats(data.stats || emptyStats); setRecent(data.items || []); } })
+      .catch((cause) => { if (active) setError(cause instanceof Error ? cause.message : 'Unable to load central overview.'); })
+      .finally(() => { if (active) setBusy(false); });
+    return () => { active = false; };
+  }, []);
+
   return (
-    <main className="control-preview">
-      <aside className="control-sidebar">
-        <Brand inverse />
-        <div className="control-sidebar-label">NIW CONTROL CENTRE</div>
-        <div className="sidebar-active">▦ &nbsp; Overview</div>
-        {modules.slice(1).map((item) => <div className="sidebar-item" key={item[0]}>{item[1]}</div>)}
-        <div className="sidebar-bottom">Central access only<br /><small>School administrators do not see this area.</small></div>
-      </aside>
-      <section className="control-main">
-        <header className="control-topbar"><span>Platform administration / Overview</span><span className="admin-chip">NIW CENTRAL · PREVIEW</span></header>
-        <div className="control-content">
-          <div className="control-heading"><div><div className="entry-step-label">NIW CENTRAL ADMINISTRATION</div><h1>Control Centre</h1><p>Manage school applications, accounts and independent workspaces.</p></div><span className="preview-label">FOUNDATION PREVIEW</span></div>
-          <div className="control-notice">This is a layout preview only. Central authentication, live school records and administrative actions are not connected yet.</div>
-          <div className="module-grid">
-            {modules.map((item) => <article className="module-card" key={item[0]}><span className="module-index">{item[0]}</span><h2>{item[1]}</h2><p>{item[2]}</p><span className="module-arrow">↗</span></article>)}
-          </div>
-        </div>
+    <CentralLayout title="Overview" subtitle="A central view of school applications and platform onboarding.">
+      {error && <div className="form-notice form-notice--error">{error}</div>}
+      <div className="central-stat-grid">
+        <article className="central-stat-card"><span className="central-stat-label">ALL APPLICATIONS</span><strong>{busy ? '—' : stats.total}</strong><small>Applications visible to your role</small></article>
+        <article className="central-stat-card"><span className="central-stat-label">AWAITING REVIEW</span><strong>{busy ? '—' : stats.SUBMITTED}</strong><small>Newly submitted</small></article>
+        <article className="central-stat-card"><span className="central-stat-label">UNDER REVIEW</span><strong>{busy ? '—' : stats.UNDER_REVIEW}</strong><small>Being assessed by NiW</small></article>
+        <article className="central-stat-card"><span className="central-stat-label">CLARIFICATION</span><strong>{busy ? '—' : stats.CLARIFICATION_REQUESTED}</strong><small>Further explanation recorded</small></article>
+      </div>
+      <section className="central-panel">
+        <div className="central-panel-heading"><div><h2>Recent school applications</h2><p>Private to authorised NiW central administrators.</p></div><a className="button button--outline button--small" href="/control-centre/applications">View all applications →</a></div>
+        {busy ? <div className="central-empty">Loading recent applications…</div> : recent.length === 0 ? <div className="central-empty">There are no applications available in your review scope.</div> : (
+          <div className="central-table-wrap"><table className="central-table"><thead><tr><th>School</th><th>Location</th><th>Submitted</th><th>Status</th><th /></tr></thead><tbody>
+            {recent.map((application) => <tr key={application.applicationId}><td><strong>{application.school.schoolFullName}</strong><small>{application.applicationReference}</small></td><td>{application.school.district}, {application.school.region}</td><td>{formatDate(application.submittedAt)}</td><td><span className={`application-status status-${application.status.toLowerCase()}`}>{application.status.replaceAll('_', ' ')}</span></td><td><a className="central-row-link" href={`/control-centre/applications/${encodeURIComponent(application.applicationId)}`}>Review →</a></td></tr>)}
+          </tbody></table></div>
+        )}
       </section>
-    </main>
+      <div className="central-info-strip"><span className="central-info-icon">i</span><p><strong>Confidential platform administration.</strong> School administrators and teachers cannot view this Control Centre, the application queue or other schools registered on the platform.</p></div>
+    </CentralLayout>
   );
 }
