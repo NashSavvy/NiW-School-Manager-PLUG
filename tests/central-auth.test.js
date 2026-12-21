@@ -82,6 +82,13 @@ test('requires a matching CSRF cookie and header for state-changing requests', (
     'x-niw-csrf-token': 'wrong-token',
   });
   assert.throws(() => assertCsrf(invalid), { statusCode: 403 });
+
+  const missing = request({
+    origin: 'https://niw.example.com',
+    host: 'niw.example.com',
+    'x-forwarded-proto': 'https',
+  });
+  assert.throws(() => assertCsrf(missing), { statusCode: 403 });
 });
 
 test('central session endpoint denies requests without a session cookie', async () => {
