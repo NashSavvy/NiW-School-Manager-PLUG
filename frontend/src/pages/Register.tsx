@@ -366,3 +366,39 @@ export default function Register() {
 
         <div className="registration-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
           <div className="registration-progress-track"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+          <div className="registration-progress-meta"><span>Step {step + 1} of {STEPS.length}</span><strong>{STEPS[step].title}</strong></div>
+          <div className="registration-step-labels">
+            {STEPS.map((item, index) => (
+              <button key={item.title} type="button" className={index === step ? 'step-label step-label--active' : index < step ? 'step-label step-label--complete' : 'step-label'} onClick={() => index < step && setStep(index)} disabled={index > step}>
+                <span>{index < step ? '✓' : `0${index + 1}`}</span>{item.title}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {step === 0 && (
+          <div className="form-step">
+            <div className="form-section-heading"><span>01</span><div><h2>School identity</h2><p>Enter the name and basic profile of the school.</p></div></div>
+            <div className="form-grid">
+              <div className="field-preview field-preview--wide"><label htmlFor="schoolFullName">Official school name <i>*</i></label><input id="schoolFullName" value={form.schoolFullName} onChange={(event) => update('schoolFullName', event.target.value)} placeholder="Enter the full registered or commonly used name" />{fieldError('schoolFullName')}</div>
+              <div className="field-preview"><label htmlFor="schoolShortName">Short name <span>Optional</span></label><input id="schoolShortName" value={form.schoolShortName} onChange={(event) => update('schoolShortName', event.target.value)} placeholder="e.g. BFA" /></div>
+              <div className="field-preview"><label htmlFor="yearEstablished">Year established <span>Optional</span></label><input id="yearEstablished" type="number" min="1800" max={new Date().getFullYear()} value={form.yearEstablished} onChange={(event) => update('yearEstablished', event.target.value)} placeholder="e.g. 2012" />{fieldError('yearEstablished')}</div>
+            </div>
+            <div className="field-preview field-preview--wide"><label>School category</label><div className="fixed-category"><strong>Basic School</strong><span>Initial release: Creche through Junior High School</span></div></div>
+            <div className="field-preview field-preview--wide"><label>Ownership type <i>*</i></label><div className="choice-grid choice-grid--two">
+              {OWNERSHIP_TYPES.map((ownership) => <label className={`choice-card ${form.ownershipType === ownership ? 'choice-card--selected' : ''}`} key={ownership}><input type="radio" name="ownershipType" checked={form.ownershipType === ownership} onChange={() => update('ownershipType', ownership)} /><span>{OWNERSHIP_LABELS[ownership]}</span></label>)}
+            </div>{fieldError('ownershipType')}</div>
+            <div className="field-preview field-preview--wide"><label>Education levels provided <i>*</i></label><p className="field-help">Select every level offered at this school.</p><div className="choice-grid choice-grid--two">
+              {EDUCATION_LEVELS.map((level) => <label className={`choice-card ${form.educationLevels.includes(level) ? 'choice-card--selected' : ''}`} key={level}><input type="checkbox" checked={form.educationLevels.includes(level)} onChange={(event) => update('educationLevels', event.target.checked ? [...form.educationLevels, level] : form.educationLevels.filter((item) => item !== level))} /><span>{EDUCATION_LEVEL_LABELS[level]}</span></label>)}
+            </div>{fieldError('educationLevels')}</div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="form-step">
+            <div className="form-section-heading"><span>02</span><div><h2>School location</h2><p>Provide the school address and identify its premises on the map.</p></div></div>
+            <div className="location-instruction"><strong>GhanaPostGPS address and map location</strong><p>Enter the school's digital address and resolve it automatically, or place a pin on the map. Both methods are supported. You can adjust the pin manually.</p></div>
+            <div className="field-preview field-preview--wide"><label htmlFor="ghanaPostGpsAddress">GhanaPostGPS digital address <i>*</i></label><div className="gps-input-row"><input id="ghanaPostGpsAddress" value={form.ghanaPostGpsAddress} onChange={(event) => update('ghanaPostGpsAddress', event.target.value.toUpperCase())} placeholder="e.g. GA-123-4567" autoCapitalize="characters" /><button type="button" className="button button--outline" onClick={handleResolveAddress} disabled={locationBusy}>{locationBusy ? 'Resolving…' : 'Resolve address'}</button></div>{fieldError('ghanaPostGpsAddress')}</div>
+            <SchoolLocationPicker value={form.latitude !== null && form.longitude !== null ? { latitude: form.latitude, longitude: form.longitude } : null} onChange={handleMapPinChange} />
+            <div className="manual-coordinate-panel">
+              <div className="manual-coordinate-heading"><strong>Manual coordinate entry</strong><span>Fallback if the map is unavailable</span></div>
