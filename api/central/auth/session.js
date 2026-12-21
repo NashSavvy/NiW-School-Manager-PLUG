@@ -17,7 +17,7 @@ module.exports = async function centralSession(req, res) {
       user: { uid: user.uid, email: user.email, displayName: user.displayName, role: user.role },
     });
   } catch (error) {
-    if (error.statusCode === 401) clearCentralCookies(req, res);
+    if (error.statusCode === 401 || error.statusCode === 403) clearCentralCookies(req, res);
     return res.status(error.statusCode || 401).json({ ok: false, message: error.message });
   }
 };
