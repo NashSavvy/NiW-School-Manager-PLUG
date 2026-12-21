@@ -73,6 +73,7 @@ module.exports = async function submitSchoolApplication(req, res) {
     application,
     clientIpHash,
     requestUserAgent: String(req.headers['user-agent'] || '').slice(0, 250),
+    proxyAction: 'submitSchoolApplication',
   };
   const proxyTimestamp = String(Date.now());
   const signature = createHmac('sha256', sharedSecret)

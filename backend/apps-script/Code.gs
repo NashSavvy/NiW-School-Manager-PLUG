@@ -1,14 +1,14 @@
 /**
- * NiW School Manager PLUG — Apps Script API.
+ * NiW School Manager PLUG — central Apps Script API.
  *
- * The domain service uses a repository interface. Google Sheets is the initial
- * repository adapter; application logic must not depend on sheet row numbers.
- * A later PostgreSQL/Supabase adapter can implement the same repository methods.
+ * Public requests enter through Vercel. Protected actions require a timestamped
+ * HMAC signature over the complete params object, including proxyAction. The
+ * HMAC secret is held only in Vercel server environment and Script Properties.
  */
 const NIW_APP = Object.freeze({
   NAME: 'NiW School Manager PLUG',
-  VERSION: '0.2.0',
-  ENVIRONMENT: 'initial-registration',
+  VERSION: '0.3.0',
+  ENVIRONMENT: 'central-review',
 });
 
 function doGet() {
@@ -17,7 +17,16 @@ function doGet() {
     service: NIW_APP.NAME,
     version: NIW_APP.VERSION,
     status: 'online',
-    implementedActions: ['health', 'submitSchoolApplication'],
+    implementedActions: [
+      'health',
+      'submitSchoolApplication',
+      'listSchoolApplications',
+      'getSchoolApplication',
+      'startSchoolApplicationReview',
+      'requestApplicationClarification',
+      'approveSchoolApplication',
+      'rejectSchoolApplication',
+    ],
   });
 }
 
@@ -33,15 +42,33 @@ function doPost(event) {
 
     if (action === 'health') {
       data = { service: NIW_APP.NAME, version: NIW_APP.VERSION, status: 'online' };
-    } else if (action === 'submitSchoolApplication') {
-      verifyVercelProxySignature_(params, body.proxyTimestamp, body.proxySignature);
-      data = submitSchoolApplication_(params);
     } else {
-      return jsonResponse_({
-        ok: false,
-        code: 'ACTION_NOT_IMPLEMENTED',
-        error: 'This API action is not implemented.',
-      });
+      verifyVercelProxySignature_(action, params, body.proxyTimestamp, body.proxySignature);
+      switch (action) {
+        case 'submitSchoolApplication':
+          data = submitSchoolApplication_(params);
+          break;
+        case 'listSchoolApplications':
+          data = listSchoolApplications_(params);
+          break;
+        case 'getSchoolApplication':
+          data = getSchoolApplication_(params);
+          break;
+        case 'startSchoolApplicationReview':
+          data = startSchoolApplicationReview_(params);
+          break;
+        case 'requestApplicationClarification':
+          data = requestApplicationClarification_(params);
+          break;
+        case 'approveSchoolApplication':
+          data = decideSchoolApplication_(params, 'APPROVED');
+          break;
+        case 'rejectSchoolApplication':
+          data = decideSchoolApplication_(params, 'REJECTED');
+          break;
+        default:
+          throw apiError_('ACTION_NOT_IMPLEMENTED', 'This API action is not implemented.');
+      }
     }
 
     return jsonResponse_({ ok: true, data: data });
@@ -61,14 +88,19 @@ function jsonResponse_(payload) {
 }
 
 /**
- * Verify that the request came through the same-origin Vercel API proxy.
- * The HMAC secret is shared between Vercel Environment Variables and Apps
- * Script Script Properties. It must never be sent to the browser.
+ * Verify that the request came through the Vercel server-side proxy.
+ * The action is bound to the signature using params.proxyAction.
  */
-function verifyVercelProxySignature_(params, timestampValue, signatureValue) {
+function verifyVercelProxySignature_(action, params, timestampValue, signatureValue) {
   const properties = PropertiesService.getScriptProperties();
-  const secret = properties.getProperty('NIW_VERCEL_SHARED_SECRET');
-  if (!secret) throw apiError_('SERVER_CONFIGURATION_ERROR', 'The registration service is not configured.', 'REGISTRY_NOT_CONFIGURED');
+  const secret = action === 'submitSchoolApplication'
+    ? properties.getProperty('NIW_VERCEL_SHARED_SECRET')
+    : (properties.getProperty('NIW_CENTRAL_API_SHARED_SECRET') || properties.getProperty('NIW_VERCEL_SHARED_SECRET'));
+  if (!secret) throw apiError_('SERVER_CONFIGURATION_ERROR', 'The central API is not configured.', 'REGISTRY_NOT_CONFIGURED');
+
+  if (!params || params.proxyAction !== action) {
+    throw apiError_('INVALID_PROXY_REQUEST', 'The request could not be verified.');
+  }
 
   const timestamp = Number(timestampValue);
   if (!Number.isFinite(timestamp) || Math.abs(Date.now() - timestamp) > 5 * 60 * 1000) {
@@ -88,7 +120,7 @@ function verifyVercelProxySignature_(params, timestampValue, signatureValue) {
     const replayCache = CacheService.getScriptCache();
     const replayKey = 'NIW_PROXY_REPLAY_' + sha256Hex_(String(signatureValue));
     if (replayCache.get(replayKey)) {
-      throw apiError_('REPLAYED_PROXY_REQUEST', 'The request could not be verified. Please submit the application again.');
+      throw apiError_('REPLAYED_PROXY_REQUEST', 'The request could not be verified. Please submit again.');
     }
     replayCache.put(replayKey, '1', 300);
   } finally {

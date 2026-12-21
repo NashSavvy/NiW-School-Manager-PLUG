@@ -4,8 +4,9 @@
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
   "rewrites": [
+    { "source": "/control-centre/(.*)", "destination": "/index.html" },
+    { "source": "/control-centre", "destination": "/index.html" },
     { "source": "/register", "destination": "/index.html" },
-    { "source": "/login", "destination": "/index.html" },
-    { "source": "/control-centre", "destination": "/index.html" }
+    { "source": "/login", "destination": "/index.html" }
   ]
 }

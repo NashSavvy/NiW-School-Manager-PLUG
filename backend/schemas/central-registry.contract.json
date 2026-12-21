@@ -2,18 +2,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/central-registry.schema.json",
   "title": "NiW School Manager PLUG Central Registry Contract",
-  "description": "Logical contract for the NiW-controlled registry. Sensitive credentials are held by the authentication provider, never as plaintext in Sheets.",
-  "version": "0.2.0",
+  "description": "Logical central registry contract. Firebase Authentication owns credentials; Google Sheets initially stores school applications and account metadata.",
+  "version": "0.3.0",
   "entities": {
     "SchoolApplication": {
       "required": ["applicationId", "applicationReference", "statusAccessCodeHash", "submittedAt", "status", "school", "applicant"],
       "fields": {
         "applicationId": "Opaque immutable application identifier",
+        "applicationReference": "Public non-secret application reference",
+        "statusAccessCodeHash": "SHA-256 hash of high-entropy applicant status access code; never store raw code",
         "submittedAt": "ISO-8601 timestamp",
         "status": ["SUBMITTED", "UNDER_REVIEW", "CLARIFICATION_REQUESTED", "APPROVED", "REJECTED"],
-        "reviewedBy": "NiW central user ID, nullable",
+        "reviewedBy": "NiW Firebase UID/email, nullable",
         "reviewedAt": "ISO-8601 timestamp, nullable",
-        "decisionReason": "String, required for rejection",
+        "decisionReason": "Optional decision note; required for rejection",
+        "provisioningStatus": ["", "PENDING", "QUEUED", "IN_PROGRESS", "SUCCEEDED", "FAILED"],
+        "lastReviewAction": "Action code",
+        "clarificationHistory": "Append-only list of NiW requests and future applicant replies",
         "school": {
           "schoolFullName": "Required string",
           "schoolShortName": "Optional string",
@@ -28,11 +33,10 @@
           "district": "Required string",
           "community": "Required string",
           "physicalAddress": "Required text address or directions",
-          "schoolBranding": "Crest is collected in the school portal after workspace activation, not as registration evidence",
           "location": {
             "ghanaPostGpsAddress": "Required GhanaPostGPS digital address",
-            "latitude": "Required decimal coordinate within Ghana bounds",
-            "longitude": "Required decimal coordinate within Ghana bounds",
+            "latitude": "Required coordinate within Ghana bounds",
+            "longitude": "Required coordinate within Ghana bounds",
             "locationCaptureMethod": ["GHANAPOSTGPS_RESOLVED", "MANUAL_MAP_PIN"],
             "locationResolutionStatus": ["RESOLVED", "MANUAL_CONFIRMED"]
           }
@@ -48,20 +52,27 @@
           "email": "Required email",
           "phone": "Required telephone",
           "relationshipToSchool": ["PROPRIETOR_OWNER", "HEADTEACHER_HEAD_OF_SCHOOL", "SCHOOL_ADMINISTRATOR", "AUTHORIZED_REPRESENTATIVE"],
-          "authorityDeclarationAccepted": "Required boolean true",
-          "accuracyDeclarationAccepted": "Required boolean true"
+          "authorityDeclarationAccepted": "Required true",
+          "accuracyDeclarationAccepted": "Required true"
         },
         "academicProfile": {
           "learnerPopulationEstimate": "Optional non-negative integer",
           "teacherPopulationEstimate": "Optional non-negative integer",
-          "classLevels": "Optional list of supported basic education classes",
+          "classLevels": "Optional basic-school classes",
           "academicCalendarNotes": "Optional text"
-        },
-        "clarificationHistory": "Append-only list of questions and applicant responses",
-        "applicationReference": "Non-secret application reference displayed to the applicant",
-        "statusAccessCodeHash": "SHA-256 hash of a one-time high-entropy access code; never store the raw code"
+        }
       },
       "excludedFields": ["identityDocumentUpload", "schoolLicenceUpload", "schoolCertificateUpload", "otherDocumentUpload", "schoolCrestUpload"]
+    },
+    "CentralIdentity": {
+      "provider": "Firebase Authentication",
+      "credentialStore": "Firebase only; never Google Sheets",
+      "claims": {
+        "niwRole": ["NIW_SUPER_ADMIN", "NIW_OPERATIONS_ADMIN"],
+        "niwApplicationIds": "Operations Administrator assignment IDs, up to 40 for initial lightweight implementation"
+      },
+      "session": "8-hour Firebase session cookie; HttpOnly, Secure in HTTPS and SameSite=Lax",
+      "signup": "No public central admin sign-up; NiW owner creates user and grants custom role."
     },
     "School": {
       "required": ["schoolId", "schoolCode", "schoolFullName", "accountStatus", "approvedAt"],
@@ -70,7 +81,6 @@
         "schoolCode": "Sequential login identifier, format NIW-000001",
         "applicationId": "Approved source application",
         "schoolFullName": "Official school name",
-        "schoolShortName": "Optional short name",
         "schoolCategory": "BASIC",
         "ownershipType": "PRIVATE | PUBLIC_GOVERNMENT | MISSION_FAITH_BASED | COMMUNITY",
         "accountStatus": ["PROVISIONING", "AWAITING_ADMIN_ACTIVATION", "ACTIVE", "SUSPENDED", "DEACTIVATED", "PROVISIONING_FAILED"],
@@ -94,47 +104,15 @@
         "updatedAt": "ISO-8601 timestamp"
       }
     },
-    "PrimaryAdministrator": {
-      "required": ["administratorId", "schoolId", "fullName", "email", "status"],
-      "fields": {
-        "administratorId": "Authentication-provider user reference",
-        "schoolId": "Owning school",
-        "fullName": "Administrator's name",
-        "email": "Unique verified contact email",
-        "status": ["INVITED", "PENDING_ACTIVATION", "ACTIVE", "DISABLED"],
-        "activatedAt": "ISO-8601 timestamp, nullable"
-      },
-      "security": "Do not store raw passwords, password hashes or activation secrets in the school workbook or central Sheets registry."
-    },
-    "PlatformUser": {
-      "required": ["userId", "email", "role", "status"],
-      "fields": {
-        "userId": "Authentication-provider user reference",
-        "email": "Verified email",
-        "role": ["NIW_SUPER_ADMIN", "NIW_OPERATIONS_ADMIN"],
-        "status": ["ACTIVE", "DISABLED"],
-        "assignedApplicationIds": "Optional allow-list for operations administrators"
-      }
-    },
-    "ProvisioningJob": {
-      "required": ["jobId", "schoolId", "status", "step", "createdAt"],
-      "fields": {
-        "jobId": "Opaque job ID",
-        "schoolId": "Target school",
-        "status": ["QUEUED", "IN_PROGRESS", "SUCCEEDED", "FAILED", "RETRY_PENDING"],
-        "step": "Current provisioning step",
-        "attemptCount": "Non-negative integer",
-        "createdAt": "ISO-8601 timestamp",
-        "updatedAt": "ISO-8601 timestamp"
-      }
-    },
     "PlatformActivity": {
       "required": ["activityId", "actorId", "action", "timestamp"],
       "fields": {
         "activityId": "Opaque immutable identifier",
-        "actorId": "NiW or system actor reference",
-        "targetSchoolId": "Nullable school reference",
-        "action": "Action code",
+        "actorId": "Firebase UID",
+        "actorEmail": "Verified actor email",
+        "actorRole": ["NIW_SUPER_ADMIN", "NIW_OPERATIONS_ADMIN"],
+        "targetApplicationId": "Nullable application reference",
+        "action": "Review action code",
         "details": "Sanitised structured metadata",
         "timestamp": "ISO-8601 timestamp"
       }
@@ -155,14 +133,12 @@
     "schoolIdFormat": "SCH-000001",
     "schoolCodeFormat": "NIW-000001",
     "allocationAuthority": "Backend only",
-    "concurrencyRequirement": "Use a server-side lock / atomic sequence reservation. Never allocate IDs in the browser.",
-    "uniqueness": "Enforce uniqueness in the central registry and re-check under lock before writing."
+    "concurrencyRequirement": "Use a server-side lock / atomic sequence reservation. Never allocate IDs in the browser."
   },
   "dataAccess": {
     "domainServices": "Do not depend on Google SpreadsheetApp or PostgreSQL clients directly.",
-    "repositoryInterface": "Business services call repository methods; a provider-specific adapter implements each repository.",
     "initialProvider": "GOOGLE_SHEETS",
-    "futureProvider": "POSTGRES_API or Supabase/PostgreSQL adapter implementing the same domain repository contracts",
-    "migration": "Export, transform, import, compare record counts and relationships, validate tenant isolation, then switch provider with a controlled write freeze or change-capture process."
+    "futureProvider": "POSTGRES_API or Supabase/PostgreSQL adapter",
+    "migration": "Export, transform, import, compare counts and relationships, validate tenant isolation, then switch provider using a controlled write freeze or change capture."
   }
 }

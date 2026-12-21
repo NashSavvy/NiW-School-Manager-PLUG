@@ -1,7 +1,7 @@
 {
   "name": "niw-school-manager-plug",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "NiW School Manager PLUG - multi-school management platform",
   "workspaces": ["frontend"],
   "scripts": {
@@ -9,7 +9,11 @@
     "build": "npm --workspace frontend run build",
     "preview": "npm --workspace frontend run preview",
     "typecheck": "npm --workspace frontend run typecheck",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "admin:grant-role": "node scripts/grant-central-role.cjs"
   },
-  "engines": { "node": "24.x" }
+  "engines": { "node": "24.x" },
+  "dependencies": {
+    "firebase-admin": "^13.4.0"
+  }
 }
