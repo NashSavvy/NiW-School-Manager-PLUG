@@ -56,7 +56,10 @@ async function callCentralAppsScript(action, params, actor) {
     const error = new Error(payload?.error || 'The central registry could not complete the request.');
     error.statusCode = payload?.code === 'NOT_FOUND' ? 404 :
       payload?.code === 'FORBIDDEN' ? 403 :
-      payload?.code === 'INVALID_REQUEST' ? 400 : 502;
+      payload?.code === 'INVALID_REQUEST' ? 400 :
+      payload?.code === 'INVALID_STATE' ? 409 :
+      payload?.code === 'RATE_LIMITED' ? 429 :
+      payload?.code === 'REGISTRY_NOT_CONFIGURED' ? 503 : 502;
     throw error;
   }
   return payload.data;
