@@ -456,3 +456,33 @@ export default function Register() {
             </div>
             <div className="declaration-box">
               <label className="declaration-check"><input type="checkbox" checked={form.authorityDeclarationAccepted} onChange={(event) => update('authorityDeclarationAccepted', event.target.checked)} /><span>I confirm that I am authorised to submit this application on behalf of the school. <i>*</i></span></label>
+              {fieldError('authorityDeclarationAccepted')}
+              <label className="declaration-check"><input type="checkbox" checked={form.accuracyDeclarationAccepted} onChange={(event) => update('accuracyDeclarationAccepted', event.target.checked)} /><span>I confirm that the information supplied in this application is accurate to the best of my knowledge. <i>*</i></span></label>
+              {fieldError('accuracyDeclarationAccepted')}
+            </div>
+            <div className="review-summary">
+              <strong>Application summary</strong>
+              <p><span>School</span>{form.schoolFullName || 'Not entered'}</p>
+              <p><span>Ownership</span>{form.ownershipType ? OWNERSHIP_LABELS[form.ownershipType] : 'Not selected'}</p>
+              <p><span>Education levels</span>{selectedEducationLabels || 'Not selected'}</p>
+              <p><span>Location</span>{form.ghanaPostGpsAddress || 'Not entered'}</p>
+              <p><span>Applicant</span>{form.applicantFullName || 'Not entered'}</p>
+            </div>
+            <div className="form-notice form-notice--neutral">No school identity documents are required or uploaded. NiW reviews the information provided and may ask for clarification about the application; the normal review process does not request documents.</div>
+          </div>
+        )}
+
+        {notice && <div className="form-notice" role="status">{notice}</div>}
+        <div className="registration-actions">
+          <button type="button" className="button button--outline" onClick={() => step === 0 ? window.location.assign('/') : setStep((current) => current - 1)} disabled={submitting}>{step === 0 ? 'Cancel' : 'Previous'}</button>
+          {step < STEPS.length - 1 ? (
+            <button type="button" className="button button--primary" onClick={goNext}>Continue <span aria-hidden="true">→</span></button>
+          ) : (
+            <button type="button" className="button button--primary" onClick={handleSubmit} disabled={submitting}>{submitting ? 'Submitting application…' : 'Submit school application'}</button>
+          )}
+        </div>
+      </section>
+      <footer className="entry-footer">NiW School Manager PLUG · Innovating Intelligence</footer>
+    </main>
+  );
+}
