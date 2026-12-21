@@ -66,7 +66,7 @@ School administrators, teachers and applicants are not central roles and cannot 
 - `FIREBASE_SERVICE_ACCOUNT_JSON` — Firebase Admin service-account JSON.
 - `FIREBASE_PROJECT_ID` — optional explicit Firebase project ID.
 - `NIW_APPS_SCRIPT_URL` — deployed Apps Script Web App URL.
-- `NIW_CENTRAL_API_SHARED_SECRET` — HMAC secret shared with Apps Script Script Property `NIW_VERCEL_SHARED_SECRET`. May reuse `NIW_PUBLIC_API_SHARED_SECRET` if desired.
+- `NIW_CENTRAL_API_SHARED_SECRET` — HMAC secret shared with Apps Script Script Property `NIW_CENTRAL_API_SHARED_SECRET`. If omitted, the Vercel proxy can reuse `NIW_PUBLIC_API_SHARED_SECRET` and Apps Script falls back to `NIW_VERCEL_SHARED_SECRET`.
 - Firebase public web config variables listed above.
 
 ## Apps Script central API protection
