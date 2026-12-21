@@ -73,7 +73,7 @@ function assertCsrf(req) {
   assertSameOrigin(req);
   const cookies = parseCookies(req);
   const headerToken = req.headers?.['x-niw-csrf-token'];
-  if (!safeEqual(cookies[CSRF_COOKIE], headerToken)) {
+  if (!cookies[CSRF_COOKIE] || !headerToken || !safeEqual(cookies[CSRF_COOKIE], headerToken)) {
     const error = new Error('The security token is missing or invalid. Refresh the page and try again.');
     error.statusCode = 403;
     throw error;
