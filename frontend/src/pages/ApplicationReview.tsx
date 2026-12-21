@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import CentralLayout from '../components/central/CentralLayout';
+import SchoolMapPreview from '../components/location/SchoolMapPreview';
 import { useCentralAuth } from '../context/CentralAuthContext';
 import { centralApi } from '../services/centralApi';
 import type { SchoolApplicationDetail } from '../domain/central';
@@ -157,7 +158,7 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
                 <div><small>Longitude</small><strong>{application.school.location.longitude}</strong></div>
               </div>
               {mapUrl && <a href={mapUrl} target="_blank" rel="noreferrer" className="button button--outline button--small location-open-link">Open school location on map ↗</a>}
-              <div className="detail-map-placeholder"><span>⌖</span><strong>School premises coordinates captured</strong><small>The pin was supplied through GhanaPostGPS resolution or manual map placement.</small></div>
+              <SchoolMapPreview latitude={application.school.location.latitude} longitude={application.school.location.longitude} schoolName={application.school.schoolFullName} />
             </section>
 
             <section className="central-panel application-detail-panel">
