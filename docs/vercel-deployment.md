@@ -10,7 +10,7 @@ Deploy from the repository root, `NashSavvy/NiW-School-Manager-PLUG`.
 | Build command | `npm run build` |
 | Output directory | `frontend/dist` |
 | Production branch | `main` |
-| Node.js | 22.x |
+| Node.js | 24.x |
 
 Vercel Functions are in the repository-root `api/` directory. The React frontend is in `frontend/`. The `vercel.json` file rewrites the public paths, including nested `/control-centre/*` routes, to the SPA entry point without intercepting the `/api/*` functions.
 
