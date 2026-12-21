@@ -1,6 +1,7 @@
 /**
- * Repository selection boundary. Domain services depend on this interface,
- * not on Google Sheets or a particular database vendor.
+ * Repository selection boundary.
+ * Add a PostgreSQL/Supabase implementation behind this interface in a later
+ * migration. Business services must only depend on insert/find/update methods.
  */
 function getSchoolApplicationRepository_() {
   const provider = String(PropertiesService.getScriptProperties().getProperty('NIW_DATA_STORE_PROVIDER') || 'GOOGLE_SHEETS').toUpperCase();
@@ -33,8 +34,8 @@ function createGoogleSheetsSchoolApplicationRepository_() {
           sheet.setFrozenRows(1);
         } else {
           const actual = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
-          const missing = headers.filter(function (header) { return actual.indexOf(header) === -1; });
-          if (missing.length) {
+          const headersMatch = headers.every(function (header, index) { return actual[index] === header; });
+          if (!headersMatch) {
             throw apiError_('REGISTRY_SCHEMA_MISMATCH', 'The school registration table needs administrator attention.');
           }
         }
