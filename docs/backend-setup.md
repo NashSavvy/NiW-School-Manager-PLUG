@@ -24,7 +24,8 @@ If Apps Script editor file tabs are created manually, preserve the function name
 
 | Property | Value |
 |---|---|
-| `NIW_VERCEL_SHARED_SECRET` | A high-entropy random secret matching the Vercel central/public API HMAC secret |
+| `NIW_VERCEL_SHARED_SECRET` | High-entropy random secret matching Vercel `NIW_PUBLIC_API_SHARED_SECRET` for public registration |
+| `NIW_CENTRAL_API_SHARED_SECRET` | Optional separate high-entropy secret matching Vercel `NIW_CENTRAL_API_SHARED_SECRET` for central review APIs; if omitted, central APIs reuse `NIW_VERCEL_SHARED_SECRET` |
 | `NIW_CENTRAL_SPREADSHEET_ID` | ID from the central registry spreadsheet URL |
 | `NIW_DATA_STORE_PROVIDER` | `GOOGLE_SHEETS` |
 
@@ -42,9 +43,8 @@ Set the deployed `/exec` URL in Vercel as `NIW_APPS_SCRIPT_URL`.
 
 ### Apps Script and HMAC
 - `NIW_APPS_SCRIPT_URL`
-- `NIW_CENTRAL_API_SHARED_SECRET` (or reuse `NIW_PUBLIC_API_SHARED_SECRET` for both public registration and central actions)
-
-The secret must match Apps Script Script Property `NIW_VERCEL_SHARED_SECRET`.
+- `NIW_PUBLIC_API_SHARED_SECRET` — matches Apps Script Script Property `NIW_VERCEL_SHARED_SECRET`.
+- Optional `NIW_CENTRAL_API_SHARED_SECRET` — matches Apps Script Script Property `NIW_CENTRAL_API_SHARED_SECRET`. If you choose not to separate them, both APIs can share the public secret.
 
 ### Firebase browser configuration
 - `VITE_FIREBASE_API_KEY`
