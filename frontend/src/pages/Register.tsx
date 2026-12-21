@@ -250,3 +250,119 @@ export default function Register() {
       setNotice('Map pin saved. Enter the school’s GhanaPostGPS digital address in the field above if it was not filled automatically.');
     }
   };
+
+  const buildPayload = (): SchoolApplicationDraft => ({
+    school: {
+      schoolFullName: form.schoolFullName.trim(),
+      ...(form.schoolShortName.trim() ? { schoolShortName: form.schoolShortName.trim() } : {}),
+      schoolCategory: 'BASIC',
+      educationLevels: form.educationLevels,
+      ownershipType: form.ownershipType as OwnershipType,
+      ...(form.yearEstablished ? { yearEstablished: Number(form.yearEstablished) } : {}),
+      schoolEmail: form.schoolEmail.trim().toLowerCase(),
+      schoolPhone: form.schoolPhone.trim(),
+      ...(form.website.trim() ? { website: form.website.trim() } : {}),
+      region: form.region,
+      district: form.district.trim(),
+      community: form.community.trim(),
+      physicalAddress: form.physicalAddress.trim(),
+      location: {
+        ghanaPostGpsAddress: normalizeGhanaPostGpsAddress(form.ghanaPostGpsAddress),
+        latitude: form.latitude as number,
+        longitude: form.longitude as number,
+        locationCaptureMethod: form.locationCaptureMethod as 'GHANAPOSTGPS_RESOLVED' | 'MANUAL_MAP_PIN',
+        locationResolutionStatus: form.locationResolutionStatus as 'RESOLVED' | 'MANUAL_CONFIRMED',
+      },
+    },
+    schoolLeadership: {
+      headOfSchoolFullName: form.headOfSchoolFullName.trim(),
+      headOfSchoolPosition: form.headOfSchoolPosition.trim(),
+      ...(form.headOfSchoolPhone.trim() ? { headOfSchoolPhone: form.headOfSchoolPhone.trim() } : {}),
+    },
+    applicant: {
+      fullName: form.applicantFullName.trim(),
+      position: form.applicantPosition.trim(),
+      email: form.applicantEmail.trim().toLowerCase(),
+      phone: form.applicantPhone.trim(),
+      relationshipToSchool: form.relationshipToSchool as ApplicantRelationship,
+      authorityDeclarationAccepted: true,
+      accuracyDeclarationAccepted: true,
+    },
+    academicProfile: {
+      ...(form.learnerPopulationEstimate ? { learnerPopulationEstimate: Number(form.learnerPopulationEstimate) } : {}),
+      ...(form.teacherPopulationEstimate ? { teacherPopulationEstimate: Number(form.teacherPopulationEstimate) } : {}),
+      ...(form.classLevels.trim() ? { classLevels: form.classLevels.split(',').map((item) => item.trim()).filter(Boolean) } : {}),
+      ...(form.academicCalendarNotes.trim() ? { academicCalendarNotes: form.academicCalendarNotes.trim() } : {}),
+    },
+    formStartedAt: startedAt,
+    websiteUrl: form.websiteUrl,
+  });
+
+  const handleSubmit = async () => {
+    if (!validateStep(3)) return;
+    setSubmitting(true);
+    setNotice('');
+    try {
+      const result = await submitSchoolApplication(buildPayload());
+      setSubmission(result);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : 'The application could not be submitted.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const copyStatusCode = async () => {
+    if (!submission) return;
+    try {
+      await navigator.clipboard.writeText(`${submission.applicationReference}\n${submission.statusAccessCode}`);
+      setNotice('Application reference and status access code copied. Keep them private.');
+    } catch {
+      setNotice('Copy is unavailable in this browser. Please copy the details manually.');
+    }
+  };
+
+  const selectedEducationLabels = useMemo(
+    () => form.educationLevels.map((level) => EDUCATION_LEVEL_LABELS[level]).join(', '),
+    [form.educationLevels],
+  );
+
+  if (submission) {
+    return (
+      <main className="entry-page">
+        <header className="entry-header"><Brand /><a href="/">← Back to home</a></header>
+        <section className="entry-card entry-card--success">
+          <div className="success-mark">✓</div>
+          <div className="entry-step-label">APPLICATION RECEIVED</div>
+          <h1>Your school application has been submitted.</h1>
+          <p className="entry-intro">NiW will review the information supplied. Approval is required before your school workspace is created.</p>
+          <div className="application-reference-card">
+            <span>APPLICATION REFERENCE</span>
+            <strong>{submission.applicationReference}</strong>
+            <span>PRIVATE STATUS ACCESS CODE</span>
+            <strong className="status-secret">{submission.statusAccessCode}</strong>
+            <p>Save these details securely. The status access code is shown only once and should not be shared.</p>
+          </div>
+          <button type="button" className="button button--primary button--full" onClick={copyStatusCode}>Copy application details</button>
+          {notice && <div className="form-notice form-notice--success" role="status">{notice}</div>}
+          <a className="entry-back-link" href="/">Return to NiW School Manager PLUG</a>
+        </section>
+        <footer className="entry-footer">NiW School Manager PLUG · Innovating Intelligence</footer>
+      </main>
+    );
+  }
+
+  const fieldError = (key: keyof RegistrationFormState) => errors[key] ? <small className="field-error">{errors[key]}</small> : null;
+
+  return (
+    <main className="entry-page registration-page">
+      <header className="entry-header"><Brand /><a href="/">← Back to home</a></header>
+      <section className="entry-card registration-card">
+        <div className="entry-step-label">SCHOOL ONBOARDING · APPLICATION</div>
+        <h1>Register your school</h1>
+        <p className="entry-intro">Complete the school application below. NiW reviews each application privately before creating the school workspace.</p>
+        <div className="honeypot-field" aria-hidden="true"><label htmlFor="websiteUrl">Leave this field empty</label><input id="websiteUrl" tabIndex={-1} autoComplete="off" value={form.websiteUrl} onChange={(event) => update('websiteUrl', event.target.value)} /></div>
+
+        <div className="registration-progress" aria-label={`Step ${step + 1} of ${STEPS.length}`}>
+          <div className="registration-progress-track"><span style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
