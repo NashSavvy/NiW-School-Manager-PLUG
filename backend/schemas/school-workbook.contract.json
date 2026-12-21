@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://niw.example/schemas/school-workbook.schema.json",
+  "title": "NiW School Manager PLUG Per-School Workbook Contract",
+  "version": "0.1.2",
+  "tenantBoundary": "One workbook belongs to exactly one School ID and must never be shared with another school.",
+  "tabs": {
+    "School_Profile": ["School_ID", "School_Code", "School_Full_Name", "School_Short_Name", "Ownership_Type", "School_Category", "Crest_File_Reference", "Region", "District", "Community", "GhanaPostGPS_Address", "Latitude", "Longitude", "Location_Capture_Method", "Academic_Year", "Created_At", "Updated_At"],
+    "Learners": ["Learner_ID", "Admission_Number", "First_Name", "Middle_Name", "Last_Name", "Date_Of_Birth", "Gender", "Class_ID", "Guardian_Name", "Guardian_Phone", "Status", "Created_At", "Updated_At"],
+    "Teachers": ["Teacher_ID", "First_Name", "Last_Name", "Email", "Phone", "Status", "Created_At", "Updated_At"],
+    "Classes": ["Class_ID", "Class_Name", "Level", "Academic_Year_ID", "Class_Teacher_ID", "Status"],
+    "Subjects": ["Subject_ID", "Subject_Name", "Level", "Status"],
+    "Teacher_Assignments": ["Assignment_ID", "Teacher_ID", "Class_ID", "Subject_ID", "Role", "Academic_Year_ID", "Status"],
+    "Score_Entries": ["Entry_ID", "Learner_ID", "Class_ID", "Subject_ID", "Term_ID", "Assessment_Type", "Score", "Entered_By", "Entered_At", "Updated_At"],
+    "Attendance": ["Attendance_ID", "Learner_ID", "Class_ID", "Date", "Status", "Recorded_By", "Recorded_At"],
+    "Fees": ["Fee_Record_ID", "Learner_ID", "Academic_Year_ID", "Term_ID", "Fee_Item", "Amount_Due", "Amount_Paid", "Balance", "Recorded_By", "Recorded_At"],
+    "Academic_Terms": ["Term_ID", "Academic_Year", "Term_Name", "Start_Date", "End_Date", "Status"],
+    "Activity_Logs": ["Activity_ID", "Actor_ID", "Actor_Role", "Action", "Entity_Type", "Entity_ID", "Timestamp", "Details"]
+  },
+  "rules": [
+    "Every school workbook must contain its immutable School_ID in School_Profile.",
+    "Only backend-resolved workspaces may be accessed by authenticated school users.",
+    "The central registry stores the authoritative mapping between School_ID and workbook ID.",
+    "Passwords, password hashes, session tokens and raw activation secrets are never stored in school workbooks.",
+    "The school crest is stored as a private Drive asset and referenced from School_Profile.",
+    "Every material data change is recorded in Activity_Logs."
+  ]
+}
