@@ -402,3 +402,33 @@ export default function Register() {
             <SchoolLocationPicker value={form.latitude !== null && form.longitude !== null ? { latitude: form.latitude, longitude: form.longitude } : null} onChange={handleMapPinChange} />
             <div className="manual-coordinate-panel">
               <div className="manual-coordinate-heading"><strong>Manual coordinate entry</strong><span>Fallback if the map is unavailable</span></div>
+              <div className="form-grid">
+                <div className="field-preview"><label htmlFor="schoolLatitude">Latitude</label><input id="schoolLatitude" type="number" step="any" value={form.latitude ?? ''} onChange={(event) => handleManualCoordinateChange('latitude', event.target.value)} placeholder="e.g. 5.6037" /></div>
+                <div className="field-preview"><label htmlFor="schoolLongitude">Longitude</label><input id="schoolLongitude" type="number" step="any" value={form.longitude ?? ''} onChange={(event) => handleManualCoordinateChange('longitude', event.target.value)} placeholder="e.g. -0.1870" /></div>
+              </div>
+              <button type="button" className="button button--outline button--small" onClick={handleReverseCoordinates} disabled={locationBusy}>Find GhanaPostGPS address from coordinates</button>
+            </div>
+            {fieldError('latitude')}
+            <div className="form-grid form-grid--location-details">
+              <div className="field-preview"><label htmlFor="region">Region <i>*</i></label><select id="region" value={form.region} onChange={(event) => update('region', event.target.value)}><option value="">Select region</option>{REGIONS.map((region) => <option key={region} value={region}>{region}</option>)}</select>{fieldError('region')}</div>
+              <div className="field-preview"><label htmlFor="district">District / Municipality <i>*</i></label><input id="district" value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Enter district or municipality" />{fieldError('district')}</div>
+              <div className="field-preview"><label htmlFor="community">Town / Community <i>*</i></label><input id="community" value={form.community} onChange={(event) => update('community', event.target.value)} placeholder="Enter town or community" />{fieldError('community')}</div>
+              <div className="field-preview field-preview--wide"><label htmlFor="physicalAddress">Physical address or nearby landmark <i>*</i></label><textarea id="physicalAddress" rows={2} value={form.physicalAddress} onChange={(event) => update('physicalAddress', event.target.value)} placeholder="Street, area, nearby landmark or directions to the school" />{fieldError('physicalAddress')}</div>
+            </div>
+            {form.latitude !== null && form.longitude !== null && <div className="location-method-note">Location capture: <strong>{form.locationCaptureMethod === 'GHANAPOSTGPS_RESOLVED' ? 'GhanaPostGPS address resolution' : 'Manual map pin'}</strong></div>}
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="form-step">
+            <div className="form-section-heading"><span>03</span><div><h2>School contacts and leadership</h2><p>How can NiW contact the school, and who leads it?</p></div></div>
+            <div className="form-grid">
+              <div className="field-preview"><label htmlFor="schoolEmail">Official school email <i>*</i></label><input id="schoolEmail" type="email" autoComplete="email" value={form.schoolEmail} onChange={(event) => update('schoolEmail', event.target.value)} placeholder="school@example.com" />{fieldError('schoolEmail')}</div>
+              <div className="field-preview"><label htmlFor="schoolPhone">Official school telephone <i>*</i></label><input id="schoolPhone" type="tel" autoComplete="tel" value={form.schoolPhone} onChange={(event) => update('schoolPhone', event.target.value)} placeholder="e.g. 024 000 0000" />{fieldError('schoolPhone')}</div>
+              <div className="field-preview field-preview--wide"><label htmlFor="website">School website <span>Optional</span></label><input id="website" type="url" value={form.website} onChange={(event) => update('website', event.target.value)} placeholder="https://www.example.com" />{fieldError('website')}</div>
+            </div>
+            <div className="form-subsection-heading">School leadership</div>
+            <div className="form-grid">
+              <div className="field-preview"><label htmlFor="headOfSchoolFullName">Headteacher / Head of School <i>*</i></label><input id="headOfSchoolFullName" value={form.headOfSchoolFullName} onChange={(event) => update('headOfSchoolFullName', event.target.value)} placeholder="Full name" />{fieldError('headOfSchoolFullName')}</div>
+              <div className="field-preview"><label htmlFor="headOfSchoolPosition">Position / designation <i>*</i></label><input id="headOfSchoolPosition" value={form.headOfSchoolPosition} onChange={(event) => update('headOfSchoolPosition', event.target.value)} placeholder="e.g. Headteacher" />{fieldError('headOfSchoolPosition')}</div>
+              <div className="field-preview field-preview--wide"><label htmlFor="headOfSchoolPhone">Head of school telephone <span>Optional</span></label><input id="headOfSchoolPhone" type="tel" value={form.headOfSchoolPhone} onChange={(event) => update('headOfSchoolPhone', event.target.value)} placeholder="Contact number" /></div
