@@ -1,48 +1,61 @@
-# Build Status — 0.2.0
+# Build Status — 0.3.0
 
-## Implemented
+## Stage 1 — Project foundation
+- Independent project and GitHub repository.
+- React/Vite frontend shell and Apps Script health entry point.
+- Central and per-school data contracts.
+- Academic visual identity.
 
-- Independent NiW School Manager PLUG repository and React/Vite project foundation.
-- New academic visual identity: dark, grey, summer green, off-white and gold; Source Sans 3 throughout.
-- Public school registration form with four guided steps:
-  - School profile, ownership and basic education levels.
-  - GhanaPostGPS address field, resolver action and interactive manual map pin.
-  - School contacts and leadership.
-  - Applicant details, optional school capacity information and required declarations.
-- Manual coordinate entry fallback when the map or GPS provider is unavailable.
-- No school identity document or other document upload field in the registration form.
-- Same-origin Vercel serverless API routes for registration submission and GhanaPostGPS resolve/reverse lookup.
-- Vercel-to-Apps-Script timestamped HMAC request signing; shared secret remains server-side.
-- Apps Script school-application domain service and initial Google Sheets repository adapter.
-- Central application tab creation, server-side field validation and basic IP-hash rate limiting.
-- One-time applicant status access code is returned on success; only its SHA-256 hash is stored in the registry.
-- Initial Node.js unit tests for location response normalisation, API validation and absence of document upload.
-- Deployment and configuration documentation for Vercel, Apps Script and the central registry.
+## Stage 2 — Public school registration
+- Four-step comprehensive basic-school application form.
+- Ownership and education-level choices.
+- School leadership, official contacts and applicant declarations.
+- GhanaPostGPS resolver/reverse-resolver adapter boundaries.
+- Interactive manual map-pin selection and coordinate fallback.
+- No school document upload fields.
+- Vercel same-origin registration and location APIs.
+- HMAC-signed Vercel-to-Apps-Script submission and Google Sheets repository adapter.
+- One-time applicant status access code; only its hash is stored.
+
+## Stage 3 — Central authentication and School Application Review Centre
+- Firebase Authentication email/password sign-in for central administrators.
+- Server-side Firebase ID token verification and 8-hour HttpOnly session cookies.
+- Verified-email and NiW custom-role checks; no public central self-sign-up.
+- Same-origin and CSRF protection for state-changing central actions.
+- Super Administrator and application-assigned Operations Administrator roles.
+- Central Control Centre dashboard and private application queue.
+- Status/search filters and pagination.
+- Full application detail view, including school profile, leadership, applicant, academic profile and GPS coordinates.
+- Start-review, clarification-request, approve and reject actions.
+- Final approval is marked with provisioning status PENDING; workspace provisioning is the next stage.
+- Apps Script central application query/review services and protected HMAC action dispatch.
+- Review fields appended to the existing School_Applications tab without replacing existing application records.
+- Review actions appended to Platform_Activity_Logs.
+- Trusted CLI role-grant script for Firebase custom claims.
+- Automated tests for central roles, session/CSRF checks and unauthorised application access.
 
 ## Requires external configuration before live use
-
-- Vercel project must be connected to this repository and configured with the documented environment variables.
-- Apps Script project must be created, source files installed, Script Properties configured and Web App deployed.
-- A private central registry spreadsheet ID must be configured.
-- NiW must select and configure a verified/approved GhanaPostGPS provider endpoint. No unofficial provider endpoint has been hard-coded.
-- OpenStreetMap tile usage is suitable only for the initial low-volume development stage; select an appropriate tile provider before production traffic grows.
+- Vercel project build and environment variables.
+- Firebase project, public web config and Admin service account.
+- Central admin Firebase users created by a trusted NiW owner, email verified and role assigned.
+- Apps Script source installed, Script Properties set and Web App deployed.
+- Private central registry spreadsheet ID.
+- Matching HMAC secret in Vercel and Apps Script.
+- Verified GhanaPostGPS provider URLs and credentials.
+- Production-appropriate map tile provider before scale.
 
 ## Not implemented yet
+- Applicant status lookup and outbound email.
+- Applicant clarification response interface.
+- Automated School ID / School Code allocation.
+- Idempotent Drive folder and school workbook provisioning.
+- Initial school administrator invitation and activation.
+- Full School Directory and school account lifecycle UI.
+- Teacher and learner authentication and operations.
+- Academic modules, attendance, fees and reports.
 
-- Applicant status lookup and email notifications.
-- NiW central authentication, application review queue and clarification messages.
-- Approval/rejection actions and central audit interface.
-- School ID / School Code allocation and idempotent provisioning jobs.
-- Drive folder and school workbook provisioning.
-- Primary administrator invitations and activation.
-- Tenant-aware school portal services, teacher/learner operations and academic modules.
-
-## Validation
-
-- Seven Node.js tests pass (`npm test`).
-- API route JavaScript syntax checks pass.
-- Apps Script source passes JavaScript syntax checks via Node stdin syntax mode.
-- Project JSON files parse successfully.
-- Frontend TypeScript/TSX syntax transpilation passes; a structural check with temporary React type shims also passed.
-- CSS brace and five-colour token checks pass.
-- Full `npm run build` has **not** been verified in this environment because React/Vite packages are not installed and npm registry access is unavailable here. Run `npm install`, `npm run typecheck` and `npm run build` in a network-enabled environment or Vercel before production use.
+## Validation status
+- Node.js tests are defined for location and central access-control behavior.
+- Apps Script/Vercel server syntax and full frontend production build must be run in a network-enabled environment after package installation.
+- Verify the Vercel build and run the test suite before merging/deploying.
+- Do not enable public school registration until Apps Script, Firebase and registry configuration have been tested end-to-end.
