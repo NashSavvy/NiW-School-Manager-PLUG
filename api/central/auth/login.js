@@ -23,6 +23,10 @@ module.exports = async function centralLogin(req, res) {
 
     const auth = getFirebaseAdminAuth();
     const decoded = await auth.verifyIdToken(idToken, true);
+    const authTime = Number(decoded.auth_time) * 1000;
+    if (!Number.isFinite(authTime) || Date.now() - authTime > 5 * 60 * 1000) {
+      return res.status(401).json({ ok: false, message: 'Please sign in again before opening the NiW Control Centre.' });
+    }
     const user = userFromClaims(decoded);
     if (!decoded.email_verified) {
       return res.status(403).json({ ok: false, message: 'Verify your email address before accessing the NiW Control Centre.' });
