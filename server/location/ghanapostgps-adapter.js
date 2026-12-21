@@ -18,7 +18,6 @@ function normalizeProviderResponse(payload, fallbackCoordinates) {
   const gpsAddress = firstValue(row, ['ghanaPostGpsAddress', 'gpsAddress', 'digitalAddress', 'GPSName', 'gps_name', 'address']);
   const latitudeValue = firstValue(row, ['latitude', 'lat', 'CenterLatitude', 'centerLatitude', 'NLat', 'northLatitude']);
   const longitudeValue = firstValue(row, ['longitude', 'lng', 'long', 'CenterLongitude', 'centerLongitude', 'WLong', 'westLongitude']);
-  // Preserve exact user-selected coordinates when resolving a manually placed pin.
   const latitude = fallbackCoordinates?.latitude ?? (latitudeValue !== undefined ? Number(latitudeValue) : undefined);
   const longitude = fallbackCoordinates?.longitude ?? (longitudeValue !== undefined ? Number(longitudeValue) : undefined);
 
