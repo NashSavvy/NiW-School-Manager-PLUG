@@ -120,7 +120,7 @@ export default function Register() {
       if (form.physicalAddress.trim().length < 4) nextErrors.physicalAddress = 'Enter the street address or a helpful landmark.';
       if (!normalizeGhanaPostGpsAddress(form.ghanaPostGpsAddress)) nextErrors.ghanaPostGpsAddress = 'Enter a valid GhanaPostGPS digital address, for example GA-123-4567.';
       if (form.latitude === null || !isValidLatitude(form.latitude)) nextErrors.latitude = 'Select the school premises on the map.';
-      if (form.longitude === null || !isValidLongitude(form.longitude)) nextErrors.latitude = 'Select the school premises on the map.';
+      if (form.longitude === null || !isValidLongitude(form.longitude)) nextErrors.longitude = 'Select the school premises on the map.';
     }
     if (targetStep === 2) {
       if (!emailLooksValid(form.schoolEmail)) nextErrors.schoolEmail = 'Enter a valid school email address.';
@@ -192,7 +192,6 @@ export default function Register() {
           isValidLatitude(next.latitude) && isValidLongitude(next.longitude)) {
         next.locationCaptureMethod = 'MANUAL_MAP_PIN';
         next.locationResolutionStatus = 'MANUAL_CONFIRMED';
-        next.ghanaPostGpsAddress = '';
       }
       return next;
     });
@@ -229,7 +228,6 @@ export default function Register() {
       ...current,
       latitude: coordinates.latitude,
       longitude: coordinates.longitude,
-      ghanaPostGpsAddress: '',
       locationCaptureMethod: 'MANUAL_MAP_PIN',
       locationResolutionStatus: 'MANUAL_CONFIRMED',
     }));
@@ -409,6 +407,7 @@ export default function Register() {
               <button type="button" className="button button--outline button--small" onClick={handleReverseCoordinates} disabled={locationBusy}>Find GhanaPostGPS address from coordinates</button>
             </div>
             {fieldError('latitude')}
+            {fieldError('longitude')}
             <div className="form-grid form-grid--location-details">
               <div className="field-preview"><label htmlFor="region">Region <i>*</i></label><select id="region" value={form.region} onChange={(event) => update('region', event.target.value)}><option value="">Select region</option>{REGIONS.map((region) => <option key={region} value={region}>{region}</option>)}</select>{fieldError('region')}</div>
               <div className="field-preview"><label htmlFor="district">District / Municipality <i>*</i></label><input id="district" value={form.district} onChange={(event) => update('district', event.target.value)} placeholder="Enter district or municipality" />{fieldError('district')}</div>
