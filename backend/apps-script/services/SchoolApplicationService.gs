@@ -13,6 +13,8 @@ function submitSchoolApplication_(requestParams) {
   validateSchoolApplication_(application);
 
   if (application.websiteUrl) {
+    // Return a generic success-shaped response to discourage bot probing, but
+    // do not store honeypot submissions or issue a reference.
     throw apiError_('SUBMISSION_NOT_ACCEPTED', 'The application could not be submitted.');
   }
 
@@ -58,7 +60,8 @@ function submitSchoolApplication_(requestParams) {
     Request_User_Agent: cleanText_(requestParams.requestUserAgent, 250),
   };
 
-  getSchoolApplicationRepository_().insert(record);
+  const repository = getSchoolApplicationRepository_();
+  repository.insert(record);
 
   return {
     ok: true,
@@ -79,6 +82,7 @@ function validateSchoolApplication_(application) {
   const applicant = application.applicant || {};
   const leadership = application.schoolLeadership || {};
   const levels = school.educationLevels;
+
   const required = [
     school.schoolFullName, school.ownershipType, school.schoolEmail, school.schoolPhone,
     school.region, school.district, school.community, school.physicalAddress,
@@ -86,14 +90,21 @@ function validateSchoolApplication_(application) {
     applicant.phone, applicant.relationshipToSchool, leadership.headOfSchoolFullName,
     leadership.headOfSchoolPosition,
   ];
-
   if (required.some(function (value) { return typeof value !== 'string' || !value.trim(); })) {
     throw apiError_('INVALID_APPLICATION', 'Some required application details are missing.');
   }
+
   if (String(school.schoolFullName).trim().length < 3 || String(applicant.fullName).trim().length < 3) {
     throw apiError_('INVALID_APPLICATION', 'Enter the full school and applicant names.');
   }
-  if (NIW_ALLOWED_OWNERSHIP_.indexOf(school.ownershipType) === -1) {
+  if (school.schoolCategory !== 'BASIC') {
+    throw apiError_('INVALID_APPLICATION', 'The initial registration service accepts basic schools only.');
+  }
+  if (school.yearEstablished !== undefined && school.yearEstablished !== '' &&
+      (!Number.isInteger(Number(school.yearEstablished)) || Number(school.yearEstablished) < 1800 || Number(school.yearEstablished) > new Date().getFullYear())) {
+    throw apiError_('INVALID_APPLICATION', 'Enter a valid school establishment year.');
+  }
+  if (school.ownershipType !== NIW_ALLOWED_OWNERSHIP_.find(function (value) { return value === school.ownershipType; })) {
     throw apiError_('INVALID_APPLICATION', 'Select a valid school ownership type.');
   }
   if (!Array.isArray(levels) || !levels.length || levels.some(function (level) { return NIW_ALLOWED_LEVELS_.indexOf(level) === -1; })) {
@@ -134,13 +145,19 @@ function enforcePublicRegistrationRateLimit_(clientIpHash) {
   if (!clientIpHash || String(clientIpHash).length < 32) {
     throw apiError_('INVALID_PROXY_CONTEXT', 'The application could not be verified. Please try again.');
   }
-  const cache = CacheService.getScriptCache();
-  const key = 'NIW_REG_RATE_' + String(clientIpHash).substring(0, 80);
-  const current = Number(cache.get(key) || 0);
-  if (current >= 5) {
-    throw apiError_('RATE_LIMITED', 'Too many applications have been submitted from this connection. Please try again later.');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const cache = CacheService.getScriptCache();
+    const key = 'NIW_REG_RATE_' + String(clientIpHash).substring(0, 80);
+    const current = Number(cache.get(key) || 0);
+    if (current >= 5) {
+      throw apiError_('RATE_LIMITED', 'Too many applications have been submitted from this connection. Please try again later.');
+    }
+    cache.put(key, String(current + 1), 3600);
+  } finally {
+    lock.releaseLock();
   }
-  cache.put(key, String(current + 1), 3600);
 }
 
 function createOpaqueToken_() {
@@ -167,6 +184,9 @@ function isValidPhone_(value) {
 }
 
 function cleanText_(value, maxLength) {
-  const result = String(value === undefined || value === null ? '' : value).trim();
-  return result.length > maxLength ? result.substring(0, maxLength) : result;
+  let result = String(value === undefined || value === null ? '' : value).trim();
+  if (result.length > maxLength) result = result.substring(0, maxLength);
+  // Prevent untrusted free text from becoming a spreadsheet formula.
+  if (result.charAt(0) === '=') result = "'" + result;
+  return result;
 }
