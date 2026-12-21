@@ -143,5 +143,5 @@ test('Apps Script review API actions are protected by role and HMAC review servi
   assert.match(code, /params\.proxyAction !== action/);
   assert.match(service, /NIW_SUPER_ADMIN/);
   assert.match(service, /NIW_OPERATIONS_ADMIN/);
-  assert.match(service, /Provisioning_Status = 'PENDING'/);
+  assert.match(service, /updates\.Provisioning_Status = 'PENDING'/);
 });
