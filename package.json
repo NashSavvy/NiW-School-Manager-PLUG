@@ -1,0 +1,14 @@
+{
+  "name": "niw-school-manager-plug",
+  "private": true,
+  "version": "0.1.2",
+  "description": "NiW School Manager PLUG - multi-school management platform",
+  "workspaces": ["frontend"],
+  "scripts": {
+    "dev": "npm --workspace frontend run dev",
+    "build": "npm --workspace frontend run build",
+    "preview": "npm --workspace frontend run preview",
+    "typecheck": "npm --workspace frontend run typecheck"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
