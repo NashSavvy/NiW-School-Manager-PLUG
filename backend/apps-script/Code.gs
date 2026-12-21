@@ -93,7 +93,9 @@ function jsonResponse_(payload) {
  */
 function verifyVercelProxySignature_(action, params, timestampValue, signatureValue) {
   const properties = PropertiesService.getScriptProperties();
-  const secret = properties.getProperty('NIW_VERCEL_SHARED_SECRET');
+  const secret = action === 'submitSchoolApplication'
+    ? properties.getProperty('NIW_VERCEL_SHARED_SECRET')
+    : (properties.getProperty('NIW_CENTRAL_API_SHARED_SECRET') || properties.getProperty('NIW_VERCEL_SHARED_SECRET'));
   if (!secret) throw apiError_('SERVER_CONFIGURATION_ERROR', 'The central API is not configured.', 'REGISTRY_NOT_CONFIGURED');
 
   if (!params || params.proxyAction !== action) {
