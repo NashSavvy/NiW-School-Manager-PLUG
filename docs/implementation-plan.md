@@ -1,74 +1,66 @@
 # Implementation Plan
 
 ## Stage 1 — Project foundation (completed)
-- Establish independent repository structure.
-- Create public website shell and route placeholders.
-- Create Apps Script health endpoint only.
-- Define central registry and school workbook data contracts.
-- Record architecture and security boundaries.
+- Independent repository structure, public site shell and data contracts.
+- Design system and security boundaries.
 
-## Stage 2 — Public school registration (implemented; external configuration and live verification pending)
-- Build comprehensive registration form.
-- Add category, ownership, school leadership, contact and applicant details.
-- Add a pluggable GhanaPostGPS resolve/reverse adapter; actual provider URLs/credentials remain to be configured by NiW.
-- Add Leaflet/OpenStreetMap map and manual pin placement; configure a verified production tile provider before scaling.
-- Validate location, coordinates, phone, email and required declarations.
-- Save application to the private central registry through a storage repository adapter.
-- Return a one-time status access code to the applicant; store only its hash.
-- Add a Vercel same-origin API proxy to protect the Apps Script endpoint with timestamped HMAC signing.
-- Add server-side validation and basic submission rate limiting.
-- Do not add document upload controls.
+## Stage 2 — Public school registration (implemented; provider configuration remains)
+- Comprehensive registration form.
+- GhanaPostGPS resolver adapter and interactive manual map pin.
+- Vercel registration proxy and Apps Script Google Sheets repository.
+- No document uploads.
+- Signed Vercel-to-Apps-Script request and private application record.
 
-## Stage 3 — Central registry and NiW authentication
-- Select and configure an authentication provider.
-- Implement NiW Super Administrator and limited Operations Administrator roles.
-- Protect central endpoints with backend authorization.
-- Create initial central registry tabs and schema migration/versioning.
+## Stage 3 — Central authentication and School Application Review Centre (implemented; Firebase/Apps Script configuration remains)
+- Firebase central administrator sign-in and server-side session cookie.
+- Custom role claims and trusted role-grant script.
+- No public central administrator sign-up.
+- Protected overview dashboard and application queue.
+- Application detail inspection and review history.
+- Start-review, clarification request, approval and rejection services.
+- Apps Script review repository and audit trail.
+- Operations administrator restricted to assigned application IDs; no final decision authority.
 
-## Stage 4 — Application review and decision workflow
-- Implement central-only application queue, filters and detail view.
-- Implement review, clarification, response, approve, reject and audit history.
-- Ensure applicants can read only their own status and clarification thread.
+## Stage 4 — Applicant follow-up and review operations
+- Applicant status lookup using one-time status access code.
+- Applicant clarification response experience.
+- Email notifications for submission, clarification and decision.
+- Review assignment management in central registry (replace the initial small custom-claim assignment list).
+- More complete central activity/audit viewer.
 
-## Stage 5 — Workspace provisioning
-- Create ID allocation service with lock and uniqueness checks.
-- Create idempotent provisioning jobs.
-- Create school Drive folder and copy versioned workbook template.
-- Record folder/workbook references in central registry.
-- Add retry, recovery and failure monitoring.
+## Stage 5 — School identity and workspace provisioning
+- Lock-protected School ID and School Code allocation.
+- Idempotent provisioning queue and progress tracking.
+- Create dedicated Drive folder and copy versioned school workbook template.
+- Register workspace references and safe retry/recovery.
+- Create/invite one primary school administrator after successful provisioning.
 
-## Stage 6 — Primary administrator activation
-- Create/invite one primary administrator after approval and provisioning.
-- Implement secure activation and password establishment via the authentication provider.
-- Activate school portal access only after successful activation.
+## Stage 6 — School authentication and tenant-isolated portal foundation
+- School Code plus individual administrator credentials.
+- Resolve School ID from authenticated identity; resolve workbook server-side.
+- Enforce tenant-aware service layer, account status and permissions.
+- Cross-tenant access tests.
 
-## Stage 7 — Tenant-isolated school portal foundation
-- Resolve School ID from authenticated identity.
-- Resolve workbook ID server-side from the central registry.
-- Add tenant-aware service layer and audit logging.
-- Test cross-tenant access denial.
+## Stage 7 — School Admin Control Room
+- School profile and crest/branding management.
+- Academic year, terms, classes and subjects.
+- Teacher accounts and class/subject assignments.
+- Learner CSV import and permanent learner identity.
 
-## Stage 8 — School Admin Control Room
-- School profile and branding/crest upload.
-- Academic year, term, class and subject configuration.
-- Teacher and learner account management.
-- Class and subject assignment permissions.
+## Stage 8 — Academic and school operations
+- Score entry, attendance, fees and bills.
+- Terminal reports and PDFs.
+- School activity logs and trash/recovery where required.
 
-## Stage 9 — Academic and school operations
-- CSV learner import, validation and ID assignment.
-- Teacher assignment and authentication.
-- Score entry, attendance, fees/bills and reporting.
-- Reuse suitable Planet Academy academic logic only after inspecting and adapting it for tenant isolation.
+## Stage 9 — Security, scale and migration readiness
+- Cross-tenant and role-authorization testing.
+- Concurrency, quota, backup/restore and disaster-recovery testing.
+- PostgreSQL/Supabase adapter implementation and rehearsed data migration.
+- Monitoring, deployment hardening and operational documentation.
 
-## Stage 10 — Security, reliability and production readiness
-- Penetration-style authorization testing and cross-tenant tests.
-- Concurrency tests for sequential identifiers and provisioning.
-- Quota and load testing, resumable jobs and backup/restore tests.
-- Audit review, operational monitoring and deployment configuration.
-
-## Open implementation decisions before corresponding stages
-- Authentication provider and account recovery flow (before Stage 3).
-- Exact GhanaPostGPS and map API/provider contracts (before Stage 2 integration).
-- Learner ID global-vs-school uniqueness and transfer policy (before Stage 9).
-- Teacher login ID format and credential lifecycle (before Stage 9).
-- Default class naming template and school-specific class customisation (before Stage 8).
+## Open decisions before their relevant stages
+- Exact GhanaPostGPS provider contract (before production GPS lookup).
+- Applicant email delivery provider (before Stage 4 notifications).
+- Learner ID global-vs-school uniqueness and transfer policy (before Stage 7).
+- Teacher login ID format and credential lifecycle (before Stage 8).
+- Default class naming template and school-specific class customisation (before Stage 7).
