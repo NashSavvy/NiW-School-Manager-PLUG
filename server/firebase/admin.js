@@ -1,7 +1,8 @@
-const { cert, getApps, initializeApp } = require('firebase-admin/app');
-const { getAuth } = require('firebase-admin/auth');
-
 function getFirebaseAdminAuth() {
+  // Lazy-load the Admin SDK so public route tests and build-time imports do
+  // not require service-account credentials.
+  const { cert, getApps, initializeApp } = require('firebase-admin/app');
+  const { getAuth } = require('firebase-admin/auth');
   const rawServiceAccount = process.env.FIREBASE_SERVICE_ACCOUNT_JSON;
   if (!rawServiceAccount) {
     const error = new Error('Firebase Admin is not configured.');
