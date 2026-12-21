@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://niw.example/schemas/central-registry.schema.json",
+  "title": "NiW School Manager PLUG Central Registry Contract",
+  "version": "0.1.2",
+  "principles": [
+    "The central registry is controlled by NiW.",
+    "School applications and the school directory are visible only to authorised NiW central administrators.",
+    "An applicant can access only their own application through a private reference.",
+    "School workbooks are resolved by the backend using authenticated school membership.",
+    "No school identity document uploads are collected in the registration workflow."
+  ],
+  "entities": {
+    "SchoolApplication": {
+      "required": ["applicationId", "submittedAt", "status", "school", "applicant"],
+      "fields": {
+        "applicationId": "Opaque immutable application identifier",
+        "submittedAt": "ISO-8601 timestamp",
+        "status": ["SUBMITTED", "UNDER_REVIEW", "CLARIFICATION_REQUESTED", "APPROVED", "REJECTED"],
+        "reviewedBy": "NiW central user ID, nullable",
+        "reviewedAt": "ISO-8601 timestamp, nullable",
+        "decisionReason": "Required for rejection",
+        "school": {
+          "schoolFullName": "Required string",
+          "schoolShortName": "Optional string",
+          "schoolCategory": ["BASIC"],
+          "educationLevels": ["CRECHE", "NURSERY", "KINDERGARTEN", "PRIMARY", "JUNIOR_HIGH"],
+          "ownershipType": ["PRIVATE", "PUBLIC_GOVERNMENT", "MISSION_FAITH_BASED", "COMMUNITY"],
+          "schoolEmail": "Required contact email",
+          "schoolPhone": "Required contact telephone",
+          "website": "Optional URL",
+          "region": "Required string",
+          "district": "Required string",
+          "community": "Required string",
+          "physicalAddress": "Required text address or directions",
+          "ghanaPostGpsAddress": "Required digital address",
+          "latitude": "Required coordinate after resolution or manual pin placement",
+          "longitude": "Required coordinate after resolution or manual pin placement",
+          "locationCaptureMethod": ["GHANAPOSTGPS_RESOLVED", "MANUAL_MAP_PIN"],
+          "locationResolutionStatus": ["RESOLVED", "MANUAL_CONFIRMED", "NEEDS_REVIEW"],
+          "crest": "Not collected during registration; uploaded from the activated school portal"
+        },
+        "schoolLeadership": {
+          "headOfSchoolFullName": "Required string",
+          "headOfSchoolPosition": "Required string",
+          "headOfSchoolPhone": "Optional telephone"
+        },
+        "applicant": {
+          "fullName": "Required string",
+          "position": "Required string",
+          "email": "Required email",
+          "phone": "Required telephone",
+          "relationshipToSchool": ["PROPRIETOR_OWNER", "HEADTEACHER_HEAD_OF_SCHOOL", "SCHOOL_ADMINISTRATOR", "AUTHORIZED_REPRESENTATIVE"],
+          "authorityDeclarationAccepted": "Required boolean true"
+        },
+        "academicProfile": {
+          "learnerPopulationEstimate": "Optional non-negative integer",
+          "teacherPopulationEstimate": "Optional non-negative integer",
+          "classLevels": "Optional supported basic education classes",
+          "academicCalendarNotes": "Optional text"
+        },
+        "clarificationHistory": "Append-only list of messages and applicant responses"
+      },
+      "excludedFields": ["identityDocumentUpload", "schoolLicenceUpload", "schoolCertificateUpload", "otherDocumentUpload"]
+    },
+    "School": {
+      "required": ["schoolId", "schoolCode", "schoolFullName", "accountStatus", "approvedAt"],
+      "fields": {
+        "schoolId": "Permanent internal ID: SCH-000001",
+        "schoolCode": "Sequential login code: NIW-000001",
+        "applicationId": "Approved source application",
+        "schoolFullName": "Official school name",
+        "schoolCategory": "BASIC",
+        "ownershipType": ["PRIVATE", "PUBLIC_GOVERNMENT", "MISSION_FAITH_BASED", "COMMUNITY"],
+        "accountStatus": ["PROVISIONING", "AWAITING_ADMIN_ACTIVATION", "ACTIVE", "SUSPENDED", "DEACTIVATED", "PROVISIONING_FAILED"],
+        "approvedAt": "ISO-8601 timestamp",
+        "primaryAdministratorId": "Authentication provider reference",
+        "createdAt": "ISO-8601 timestamp",
+        "updatedAt": "ISO-8601 timestamp"
+      }
+    },
+    "SchoolWorkspace": {
+      "required": ["schoolId", "driveFolderId", "workbookId", "provisioningStatus", "templateVersion"],
+      "fields": {
+        "schoolId": "Owning school",
+        "driveFolderId": "Server-side Google Drive folder reference",
+        "workbookId": "Server-side Google Sheets workbook reference",
+        "provisioningStatus": ["QUEUED", "IN_PROGRESS", "SUCCEEDED", "FAILED", "RETRY_PENDING"],
+        "lastSuccessfulStep": "Provisioning step code",
+        "templateVersion": "Workbook template version",
+        "attemptCount": "Non-negative integer",
+        "lastErrorCode": "Sanitised internal error code",
+        "updatedAt": "ISO-8601 timestamp"
+      }
+    },
+    "PrimaryAdministrator": {
+      "required": ["administratorId", "schoolId", "fullName", "email", "status"],
+      "fields": {
+        "administratorId": "Authentication-provider user reference",
+        "schoolId": "Owning school",
+        "fullName": "Administrator full name",
+        "email": "Verified contact email",
+        "status": ["INVITED", "PENDING_ACTIVATION", "ACTIVE", "DISABLED"],
+        "activatedAt": "ISO-8601 timestamp, nullable"
+      },
+      "security": "Credentials and activation secrets remain in the authentication provider."
+    },
+    "PlatformUser": {
+      "required": ["userId", "email", "role", "status"],
+      "fields": {
+        "userId": "Authentication-provider reference",
+        "email": "Verified email",
+        "role": ["NIW_SUPER_ADMIN", "NIW_OPERATIONS_ADMIN"],
+        "status": ["ACTIVE", "DISABLED"],
+        "assignedApplicationIds": "Optional allow-list for operations administrators"
+      }
+    },
+    "ProvisioningJob": {
+      "required": ["jobId", "schoolId", "status", "step", "createdAt"],
+      "fields": {
+        "jobId": "Opaque job ID",
+        "schoolId": "Target school",
+        "status": ["QUEUED", "IN_PROGRESS", "SUCCEEDED", "FAILED", "RETRY_PENDING"],
+        "step": "Current provisioning step",
+        "attemptCount": "Non-negative integer",
+        "createdAt": "ISO-8601 timestamp",
+        "updatedAt": "ISO-8601 timestamp"
+      }
+    },
+    "PlatformActivity": {
+      "required": ["activityId", "actorId", "action", "timestamp"],
+      "fields": {
+        "activityId": "Immutable activity identifier",
+        "actorId": "NiW or system actor reference",
+        "targetSchoolId": "Nullable school reference",
+        "action": "Action code",
+        "details": "Sanitised structured metadata",
+        "timestamp": "ISO-8601 timestamp"
+      }
+    },
+    "Subscription": {
+      "required": ["subscriptionId", "schoolId", "planCode", "status"],
+      "fields": {
+        "subscriptionId": "Opaque identifier",
+        "schoolId": "Owning school",
+        "planCode": "Configured plan code",
+        "status": ["COMPLIMENTARY", "TRIAL", "ACTIVE", "PAST_DUE", "SUSPENDED", "CANCELLED"],
+        "startsAt": "ISO-8601 timestamp, nullable",
+        "endsAt": "ISO-8601 timestamp, nullable"
+      }
+    }
+  },
+  "idAllocation": {
+    "schoolIdFormat": "SCH-000001",
+    "schoolCodeFormat": "NIW-000001",
+    "allocationAuthority": "Backend only",
+    "concurrencyRequirement": "Use server-side lock and atomic sequence reservation.",
+    "uniqueness": "Check uniqueness under the same lock before committing identifiers."
+  }
+}
