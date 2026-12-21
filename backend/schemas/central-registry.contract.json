@@ -2,30 +2,25 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/central-registry.schema.json",
   "title": "NiW School Manager PLUG Central Registry Contract",
-  "version": "0.1.2",
-  "principles": [
-    "The central registry is controlled by NiW.",
-    "School applications and the school directory are visible only to authorised NiW central administrators.",
-    "An applicant can access only their own application through a private reference.",
-    "School workbooks are resolved by the backend using authenticated school membership.",
-    "No school identity document uploads are collected in the registration workflow."
-  ],
+  "description": "Logical contract for the NiW-controlled registry. Sensitive credentials are held by the authentication provider, never as plaintext in Sheets.",
+  "version": "0.2.0",
   "entities": {
     "SchoolApplication": {
-      "required": ["applicationId", "submittedAt", "status", "school", "applicant"],
+      "required": ["applicationId", "applicationReference", "statusAccessCodeHash", "submittedAt", "status", "school", "applicant"],
       "fields": {
         "applicationId": "Opaque immutable application identifier",
         "submittedAt": "ISO-8601 timestamp",
         "status": ["SUBMITTED", "UNDER_REVIEW", "CLARIFICATION_REQUESTED", "APPROVED", "REJECTED"],
         "reviewedBy": "NiW central user ID, nullable",
         "reviewedAt": "ISO-8601 timestamp, nullable",
-        "decisionReason": "Required for rejection",
+        "decisionReason": "String, required for rejection",
         "school": {
           "schoolFullName": "Required string",
           "schoolShortName": "Optional string",
           "schoolCategory": ["BASIC"],
           "educationLevels": ["CRECHE", "NURSERY", "KINDERGARTEN", "PRIMARY", "JUNIOR_HIGH"],
           "ownershipType": ["PRIVATE", "PUBLIC_GOVERNMENT", "MISSION_FAITH_BASED", "COMMUNITY"],
+          "yearEstablished": "Optional four-digit year",
           "schoolEmail": "Required contact email",
           "schoolPhone": "Required contact telephone",
           "website": "Optional URL",
@@ -33,12 +28,14 @@
           "district": "Required string",
           "community": "Required string",
           "physicalAddress": "Required text address or directions",
-          "ghanaPostGpsAddress": "Required digital address",
-          "latitude": "Required coordinate after resolution or manual pin placement",
-          "longitude": "Required coordinate after resolution or manual pin placement",
-          "locationCaptureMethod": ["GHANAPOSTGPS_RESOLVED", "MANUAL_MAP_PIN"],
-          "locationResolutionStatus": ["RESOLVED", "MANUAL_CONFIRMED", "NEEDS_REVIEW"],
-          "crest": "Not collected during registration; uploaded from the activated school portal"
+          "schoolBranding": "Crest is collected in the school portal after workspace activation, not as registration evidence",
+          "location": {
+            "ghanaPostGpsAddress": "Required GhanaPostGPS digital address",
+            "latitude": "Required decimal coordinate within Ghana bounds",
+            "longitude": "Required decimal coordinate within Ghana bounds",
+            "locationCaptureMethod": ["GHANAPOSTGPS_RESOLVED", "MANUAL_MAP_PIN"],
+            "locationResolutionStatus": ["RESOLVED", "MANUAL_CONFIRMED"]
+          }
         },
         "schoolLeadership": {
           "headOfSchoolFullName": "Required string",
@@ -51,30 +48,34 @@
           "email": "Required email",
           "phone": "Required telephone",
           "relationshipToSchool": ["PROPRIETOR_OWNER", "HEADTEACHER_HEAD_OF_SCHOOL", "SCHOOL_ADMINISTRATOR", "AUTHORIZED_REPRESENTATIVE"],
-          "authorityDeclarationAccepted": "Required boolean true"
+          "authorityDeclarationAccepted": "Required boolean true",
+          "accuracyDeclarationAccepted": "Required boolean true"
         },
         "academicProfile": {
           "learnerPopulationEstimate": "Optional non-negative integer",
           "teacherPopulationEstimate": "Optional non-negative integer",
-          "classLevels": "Optional supported basic education classes",
+          "classLevels": "Optional list of supported basic education classes",
           "academicCalendarNotes": "Optional text"
         },
-        "clarificationHistory": "Append-only list of messages and applicant responses"
+        "clarificationHistory": "Append-only list of questions and applicant responses",
+        "applicationReference": "Non-secret application reference displayed to the applicant",
+        "statusAccessCodeHash": "SHA-256 hash of a one-time high-entropy access code; never store the raw code"
       },
-      "excludedFields": ["identityDocumentUpload", "schoolLicenceUpload", "schoolCertificateUpload", "otherDocumentUpload"]
+      "excludedFields": ["identityDocumentUpload", "schoolLicenceUpload", "schoolCertificateUpload", "otherDocumentUpload", "schoolCrestUpload"]
     },
     "School": {
       "required": ["schoolId", "schoolCode", "schoolFullName", "accountStatus", "approvedAt"],
       "fields": {
-        "schoolId": "Permanent internal ID: SCH-000001",
-        "schoolCode": "Sequential login code: NIW-000001",
+        "schoolId": "Permanent identifier, format SCH-000001",
+        "schoolCode": "Sequential login identifier, format NIW-000001",
         "applicationId": "Approved source application",
         "schoolFullName": "Official school name",
+        "schoolShortName": "Optional short name",
         "schoolCategory": "BASIC",
-        "ownershipType": ["PRIVATE", "PUBLIC_GOVERNMENT", "MISSION_FAITH_BASED", "COMMUNITY"],
+        "ownershipType": "PRIVATE | PUBLIC_GOVERNMENT | MISSION_FAITH_BASED | COMMUNITY",
         "accountStatus": ["PROVISIONING", "AWAITING_ADMIN_ACTIVATION", "ACTIVE", "SUSPENDED", "DEACTIVATED", "PROVISIONING_FAILED"],
         "approvedAt": "ISO-8601 timestamp",
-        "primaryAdministratorId": "Authentication provider reference",
+        "primaryAdministratorId": "Authentication-provider user reference",
         "createdAt": "ISO-8601 timestamp",
         "updatedAt": "ISO-8601 timestamp"
       }
@@ -98,17 +99,17 @@
       "fields": {
         "administratorId": "Authentication-provider user reference",
         "schoolId": "Owning school",
-        "fullName": "Administrator full name",
-        "email": "Verified contact email",
+        "fullName": "Administrator's name",
+        "email": "Unique verified contact email",
         "status": ["INVITED", "PENDING_ACTIVATION", "ACTIVE", "DISABLED"],
         "activatedAt": "ISO-8601 timestamp, nullable"
       },
-      "security": "Credentials and activation secrets remain in the authentication provider."
+      "security": "Do not store raw passwords, password hashes or activation secrets in the school workbook or central Sheets registry."
     },
     "PlatformUser": {
       "required": ["userId", "email", "role", "status"],
       "fields": {
-        "userId": "Authentication-provider reference",
+        "userId": "Authentication-provider user reference",
         "email": "Verified email",
         "role": ["NIW_SUPER_ADMIN", "NIW_OPERATIONS_ADMIN"],
         "status": ["ACTIVE", "DISABLED"],
@@ -130,7 +131,7 @@
     "PlatformActivity": {
       "required": ["activityId", "actorId", "action", "timestamp"],
       "fields": {
-        "activityId": "Immutable activity identifier",
+        "activityId": "Opaque immutable identifier",
         "actorId": "NiW or system actor reference",
         "targetSchoolId": "Nullable school reference",
         "action": "Action code",
@@ -154,7 +155,14 @@
     "schoolIdFormat": "SCH-000001",
     "schoolCodeFormat": "NIW-000001",
     "allocationAuthority": "Backend only",
-    "concurrencyRequirement": "Use server-side lock and atomic sequence reservation.",
-    "uniqueness": "Check uniqueness under the same lock before committing identifiers."
+    "concurrencyRequirement": "Use a server-side lock / atomic sequence reservation. Never allocate IDs in the browser.",
+    "uniqueness": "Enforce uniqueness in the central registry and re-check under lock before writing."
+  },
+  "dataAccess": {
+    "domainServices": "Do not depend on Google SpreadsheetApp or PostgreSQL clients directly.",
+    "repositoryInterface": "Business services call repository methods; a provider-specific adapter implements each repository.",
+    "initialProvider": "GOOGLE_SHEETS",
+    "futureProvider": "POSTGRES_API or Supabase/PostgreSQL adapter implementing the same domain repository contracts",
+    "migration": "Export, transform, import, compare record counts and relationships, validate tenant isolation, then switch provider with a controlled write freeze or change-capture process."
   }
 }
