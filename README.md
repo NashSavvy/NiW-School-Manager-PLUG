@@ -27,7 +27,7 @@ The academic palette is dark (`#18231C`), grey (`#69736D`), summer green (`#8BCF
 
 ## Requirements
 
-- Node.js 22.x (22.16 or newer recommended).
+- Node.js 24.x (24.12 or newer).
 - npm 10 or newer.
 - Vercel project connected to this repository.
 - Firebase project with Email/Password Authentication enabled.
