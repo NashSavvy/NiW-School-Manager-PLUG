@@ -989,6 +989,38 @@ function ensureSchoolWorkbookSchema_(spreadsheet, schoolProfile) {
   };
 }
 
+/**
+ * Initialise a bounded slice of the school workbook schema.
+ * Chunk indexes are zero-based; seeding occurs only after the final slice.
+ */
+function ensureSchoolWorkbookSchemaChunk_(spreadsheet, schoolProfile, chunkIndex, chunkSize) {
+  if (!spreadsheet) throw apiError_('WORKBOOK_REQUIRED','A school workbook is required.');
+  var names=Object.keys(NIW_SCHOOL_WORKBOOK_TABS_);
+  var start=Number(chunkIndex)*Number(chunkSize);
+  var end=Math.min(start+Number(chunkSize),names.length);
+  if (!Number.isInteger(start) || start<0 || start>=names.length || end<=start) {
+    throw apiError_('INVALID_SCHEMA_CHUNK','The workbook schema chunk is invalid.');
+  }
+  for (var index=start;index<end;index++) {
+    var name=names[index], sheet=spreadsheet.getSheetByName(name);
+    if (!sheet && index===0) {
+      var blank=spreadsheet.getSheets().find(function(candidate) {
+        return candidate.getName()==='Sheet1' && candidate.getLastRow()===0 && candidate.getLastColumn()===0;
+      });
+      if(blank){blank.setName(name);sheet=blank;}
+    }
+    if(!sheet)sheet=spreadsheet.insertSheet(name);
+    ensureWorkbookHeaderRow_(sheet,NIW_SCHOOL_WORKBOOK_TABS_[name]);
+  }
+  if(end===names.length) {
+    if(schoolProfile)writeInitialSchoolProfile_(spreadsheet,schoolProfile);
+    seedSchoolDefaults_(spreadsheet);
+    seedSchoolAccessDefaults_(spreadsheet);
+  }
+  return {start:start,end:end,total:names.length,complete:end===names.length,
+    missingTabs:names.filter(function(name){return !spreadsheet.getSheetByName(name);})};
+}
+
 function ensureWorkbookHeaderRow_(sheet,expectedHeaders) {
   var lastColumn=sheet.getLastColumn();
   if (lastColumn===0) {
