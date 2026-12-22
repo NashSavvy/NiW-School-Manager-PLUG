@@ -78,19 +78,24 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
   useEffect(() => {
     if (!provisioningIsActive || !workspaceJob?.jobId) return;
     let active = true;
-    const timer = window.setTimeout(() => {
-      centralApi<WorkspaceProvisioningJobStatus>('/api/central/workspaces/status?jobId=' + encodeURIComponent(workspaceJob.jobId))
-        .then((status) => {
-          if (!active) return;
-          setWorkspaceJob(status);
-          if (status.jobStatus === 'SUCCEEDED' || status.jobStatus === 'FAILED') void load();
-        })
-        .catch(() => {
-          // Keep the last known job state and retry on the next polling cycle.
-        });
-    }, 5000);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [provisioningIsActive, workspaceJob?.jobId, workspaceJob?.jobStatus, load]);
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const status = await centralApi<WorkspaceProvisioningJobStatus>('/api/central/workspaces/status?jobId=' + encodeURIComponent(workspaceJob.jobId));
+        if (!active) return;
+        setWorkspaceJob(status);
+        if (status.jobStatus === 'SUCCEEDED' || status.jobStatus === 'FAILED') {
+          void load();
+          return;
+        }
+      } catch {
+        // Keep the last known job state and retry after a short delay.
+      }
+      if (active) timer = window.setTimeout(() => { void poll(); }, 5000);
+    };
+    timer = window.setTimeout(() => { void poll(); }, 5000);
+    return () => { active = false; if (timer !== undefined) window.clearTimeout(timer); };
+  }, [provisioningIsActive, workspaceJob?.jobId, load]);
 
   const recordClarification = async () => {
     if (clarification.trim().length < 5) { setError('Enter a clear clarification question.'); return; }
