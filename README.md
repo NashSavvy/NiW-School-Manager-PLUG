@@ -4,9 +4,9 @@ A multi-school management and academic administration platform by NiW. This is a
 
 ## Current implementation status
 
-**Stage 3 — Central authentication and School Application Review Centre (0.3.0).** The project includes the guided public registration form, a Firebase-based NiW central sign-in flow, server-validated HTTP-only administrator sessions, a private application queue and detail review screen, role-restricted review actions, Vercel API proxies and Apps Script review services.
+**Current foundation: Stages 2–3 implemented; Phases A–B in implementation.** Public registration, Firebase-based NiW central sign-in, server-validated HTTP-only administrator sessions, the private application queue and review actions are implemented on review branches. The current implementation branch adds the versioned 47-tab per-school workbook contract, the school instructional-day register, attendance-summary calculation, and Super Administrator-only workspace provisioning with retry tracking.
 
-Live operation still requires Firebase, Vercel and Apps Script configuration. The Apps Script source files in `backend/apps-script/` must be installed and redeployed as a Web App. The public registration and central review features are not live until their required environment variables and registry spreadsheet are configured.
+The A/B branch is not merged or deployed. Live operation still requires Vercel/Firebase configuration, a NiW central registry spreadsheet, a NiW-owned Drive root folder, HMAC Script Properties, and installation/deployment of all Apps Script files. Initial school administrator records are prepared in the workbook; email dispatch and account activation are a subsequent integration.
 
 ## Architecture
 
@@ -17,7 +17,7 @@ Live operation still requires Firebase, Vercel and Apps Script configuration. Th
 - `backend/schemas/` — Central registry and per-school workbook contracts.
 - `docs/` — Architecture, design system, security boundaries, implementation and deployment guidance.
 - `scripts/` — Trusted administrator role-grant utility.
-- `tests/` — Node.js tests for API input checks, location normalisation and central access control.
+- `tests/` — Node.js tests for API input checks, central access control, workbook schema, provisioning contracts and attendance calculations.
 
 Business logic uses repository interfaces. Google Sheets is the initial application-data adapter. Firebase Authentication is the separate identity provider. This keeps identity and application data independent so the database can later move to PostgreSQL/Supabase without rebuilding the core application.
 
@@ -93,3 +93,12 @@ Apps Script is deployed separately from Vercel. Configure its central spreadshee
 - GhanaPostGPS resolver endpoints must be configured with a verified provider before automatic resolution works.
 
 Planet Academy remains operationally separate and has not been modified.
+
+
+## Approved school workbook and attendance model
+
+Each approved school receives one private Google Drive folder and one independent Google Sheets workbook. The workbook contract is versioned at **1.1.0** and defines **47 tabs**. The same tabs are retained across academic years; new academic years are rows in `Academic_Years` and `Academic_Terms`, not new annual workbooks.
+
+The `School_Attendance_Days` tab is the authoritative register of countable instructional days for each school, academic year and term. Terminal reports display the learner's **Number Attended / Total School Attendance Days**, using the permanent Learner ID. Present and Late count as attended; multiple sessions count once per date; missing attendance entries are flagged as unrecorded, not silently treated as absences. See [docs/attendance-register.md](docs/attendance-register.md).
+
+See [docs/phase-a-b.md](docs/phase-a-b.md) for workbook foundation, provisioning steps, required Apps Script properties and retry behavior.

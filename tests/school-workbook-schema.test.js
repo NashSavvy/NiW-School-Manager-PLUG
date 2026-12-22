@@ -1,0 +1,30 @@
+'use strict';
+const test=require('node:test'); const assert=require('node:assert/strict');
+const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
+const root=path.join(__dirname,'..');
+const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
+test('school workbook schema contains the approved 47 tabs',()=>{
+  assert.equal(contract.tabCount,47); assert.equal(Object.keys(contract.tabs).length,47);
+  assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
+});
+test('school-day register supplies terminal report attendance denominator',()=>{
+  const fields=contract.tabs.School_Attendance_Days.headers;
+  for(const f of ['School_ID','Academic_Year_ID','Term_ID','Attendance_Date','Day_Status','Is_Countable_Day']) assert.ok(fields.includes(f));
+  for(const f of ['Number_Attended','Total_School_Attendance_Days','Attendance_Percentage','Unrecorded_Attendance_Days']) assert.ok(contract.tabs.Report_Publications.headers.includes(f));
+  assert.match(contract.attendanceSummary.missingRecordRule,/unrecorded/i);
+});
+test('all worksheet headers are unique',()=>{
+  for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
+});
+test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs']) {
+    const source=fs.readFileSync(path.join(root,file),'utf8');
+    assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
+  }
+  const context=vm.createContext({});
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  new vm.Script(schemaSource).runInContext(context);
+  const scriptTabs=vm.runInContext('NIW_SCHOOL_WORKBOOK_TABS_',context);
+  assert.equal(Object.keys(scriptTabs).length,contract.tabCount);
+  for(const [name,table] of Object.entries(contract.tabs)) assert.deepEqual(Array.from(scriptTabs[name] || []),table.headers,name+' headers must match the Apps Script template');
+});
