@@ -271,7 +271,7 @@
     "Allow_Late_Status",
     "Allow_Excused_Status",
     "Attendance_Threshold",
-    "Excused_Absence_Excluded",
+    
     "Updated_At",
     "Updated_By"
   ],
