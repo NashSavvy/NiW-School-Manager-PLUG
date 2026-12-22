@@ -3,7 +3,7 @@ import CentralLayout from '../components/central/CentralLayout';
 import SchoolMapPreview from '../components/location/SchoolMapPreview';
 import { useCentralAuth } from '../context/CentralAuthContext';
 import { centralApi } from '../services/centralApi';
-import type { SchoolApplicationDetail } from '../domain/central';
+import type { SchoolApplicationDetail, WorkspaceProvisioningJobStatus } from '../domain/central';
 
 interface ApplicationReviewProps { applicationId: string }
 
@@ -40,6 +40,7 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
   const [confirmDecision, setConfirmDecision] = useState<'APPROVE' | 'REJECT' | ''>('');
   const [provisioningBusy, setProvisioningBusy] = useState(false);
   const [workspaceNotice, setWorkspaceNotice] = useState('');
+  const [workspaceJob, setWorkspaceJob] = useState<WorkspaceProvisioningJobStatus | null>(null);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -55,6 +56,46 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
   }, [applicationId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    if (application?.status !== 'APPROVED') {
+      setWorkspaceJob(null);
+      return;
+    }
+    let active = true;
+    centralApi<WorkspaceProvisioningJobStatus>('/api/central/workspaces/status?applicationId=' + encodeURIComponent(applicationId))
+      .then((status) => {
+        if (active && status.jobStatus !== 'NOT_STARTED') setWorkspaceJob(status);
+      })
+      .catch(() => {
+        // The application detail remains usable if the status lookup is temporarily unavailable.
+      });
+    return () => { active = false; };
+  }, [application?.applicationId, application?.status, applicationId]);
+
+  const provisioningIsActive = Boolean(workspaceJob && ['QUEUED', 'IN_PROGRESS', 'RETRY_PENDING'].includes(workspaceJob.jobStatus));
+
+  useEffect(() => {
+    if (!provisioningIsActive || !workspaceJob?.jobId) return;
+    let active = true;
+    let timer: number | undefined;
+    const poll = async () => {
+      try {
+        const status = await centralApi<WorkspaceProvisioningJobStatus>('/api/central/workspaces/status?jobId=' + encodeURIComponent(workspaceJob.jobId));
+        if (!active) return;
+        setWorkspaceJob(status);
+        if (status.jobStatus === 'SUCCEEDED' || status.jobStatus === 'FAILED') {
+          void load();
+          return;
+        }
+      } catch {
+        // Keep the last known job state and retry after a short delay.
+      }
+      if (active) timer = window.setTimeout(() => { void poll(); }, 5000);
+    };
+    timer = window.setTimeout(() => { void poll(); }, 5000);
+    return () => { active = false; if (timer !== undefined) window.clearTimeout(timer); };
+  }, [provisioningIsActive, workspaceJob?.jobId, load]);
 
   const recordClarification = async () => {
     if (clarification.trim().length < 5) { setError('Enter a clear clarification question.'); return; }
@@ -112,20 +153,14 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
     setNotice('');
     setWorkspaceNotice('');
     try {
-      const result = await centralApi<{
-        schoolCode: string;
-        provisioningStatus: string;
-        accountStatus: string;
-        worksheetCount: number;
-        schemaVersion: string;
-        alreadyProvisioned: boolean;
-      }>('/api/central/workspaces/provision', {
+      const result = await centralApi<WorkspaceProvisioningJobStatus & { alreadyProvisioned?: boolean }>('/api/central/workspaces/provision', {
         method: 'POST',
         body: JSON.stringify({ applicationId }),
       });
-      setWorkspaceNotice(result.alreadyProvisioned
-        ? `Workspace is already provisioned for ${result.schoolCode}.`
-        : `Workspace provisioned for ${result.schoolCode}. The primary administrator is prepared for activation.`);
+      setWorkspaceJob(result);
+      setWorkspaceNotice(result.alreadyProvisioned || result.jobStatus === 'SUCCEEDED'
+        ? 'This school workspace is already provisioned.'
+        : 'Provisioning job accepted. Job reference: ' + result.jobId + '. Setup will continue in the background.');
       await load();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Workspace provisioning did not complete. A safe retry is available.');
@@ -241,9 +276,21 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
                 <span className={`application-status status-${String(application.provisioningStatus || 'PENDING').toLowerCase()}`}>{application.provisioningStatus || 'PENDING'}</span>
               </div>
               {workspaceNotice && <div className="form-notice form-notice--success">{workspaceNotice}</div>}
+              {workspaceJob && workspaceJob.jobStatus !== 'NOT_STARTED' && (
+                <div className="central-info-strip">
+                  <span className="central-info-icon">i</span>
+                  <p>
+                    <strong>Provisioning job: {workspaceJob.jobStatus.replaceAll('_', ' ')}</strong>
+                    {workspaceJob.currentStage && <> · Current stage: {workspaceJob.currentStage.replaceAll('_', ' ').toLowerCase()}</>}
+                    {` · ${workspaceJob.completedStages?.length || 0} of 18 stages completed.`}
+                    {workspaceJob.lastErrorCode && <> Error code: {workspaceJob.lastErrorCode}.</>}
+                    {workspaceJob.jobId && <> Job ID: {workspaceJob.jobId}.</>}
+                  </p>
+                </div>
+              )}
               {isSuperAdmin && <div className="review-action-row">
                 <div><strong>{application.provisioningStatus === 'SUCCEEDED' ? 'Workspace already created' : 'Provision school workspace'}</strong><small>School ID and School Code are reserved server-side. A retry will reuse the same identity and previously created resources.</small></div>
-                <button type="button" className="button button--primary button--small" onClick={() => void provisionWorkspace()} disabled={provisioningBusy || application.provisioningStatus === 'SUCCEEDED'}>{provisioningBusy ? 'Provisioning…' : application.provisioningStatus === 'SUCCEEDED' ? 'Provisioned' : application.provisioningStatus === 'FAILED' ? 'Retry provisioning' : 'Provision workspace'}</button>
+                <button type="button" className="button button--primary button--small" onClick={() => void provisionWorkspace()} disabled={provisioningBusy || provisioningIsActive || application.provisioningStatus === 'SUCCEEDED'}>{provisioningBusy ? 'Submitting…' : provisioningIsActive ? 'Provisioning in background…' : application.provisioningStatus === 'SUCCEEDED' ? 'Provisioned' : (application.provisioningStatus === 'FAILED' || workspaceJob?.jobStatus === 'FAILED') ? 'Retry provisioning' : 'Provision workspace'}</button>
               </div>}
               {!isSuperAdmin && <div className="central-info-strip"><span className="central-info-icon">i</span><p>Workspace provisioning is restricted to the NiW Super Administrator.</p></div>}
             </section>
