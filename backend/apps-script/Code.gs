@@ -26,8 +26,8 @@ function doGet() {
       'requestApplicationClarification',
       'approveSchoolApplication',
       'rejectSchoolApplication',
-      'provisionApprovedSchoolWorkspace',
-      'getWorkspaceProvisioningStatus',
+      'startSchoolWorkspaceProvisioningJob',
+      'getSchoolWorkspaceProvisioningJobStatus',
     ],
   });
 }
@@ -68,11 +68,11 @@ function doPost(event) {
         case 'rejectSchoolApplication':
           data = decideSchoolApplication_(params, 'REJECTED');
           break;
-        case 'provisionApprovedSchoolWorkspace':
-          data = provisionApprovedSchoolWorkspace_(params);
+        case 'startSchoolWorkspaceProvisioningJob':
+          data = startSchoolWorkspaceProvisioningJob_(params);
           break;
-        case 'getWorkspaceProvisioningStatus':
-          data = getWorkspaceProvisioningStatus_(params);
+        case 'getSchoolWorkspaceProvisioningJobStatus':
+          data = getSchoolWorkspaceProvisioningJobStatus_(params);
           break;
         default:
           throw apiError_('ACTION_NOT_IMPLEMENTED', 'This API action is not implemented.');
