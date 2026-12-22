@@ -242,11 +242,27 @@ function getSchoolWorkspaceProvisioningJobStatus_(params) {
 function getProvisioningJobsSheet_() {
   var ss=getCentralRegistryContext_().spreadsheet;
   var sheet=ss.getSheetByName('Workspace_Provisioning_Jobs');
-  if(!sheet) sheet=ss.insertSheet('Workspace_Provisioning_Jobs');
-  if(sheet.getLastRow()===0) {sheet.getRange(1,1,1,NIW_PROVISIONING_JOB_HEADERS_.length).setValues([NIW_PROVISIONING_JOB_HEADERS_]);sheet.setFrozenRows(1);}
-  else {
+  if(!sheet) {
+    try {
+      sheet=ss.insertSheet('Workspace_Provisioning_Jobs');
+    } catch (createError) {
+      // Two first-time requests can race to create the table. Re-read the
+      // registry before treating the second insert as a real failure.
+      sheet=ss.getSheetByName('Workspace_Provisioning_Jobs');
+      if(!sheet) throw createError;
+    }
+  }
+  if(sheet.getLastRow()===0) {
+    sheet.getRange(1,1,1,NIW_PROVISIONING_JOB_HEADERS_.length).setValues([NIW_PROVISIONING_JOB_HEADERS_]);
+    sheet.setFrozenRows(1);
+  } else {
     var h=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
-    NIW_PROVISIONING_JOB_HEADERS_.forEach(function(v,i){if(String(h[i]||'')!==v)throw apiError_('CENTRAL_REGISTRY_SCHEMA_MISMATCH','Provisioning job table schema mismatch.');});
+    if(h.length!==NIW_PROVISIONING_JOB_HEADERS_.length) {
+      throw apiError_('CENTRAL_REGISTRY_SCHEMA_MISMATCH','Provisioning job table schema mismatch.');
+    }
+    NIW_PROVISIONING_JOB_HEADERS_.forEach(function(v,i){
+      if(String(h[i]||'')!==v) throw apiError_('CENTRAL_REGISTRY_SCHEMA_MISMATCH','Provisioning job table schema mismatch.');
+    });
   }
   return sheet;
 }
