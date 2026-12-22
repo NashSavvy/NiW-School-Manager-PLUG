@@ -25,6 +25,9 @@ test('provisioning work is durable and divided into independently checkpointed s
   assert.match(service,/INITIALISE_SCHOOL_SCHEMA_6/);
   assert.match(service,/ensureSchoolWorkbookSchemaChunk_/);
   assert.match(service,/findSystemTemplateFile_/);
+  assert.match(service,/function withSystemTemplateLock_/);
+  assert.match(service,/LockService\.getUserLock/);
+  assert.match(service,/catch \(createError\)/);
 });
 
 test('worker supports lease recovery, bounded retries and retry scheduling',()=>{
