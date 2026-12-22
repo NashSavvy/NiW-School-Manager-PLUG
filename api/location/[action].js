@@ -13,7 +13,7 @@ async function resolveAddress(req, res) {
   if (req.method !== 'POST') return methodNotAllowed(req, res);
 
   const address = String(req.body?.address || '').trim().toUpperCase();
-  if (!/^[A-Z]{2}-?\\d{3}-?\\d{4}$/.test(address.replace(/\\s/g, ''))) {
+  if (!/^[A-Z]{2}-?\d{3}-?\d{4}$/.test(address.replace(/\s/g, ''))) {
     return res.status(400).json({
       ok: false,
       message: 'Enter a valid GhanaPostGPS address, for example GA-123-4567.',
