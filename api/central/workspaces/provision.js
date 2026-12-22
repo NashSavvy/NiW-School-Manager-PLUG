@@ -14,8 +14,8 @@ module.exports = async function provisionSchoolWorkspace(req, res) {
     if (!applicationId || applicationId.length > 100) {
       return res.status(400).json({ ok: false, message: 'A valid application reference is required.' });
     }
-    const data = await callCentralAppsScript('provisionApprovedSchoolWorkspace', { applicationId }, actor);
-    return res.status(200).json({ ok: true, data });
+    const data = await callCentralAppsScript('startSchoolWorkspaceProvisioningJob', { applicationId }, actor);
+    return res.status(202).json({ ok: true, data });
   } catch (error) {
     return res.status(error.statusCode || 500).json({ ok: false, message: error.message || 'Workspace provisioning did not complete.' });
   }
