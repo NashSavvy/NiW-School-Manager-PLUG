@@ -95,6 +95,21 @@ export interface SchoolApplicationDetail extends SchoolApplicationSummary {
   clarificationHistory: ClarificationRecord[];
 }
 
+export interface WorkspaceProvisioningJobStatus {
+  applicationId: string;
+  jobId: string;
+  schoolId?: string;
+  jobStatus: 'NOT_STARTED' | 'QUEUED' | 'IN_PROGRESS' | 'RETRY_PENDING' | 'FAILED' | 'SUCCEEDED' | string;
+  currentStage?: string;
+  completedStages: string[];
+  attemptCount?: number;
+  lastErrorCode?: string;
+  nextAttemptAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  completedAt?: string;
+}
+
 export interface ApplicationListResponse {
   items: SchoolApplicationSummary[];
   total: number;
