@@ -82,7 +82,7 @@ function processSchoolWorkspaceProvisioningQueue_() {
     var now = new Date().toISOString();
     updateProvisioningJob_(sheet, job.__rowNumber, {
       Job_Status: 'IN_PROGRESS', Lease_Token: token,
-      Lease_Until: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
+      Lease_Until: new Date(Date.now() + 8 * 60 * 1000).toISOString(),
       Attempt_Count: Number(job.Attempt_Count || 0) + 1, Stage_Attempt_Count: Number(job.Stage_Attempt_Count || 0) + 1, Updated_At: now
     });
   } catch (claimError) {
