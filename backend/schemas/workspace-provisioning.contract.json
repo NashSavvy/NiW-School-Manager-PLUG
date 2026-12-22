@@ -41,8 +41,6 @@
       "Created_At",
       "Updated_At",
       "Provisioning_Lock_Token",
-      "Provisioning_Lock_Until",
-      "Provisioning_Lock_Token",
       "Provisioning_Lock_Until"
     ],
     "Workspace_Provisioning_Logs": [
