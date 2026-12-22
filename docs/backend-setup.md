@@ -16,6 +16,9 @@ Create a standalone Apps Script project under a NiW-controlled Google account. A
 - `repositories/SchoolApplicationRepository.gs`
 - `services/SchoolApplicationService.gs`
 - `services/SchoolApplicationReviewService.gs`
+- `repositories/WorkspaceProvisioningRepository.gs`
+- `services/SchoolWorkspaceProvisioningService.gs`
+- `config/SchoolWorkbookSchema.gs`
 - `appsscript.json` (project manifest)
 
 If Apps Script editor file tabs are created manually, preserve the function names and ensure all files belong to the same Apps Script project. Use V8 runtime.
@@ -28,6 +31,8 @@ If Apps Script editor file tabs are created manually, preserve the function name
 | `NIW_CENTRAL_API_SHARED_SECRET` | Optional separate high-entropy secret matching Vercel `NIW_CENTRAL_API_SHARED_SECRET` for central review APIs; if omitted, central APIs reuse `NIW_VERCEL_SHARED_SECRET` |
 | `NIW_CENTRAL_SPREADSHEET_ID` | ID from the central registry spreadsheet URL |
 | `NIW_DATA_STORE_PROVIDER` | `GOOGLE_SHEETS` |
+| `NIW_SCHOOL_DRIVE_ROOT_FOLDER_ID` | ID of a private NiW-owned Drive folder used as the parent for all school workspaces and system templates |
+| `NIW_SCHOOL_WORKBOOK_TEMPLATE_ID` | Optional ID of a pre-created NiW workbook template. If omitted, the service creates and versions its own template under the configured Drive root. |
 
 Use at least 32 random bytes for the HMAC secret. Never reuse an email password, Firebase password or unrelated API key.
 
@@ -85,3 +90,23 @@ Follow [central-authentication.md](central-authentication.md) to create the Fire
 10. Confirm review actions are appended to `Platform_Activity_Logs`.
 
 Do not invite real schools until applicant status lookup/notifications, workspace provisioning and end-to-end monitoring are ready.
+
+
+## 8. Workspace provisioning configuration
+
+Create a dedicated Drive folder in the NiW-controlled Google account for school workspaces. Keep it private; do not enable public link access and do not directly share individual tenant workbooks with other schools. Set its folder ID in Apps Script Script Property `NIW_SCHOOL_DRIVE_ROOT_FOLDER_ID`.
+
+The provisioning service creates a separate folder for each school, with `Crest`, `Reports`, `Imports`, `Exports` and `Backups` subfolders. It either uses the optional `NIW_SCHOOL_WORKBOOK_TEMPLATE_ID` or creates a versioned template automatically. Each copied workbook is assigned one School ID and initialises the 47 approved tabs.
+
+The first administrator is prepared in `School_Users` and assigned the built-in School Administrator role. This does not yet send an activation email or make the account active; the account remains pending activation until the later Firebase/notification integration is configured.
+
+## 9. Provisioning smoke tests (after configuration)
+
+1. Confirm the central registry and private Drive root are accessible to the Apps Script execution identity.
+2. Approve a test application using the NiW Super Administrator account.
+3. Use the Control Centre's **Provision workspace** action.
+4. Confirm exactly one school identity, one school folder, one set of child folders and one school workbook are created.
+5. Confirm the workbook has 47 tabs, the correct School ID/School Code in `School_Profile`, and no Planet Academy IDs or workbook references.
+6. Repeat the provisioning request and confirm it returns the same school identity/resources without creating duplicates.
+7. Simulate a failure after one successful step, retry, and confirm completed resources are reused.
+8. Confirm a non-Super-Administrator receives 403 and that the browser response contains no Drive folder or workbook ID.

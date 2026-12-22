@@ -57,7 +57,7 @@ async function callCentralAppsScript(action, params, actor) {
     error.statusCode = payload?.code === 'NOT_FOUND' ? 404 :
       payload?.code === 'FORBIDDEN' ? 403 :
       payload?.code === 'INVALID_REQUEST' ? 400 :
-      payload?.code === 'INVALID_STATE' ? 409 :
+      payload?.code === 'INVALID_STATE' || payload?.code === 'PROVISIONING_ALREADY_RUNNING' || payload?.code === 'APPLICATION_NOT_APPROVED' ? 409 :
       payload?.code === 'RATE_LIMITED' ? 429 :
       payload?.code === 'REGISTRY_NOT_CONFIGURED' ? 503 : 502;
     throw error;

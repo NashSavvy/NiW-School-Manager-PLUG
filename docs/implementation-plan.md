@@ -64,3 +64,29 @@
 - Learner ID global-vs-school uniqueness and transfer policy (before Stage 7).
 - Teacher login ID format and credential lifecycle (before Stage 8).
 - Default class naming template and school-specific class customisation (before Stage 7).
+
+
+## Phase A — Backend foundation and data contracts (current implementation branch)
+
+- Versioned per-school workbook contract v1.1.0 with 47 required tabs.
+- Additive Apps Script workbook schema initialisation and tenant profile checks.
+- Default school settings, permission catalogue and built-in role catalogue.
+- Pure attendance-summary service and tests for school-day denominator, distinct learner-day numerator, session collapse, scope overrides, missing entries and duplicate declarations.
+- Machine-readable central provisioning and school workbook contracts.
+
+## Phase B — School workspace provisioning (current implementation branch)
+
+- Super Administrator-only provisioning and status actions through Vercel and signed Apps Script proxy.
+- Lock-protected, sequence-backed School ID and School Code reservation, reconciled against existing directory rows.
+- Idempotent Drive folder/subfolder and workbook template creation/copy.
+- Per-step provisioning logs, status tracking and safe retries.
+- School profile initialisation, settings/permissions seeding and primary administrator record preparation.
+- No Drive/workbook IDs exposed to the browser.
+
+### Phase A/B follow-on before production
+
+- Configure the NiW-owned Drive root and central registry Script Properties.
+- Install the Apps Script files in one standalone NiW project and deploy its Web App.
+- Complete the first administrator Firebase activation and email dispatch integration.
+- Add end-to-end Google Drive/Sheets integration tests and quota/recovery tests.
+- Complete broader school-user authentication, academic/financial operations and tenant-isolation tests.

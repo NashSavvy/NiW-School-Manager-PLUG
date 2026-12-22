@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NiW Central Workspace Provisioning Contract",
+  "version": "1.0.0",
+  "authoritativeRegistry": "The central registry is authoritative for School_ID, School_Code and workspace mappings.",
+  "tabs": {
+    "School_Directory": [
+      "School_ID",
+      "School_Code",
+      "Application_ID",
+      "School_Full_Name",
+      "School_Category",
+      "Ownership_Type",
+      "Account_Status",
+      "Approved_At",
+      "Primary_Admin_Name",
+      "Primary_Admin_Email",
+      "Primary_Admin_Phone",
+      "Drive_Folder_ID",
+      "Workbook_ID",
+      "Created_At",
+      "Updated_At"
+    ],
+    "Workspace_Registry": [
+      "School_ID",
+      "Application_ID",
+      "Drive_Folder_ID",
+      "Crest_Folder_ID",
+      "Reports_Folder_ID",
+      "Imports_Folder_ID",
+      "Exports_Folder_ID",
+      "Backups_Folder_ID",
+      "Workbook_ID",
+      "Template_Version",
+      "Schema_Version",
+      "Provisioning_Job_ID",
+      "Provisioning_Status",
+      "Attempt_Count",
+      "Last_Successful_Step",
+      "Last_Error_Code",
+      "Created_At",
+      "Updated_At",
+      "Provisioning_Lock_Token",
+      "Provisioning_Lock_Until"
+    ],
+    "Workspace_Provisioning_Logs": [
+      "Log_ID",
+      "Job_ID",
+      "School_ID",
+      "Application_ID",
+      "Step_Code",
+      "Step_Status",
+      "Attempt_Number",
+      "Resource_Type",
+      "Resource_ID",
+      "Idempotency_Key",
+      "Error_Code",
+      "Error_Summary",
+      "Actor_ID",
+      "Actor_Email",
+      "Started_At",
+      "Completed_At"
+    ],
+    "Counter_Sequences": [
+      "Sequence_Name",
+      "Last_Value",
+      "Updated_At"
+    ]
+  },
+  "identityAllocation": {
+    "schoolIdFormat": "SCH-000001",
+    "schoolCodeFormat": "NIW-000001",
+    "allocation": "Backend-only under Apps Script lock; next value reconciles against existing directory entries.",
+    "noReuse": "IDs are permanent and never reused; failed provisioning retains the allocated identity."
+  },
+  "provisioning": {
+    "authorizedRole": "NIW_SUPER_ADMIN",
+    "sourceApplicationState": "APPROVED only",
+    "retry": "Deterministic names and ownership markers make retries reuse prior resources.",
+    "failure": "Mark school PROVISIONING_FAILED and workspace FAILED without releasing IDs.",
+    "workspaceIdExposure": "Drive and workbook IDs remain in the backend registry and are never returned to the browser.",
+    "concurrentExecution": "An Apps Script script-lock protects atomic job claiming. A per-job lease token and expiry prevent simultaneous provisioning attempts; an expired lease allows recovery after a timed-out execution.",
+    "leaseDurationMinutes": 8
+  },
+  "primaryAdministrator": {
+    "record": "Prepare a School_Users record and school-scoped SCHOOL_ADMIN assignment.",
+    "accountStatus": "INVITED",
+    "invitationStatus": "PREPARED",
+    "emailDispatch": "Not yet connected; actual email dispatch and activation are a later integration step."
+  },
+  "driveLayout": [
+    "School root",
+    "Crest",
+    "Reports",
+    "Imports",
+    "Exports",
+    "Backups"
+  ],
+  "template": "One NiW-owned, versioned Google Sheets template copied for each school."
+}

@@ -38,6 +38,8 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
   const [clarification, setClarification] = useState('');
   const [decisionReason, setDecisionReason] = useState('');
   const [confirmDecision, setConfirmDecision] = useState<'APPROVE' | 'REJECT' | ''>('');
+  const [provisioningBusy, setProvisioningBusy] = useState(false);
+  const [workspaceNotice, setWorkspaceNotice] = useState('');
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -102,6 +104,35 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The decision could not be saved.');
     } finally { setActionBusy(false); }
+  };
+
+  const provisionWorkspace = async () => {
+    setProvisioningBusy(true);
+    setError('');
+    setNotice('');
+    setWorkspaceNotice('');
+    try {
+      const result = await centralApi<{
+        schoolCode: string;
+        provisioningStatus: string;
+        accountStatus: string;
+        worksheetCount: number;
+        schemaVersion: string;
+        alreadyProvisioned: boolean;
+      }>('/api/central/workspaces/provision', {
+        method: 'POST',
+        body: JSON.stringify({ applicationId }),
+      });
+      setWorkspaceNotice(result.alreadyProvisioned
+        ? `Workspace is already provisioned for ${result.schoolCode}.`
+        : `Workspace provisioned for ${result.schoolCode}. The primary administrator is prepared for activation.`);
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Workspace provisioning did not complete. A safe retry is available.');
+      await load();
+    } finally {
+      setProvisioningBusy(false);
+    }
   };
 
   const isSuperAdmin = user?.role === 'NIW_SUPER_ADMIN';
@@ -202,7 +233,21 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
               {!isSuperAdmin && <div className="central-info-strip"><span className="central-info-icon">i</span><p>Operations administrators can record review notes and request clarification for applications assigned to them. Final approval and rejection are reserved for the NiW Super Administrator.</p></div>}
             </section>
           )}
-          {finalDecision && <div className="final-decision-banner"><strong>{application.status === 'APPROVED' ? 'Application approved' : 'Application rejected'}</strong><span>{application.status === 'APPROVED' ? `Provisioning status: ${application.provisioningStatus || 'PENDING'} — workspace creation is the next implementation stage.` : 'This application has reached a final decision.'}</span></div>}
+          {finalDecision && <div className="final-decision-banner"><strong>{application.status === 'APPROVED' ? 'Application approved' : 'Application rejected'}</strong><span>{application.status === 'APPROVED' ? `Provisioning status: ${application.provisioningStatus || 'PENDING'}.` : 'This application has reached a final decision.'}</span></div>}
+          {application.status === 'APPROVED' && (
+            <section className="central-panel application-action-panel">
+              <div className="central-panel-heading">
+                <div><h2>School workspace</h2><p>Create or safely retry this school's private Drive folder and 47-tab workbook.</p></div>
+                <span className={`application-status status-${String(application.provisioningStatus || 'PENDING').toLowerCase()}`}>{application.provisioningStatus || 'PENDING'}</span>
+              </div>
+              {workspaceNotice && <div className="form-notice form-notice--success">{workspaceNotice}</div>}
+              {isSuperAdmin && <div className="review-action-row">
+                <div><strong>{application.provisioningStatus === 'SUCCEEDED' ? 'Workspace already created' : 'Provision school workspace'}</strong><small>School ID and School Code are reserved server-side. A retry will reuse the same identity and previously created resources.</small></div>
+                <button type="button" className="button button--primary button--small" onClick={() => void provisionWorkspace()} disabled={provisioningBusy || application.provisioningStatus === 'SUCCEEDED'}>{provisioningBusy ? 'Provisioning…' : application.provisioningStatus === 'SUCCEEDED' ? 'Provisioned' : application.provisioningStatus === 'FAILED' ? 'Retry provisioning' : 'Provision workspace'}</button>
+              </div>}
+              {!isSuperAdmin && <div className="central-info-strip"><span className="central-info-icon">i</span><p>Workspace provisioning is restricted to the NiW Super Administrator.</p></div>}
+            </section>
+          )}
         </>
       )}
     </CentralLayout>

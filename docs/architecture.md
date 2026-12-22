@@ -137,3 +137,22 @@ Apps Script has per-execution time limits and service quotas. Long-running provi
 - GhanaPostGPS/map API connection.
 - Academic operations and report generation.
 - Payments.
+
+
+## 13. Approved school workbook contract v1.1.0
+
+Each approved school receives one independently provisioned workbook with **47 required tabs**. The definitive machine-readable field contract is [`backend/schemas/school-workbook.contract.json`](../backend/schemas/school-workbook.contract.json); Apps Script header creation is defined in [`backend/apps-script/config/SchoolWorkbookSchema.gs`](../backend/apps-script/config/SchoolWorkbookSchema.gs). Schema setup is additive: missing tabs and trailing headers are added, incompatible header changes stop provisioning for review, and unknown tabs or existing records are never deleted.
+
+The workbook is reused across academic years. The academic year and term identifiers on all operational rows preserve period ownership. Published reports preserve immutable snapshots, including academic values, approved comments, attendance totals and the fee balance at publication.
+
+### School-day attendance denominator
+
+`School_Attendance_Days` records whether the school (or an explicitly scoped education level/class) operated on a date. Countable OPEN and HALF_DAY dates form the denominator. Present and Late learner records form the numerator, with multiple sessions collapsed to one attended date. A more specific CLASS declaration overrides EDUCATION_LEVEL, which overrides SCHOOL. Missing learner entries remain unrecorded until completed or reconciled; they are not automatically changed to absences. See [`attendance-register.md`](attendance-register.md).
+
+## 14. Workspace provisioning
+
+Only `NIW_SUPER_ADMIN` may provision or retry an approved school. The central registry reserves the permanent School ID and School Code under a script lock, creates/reuses a private school Drive folder and child folders, creates/reuses a versioned workbook copy, ensures the 47-tab schema, writes the school profile, seeds tenant roles and prepares the first School Administrator record.
+
+The authoritative mappings stay in `School_Directory` and `Workspace_Registry`. Progress and failures are recorded in `Workspace_Provisioning_Logs`. Retries keep the same School ID/Code and reuse resources by deterministic names and ownership markers. Drive folder and workbook IDs are never sent to the browser. See [`phase-a-b.md`](phase-a-b.md).
+
+The first administrator is prepared as `INVITED / PREPARED`; email delivery and activation are not claimed as complete until the notification and activation integration is configured.
