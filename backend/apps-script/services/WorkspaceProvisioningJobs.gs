@@ -9,8 +9,12 @@ const NIW_PROVISIONING_JOB_HEADERS_ = [
   'Actor_ID','Actor_Email','Created_At','Updated_At','Completed_At'
 ];
 const NIW_PROVISIONING_STAGES_ = [
-  'CREATE_SCHOOL_FOLDER','CREATE_SCHOOL_SUBFOLDERS','ENSURE_WORKBOOK_TEMPLATE',
-  'COPY_SCHOOL_WORKBOOK','INITIALISE_SCHOOL_WORKBOOK','FINALISE_REGISTRY'
+  'CREATE_SCHOOL_FOLDER','CREATE_SCHOOL_SUBFOLDERS','CREATE_WORKBOOK_TEMPLATE_FILE',
+  'INITIALISE_TEMPLATE_SCHEMA_1','INITIALISE_TEMPLATE_SCHEMA_2','INITIALISE_TEMPLATE_SCHEMA_3',
+  'INITIALISE_TEMPLATE_SCHEMA_4','INITIALISE_TEMPLATE_SCHEMA_5','INITIALISE_TEMPLATE_SCHEMA_6',
+  'COPY_SCHOOL_WORKBOOK','INITIALISE_SCHOOL_SCHEMA_1','INITIALISE_SCHOOL_SCHEMA_2',
+  'INITIALISE_SCHOOL_SCHEMA_3','INITIALISE_SCHOOL_SCHEMA_4','INITIALISE_SCHOOL_SCHEMA_5',
+  'INITIALISE_SCHOOL_SCHEMA_6','SEED_PRIMARY_ADMINISTRATOR','FINALISE_REGISTRY'
 ];
 
 function startSchoolWorkspaceProvisioningJob_(params) {
@@ -45,10 +49,17 @@ function startSchoolWorkspaceProvisioningJob_(params) {
       return { applicationId: applicationId, schoolId: school.School_ID,
         jobId: String(existing.Job_ID), jobStatus: String(existing.Job_Status), alreadyProvisioned: false };
     }
-    var jobId = 'JOB-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+    var jobId;
     var now = new Date().toISOString();
-    jobs.appendRow([jobId, applicationId, school.School_ID, 'QUEUED', NIW_PROVISIONING_STAGES_[0],
-      '', 0, '', '', now, '', actor.uid, actor.email, now, now, '']);
+    if (existing && String(existing.Job_Status) === 'FAILED') {
+      jobId = String(existing.Job_ID);
+      updateProvisioningJob_(jobs, existing.__rowNumber, { Job_Status:'QUEUED', Stage_Attempt_Count:0,
+        Lease_Token:'', Lease_Until:'', Next_Attempt_At:now, Last_Error_Code:'', Updated_At:now });
+    } else {
+      jobId = 'JOB-' + Utilities.getUuid().replace(/-/g, '').toUpperCase();
+      jobs.appendRow([jobId, applicationId, school.School_ID, 'QUEUED', NIW_PROVISIONING_STAGES_[0],
+        '', 0, 0, '', '', now, '', actor.uid, actor.email, now, now, '']);
+    }
     repo.updateWorkspace(school.School_ID, {
       Provisioning_Job_ID: jobId, Provisioning_Status: 'QUEUED',
       Last_Error_Code: '', Updated_At: now
@@ -152,9 +163,23 @@ function runOneProvisioningStage_(job) {
       var patch = {}; patch[item[0]]=folder.getId(); patch.Updated_At=new Date().toISOString();
       repo.updateWorkspace(school.School_ID,patch);
     });
-  } else if (job.Current_Stage === 'ENSURE_WORKBOOK_TEMPLATE') {
-    var template = getOrCreateSchoolWorkbookTemplate_(root);
-    PropertiesService.getScriptProperties().setProperty('NIW_JOB_TEMPLATE_'+job.Job_ID,template.getId());
+  } else if (job.Current_Stage === 'CREATE_WORKBOOK_TEMPLATE_FILE') {
+    var templateFolder = ensureOwnedFolder_(root,'NiW System Templates','NIW_SYSTEM','WORKBOOK_TEMPLATES');
+    var templateName = 'NiW_School_Workbook_Template_v' + NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_;
+    var templateFile = findUniqueSpreadsheetFile_(templateFolder,templateName,'NIW_SYSTEM','WORKBOOK_TEMPLATE');
+    if (!templateFile) {
+      var templateSs = SpreadsheetApp.create(templateName);
+      templateFile = DriveApp.getFileById(templateSs.getId());
+      templateFile.moveTo(templateFolder);
+      templateFile.setDescription('NIW_SYSTEM_RESOURCE;OWNER=NIW;PURPOSE=WORKBOOK_TEMPLATE;VERSION=' + NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_);
+    }
+    PropertiesService.getScriptProperties().setProperty('NIW_JOB_TEMPLATE_'+job.Job_ID,templateFile.getId());
+    PropertiesService.getScriptProperties().setProperty('NIW_SCHOOL_WORKBOOK_TEMPLATE_ID',templateFile.getId());
+  } else if (job.Current_Stage.indexOf('INITIALISE_TEMPLATE_SCHEMA_') === 0) {
+    var templateSpreadsheet = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('NIW_JOB_TEMPLATE_'+job.Job_ID));
+    var templateChunk = Number(job.Current_Stage.split('_').pop()) - 1;
+    ensureSchoolWorkbookSchemaChunk_(templateSpreadsheet,null,templateChunk,8);
+    SpreadsheetApp.flush();
   } else if (job.Current_Stage === 'COPY_SCHOOL_WORKBOOK') {
     var templateId = PropertiesService.getScriptProperties().getProperty('NIW_JOB_TEMPLATE_'+job.Job_ID) ||
       PropertiesService.getScriptProperties().getProperty('NIW_SCHOOL_WORKBOOK_TEMPLATE_ID');
@@ -163,16 +188,20 @@ function runOneProvisioningStage_(job) {
         school.School_Code+' - '+safeDriveName_(application.school.schoolFullName)+' - School Workbook',school.School_ID);
     repo.updateWorkspace(school.School_ID,{Workbook_ID:workbook.getId(),Updated_At:new Date().toISOString()});
     repo.updateSchool(school.School_ID,{Workbook_ID:workbook.getId(),Updated_At:new Date().toISOString()});
-  } else if (job.Current_Stage === 'INITIALISE_SCHOOL_WORKBOOK') {
+  } else if (job.Current_Stage.indexOf('INITIALISE_SCHOOL_SCHEMA_') === 0) {
     var fileId = String(workspace.Workbook_ID || repo.findWorkspaceByApplicationId(job.Application_ID).Workbook_ID);
     var profile = schoolProfileFromApprovedApplication_(application,school);
     var ss = SpreadsheetApp.openById(fileId);
-    var schema = ensureSchoolWorkbookSchema_(ss,profile);
-    seedPrimarySchoolAdministrator_(ss,application,school.School_ID);
+    var schoolChunk = Number(job.Current_Stage.split('_').pop()) - 1;
+    ensureSchoolWorkbookSchemaChunk_(ss,profile,schoolChunk,8);
     SpreadsheetApp.flush();
-    if (schema.missingTabs.length) throw apiError_('WORKBOOK_SCHEMA_INCOMPLETE','Required workbook worksheets are missing.');
+  } else if (job.Current_Stage === 'SEED_PRIMARY_ADMINISTRATOR') {
+    var adminFileId = String(workspace.Workbook_ID || repo.findWorkspaceByApplicationId(job.Application_ID).Workbook_ID);
+    var adminSpreadsheet = SpreadsheetApp.openById(adminFileId);
+    seedPrimarySchoolAdministrator_(adminSpreadsheet,application,school.School_ID);
+    SpreadsheetApp.flush();
     repo.updateWorkspace(school.School_ID,{Template_Version:NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_,
-      Schema_Version:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_,Last_Successful_Step:'INITIALISE_SCHOOL_WORKBOOK'});
+      Schema_Version:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_,Last_Successful_Step:'SEED_PRIMARY_ADMINISTRATOR'});
   } else if (job.Current_Stage === 'FINALISE_REGISTRY') {
     var completedAt = new Date().toISOString();
     repo.updateWorkspace(school.School_ID,{Provisioning_Status:'SUCCEEDED',Last_Successful_Step:'FINALISE_REGISTRY',
