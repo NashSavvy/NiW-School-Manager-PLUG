@@ -5,7 +5,7 @@
  */
 const NIW_PROVISIONING_JOB_HEADERS_ = [
   'Job_ID','Application_ID','School_ID','Job_Status','Current_Stage','Completed_Stages',
-  'Attempt_Count','Lease_Token','Lease_Until','Next_Attempt_At','Last_Error_Code',
+  'Attempt_Count','Stage_Attempt_Count','Lease_Token','Lease_Until','Next_Attempt_At','Last_Error_Code',
   'Actor_ID','Actor_Email','Created_At','Updated_At','Completed_At'
 ];
 const NIW_PROVISIONING_STAGES_ = [
@@ -67,12 +67,12 @@ function processSchoolWorkspaceProvisioningQueue_() {
   try {
     var sheet = getProvisioningJobsSheet_();
     job = findNextRunnableProvisioningJob_(sheet);
-    if (!job) { removeProvisioningWorkerTriggers_(); return; }
+    if (!job) { if (!hasPendingProvisioningJobs_(sheet)) removeProvisioningWorkerTriggers_(); return; }
     var now = new Date().toISOString();
     updateProvisioningJob_(sheet, job.__rowNumber, {
       Job_Status: 'IN_PROGRESS', Lease_Token: token,
       Lease_Until: new Date(Date.now() + 4 * 60 * 1000).toISOString(),
-      Attempt_Count: Number(job.Attempt_Count || 0) + 1, Updated_At: now
+      Attempt_Count: Number(job.Attempt_Count || 0) + 1, Stage_Attempt_Count: Number(job.Stage_Attempt_Count || 0) + 1, Updated_At: now
     });
   } catch (claimError) {
     console.error('Provisioning job claim failed: ' + claimError);
@@ -96,7 +96,7 @@ function processSchoolWorkspaceProvisioningQueue_() {
     } else {
       updateProvisioningJob_(freshSheet, current.__rowNumber, {
         Job_Status: 'QUEUED', Current_Stage: NIW_PROVISIONING_STAGES_[nextIndex],
-        Completed_Stages: completed.join(','), Lease_Token: '', Lease_Until: '',
+        Completed_Stages: completed.join(','), Stage_Attempt_Count: 0, Lease_Token: '', Lease_Until: '',
         Next_Attempt_At: now, Updated_At: now
       });
     }
@@ -104,7 +104,7 @@ function processSchoolWorkspaceProvisioningQueue_() {
     var failedSheet = getProvisioningJobsSheet_();
     var latest = findProvisioningJobById_(failedSheet, job.Job_ID);
     if (latest && String(latest.Lease_Token) === token) {
-      var attempts = Number(latest.Attempt_Count || 1);
+      var attempts = Number(latest.Stage_Attempt_Count || 1);
       var terminal = attempts >= 5;
       var failureAt = new Date().toISOString();
       updateProvisioningJob_(failedSheet, latest.__rowNumber, {
@@ -248,6 +248,11 @@ function updateProvisioningJob_(sheet,row,patch){
 function ensureProvisioningWorkerTrigger_(){
   var exists=ScriptApp.getProjectTriggers().some(function(t){return t.getHandlerFunction()==='processSchoolWorkspaceProvisioningQueue_';});
   if(!exists)ScriptApp.newTrigger('processSchoolWorkspaceProvisioningQueue_').timeBased().everyMinutes(1).create();
+}
+function hasPendingProvisioningJobs_(sheet){
+  if(sheet.getLastRow()<2)return false;
+  var rows=sheet.getRange(2,1,sheet.getLastRow()-1,NIW_PROVISIONING_JOB_HEADERS_.length).getValues();
+  return rows.some(function(r){return ['QUEUED','IN_PROGRESS','RETRY_PENDING'].indexOf(String(r[3]))!==-1;});
 }
 function removeProvisioningWorkerTriggers_(){
   ScriptApp.getProjectTriggers().forEach(function(t){if(t.getHandlerFunction()==='processSchoolWorkspaceProvisioningQueue_')ScriptApp.deleteTrigger(t);});
