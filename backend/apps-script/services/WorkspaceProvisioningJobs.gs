@@ -166,13 +166,13 @@ function runOneProvisioningStage_(job) {
   } else if (job.Current_Stage === 'CREATE_WORKBOOK_TEMPLATE_FILE') {
     var templateFolder = ensureOwnedFolder_(root,'NiW System Templates','NIW_SYSTEM','WORKBOOK_TEMPLATES');
     var templateName = 'NiW_School_Workbook_Template_v' + NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_;
-    var templateFile = findUniqueSpreadsheetFile_(templateFolder,templateName,'NIW_SYSTEM','WORKBOOK_TEMPLATE');
+    var templateFile = findSystemTemplateFile_(templateName);
     if (!templateFile) {
       var templateSs = SpreadsheetApp.create(templateName);
       templateFile = DriveApp.getFileById(templateSs.getId());
-      templateFile.moveTo(templateFolder);
       templateFile.setDescription('NIW_SYSTEM_RESOURCE;OWNER=NIW;PURPOSE=WORKBOOK_TEMPLATE;VERSION=' + NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_);
     }
+    if (templateFile.getParents().hasNext()) templateFile.moveTo(templateFolder);
     PropertiesService.getScriptProperties().setProperty('NIW_JOB_TEMPLATE_'+job.Job_ID,templateFile.getId());
     PropertiesService.getScriptProperties().setProperty('NIW_SCHOOL_WORKBOOK_TEMPLATE_ID',templateFile.getId());
   } else if (job.Current_Stage.indexOf('INITIALISE_TEMPLATE_SCHEMA_') === 0) {
@@ -285,4 +285,21 @@ function hasPendingProvisioningJobs_(sheet){
 }
 function removeProvisioningWorkerTriggers_(){
   ScriptApp.getProjectTriggers().forEach(function(t){if(t.getHandlerFunction()==='processSchoolWorkspaceProvisioningQueue_')ScriptApp.deleteTrigger(t);});
+}
+
+/** Find the single NiW-owned template globally so a retry can recover a file
+ * created successfully immediately before a prior worker execution failed. */
+function findSystemTemplateFile_(name) {
+  var iterator=DriveApp.getFilesByName(name), matches=[];
+  while(iterator.hasNext()) {
+    var file=iterator.next();
+    if(file.getMimeType()===MimeType.GOOGLE_SHEETS)matches.push(file);
+  }
+  if(matches.length>1)throw apiError_('DUPLICATE_WORKSPACE_RESOURCE','Multiple workbook templates share the expected name.');
+  if(!matches.length)return null;
+  var description=String(matches[0].getDescription()||'');
+  if(description.indexOf('NIW_SYSTEM_RESOURCE;OWNER=NIW;PURPOSE=WORKBOOK_TEMPLATE')!==0) {
+    throw apiError_('WORKSPACE_RESOURCE_OWNERSHIP_MISMATCH','A workbook template with the expected name is not marked as NiW-managed.');
+  }
+  return matches[0];
 }
