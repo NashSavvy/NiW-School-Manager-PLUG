@@ -62,7 +62,9 @@ module.exports = async function submitSchoolApplication(req, res) {
   if (validationError) return res.status(400).json({ ok: false, message: validationError });
 
   const scriptUrl = process.env.NIW_APPS_SCRIPT_URL;
-  const sharedSecret = process.env.NIW_PUBLIC_API_SHARED_SECRET;
+  // Public school registration is authenticated with the dedicated Vercel-to-Apps-Script secret.
+  // Keep this aligned with verifyVercelProxySignature_ in the TEST Apps Script.
+  const sharedSecret = process.env.NIW_VERCEL_SHARED_SECRET;
   if (!scriptUrl || !sharedSecret) {
     return res.status(503).json({ ok: false, message: 'The registration service is not connected yet. Please contact NiW and try again later.' });
   }
