@@ -1,4 +1,10 @@
-"/**\n * NiW School Manager PLUG — school workbook schema and template seeding.\n * Schema upgrades are additive; this code never deletes tabs, rows or columns.\n */\nconst NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.1.0';\nconst NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.1.0';\nconst NIW_SCHOOL_WORKBOOK_TABS_ = {
+/**
+ * NiW School Manager PLUG — school workbook schema and template seeding.
+ * Schema upgrades are additive; this code never deletes tabs, rows or columns.
+ */
+const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.1.0';
+const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.1.0';
+const NIW_SCHOOL_WORKBOOK_TABS_ = {
   "School_Profile": [
     "School_ID",
     "School_Code",
@@ -957,7 +963,210 @@ const NIW_DEFAULT_ROLES_ = [
   ]
 ];
 
-function ensureSchoolWorkbookSchema_(spreadsheet, schoolProfile) {\n  if (!spreadsheet) throw apiError_('WORKBOOK_REQUIRED', 'A school workbook is required.');\n  var names = Object.keys(NIW_SCHOOL_WORKBOOK_TABS_);\n  names.forEach(function (name,index) {\n    var sheet = spreadsheet.getSheetByName(name);\n    if (!sheet && index === 0) {\n      var blank = spreadsheet.getSheets().find(function (candidate) {\n        return candidate.getName() === 'Sheet1' && candidate.getLastRow() === 0 && candidate.getLastColumn() === 0;\n      });\n      if (blank) { blank.setName(name); sheet = blank; }\n    }\n    if (!sheet) sheet = spreadsheet.insertSheet(name);\n    ensureWorkbookHeaderRow_(sheet,NIW_SCHOOL_WORKBOOK_TABS_[name]);\n  });\n  if (schoolProfile) writeInitialSchoolProfile_(spreadsheet,schoolProfile);\n  seedSchoolDefaults_(spreadsheet);\n  seedSchoolAccessDefaults_(spreadsheet);\n  return {\n    schemaVersion:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_,\n    templateVersion:NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_,\n    requiredTabCount:names.length,\n    requiredTabs:names,\n    missingTabs:names.filter(function (name) { return !spreadsheet.getSheetByName(name); })\n  };\n}\n\nfunction ensureWorkbookHeaderRow_(sheet,expectedHeaders) {\n  var lastColumn=sheet.getLastColumn();\n  if (lastColumn===0) {\n    sheet.getRange(1,1,1,expectedHeaders.length).setValues([expectedHeaders]);\n    sheet.setFrozenRows(1);\n    return;\n  }\n  var existing=sheet.getRange(1,1,1,lastColumn).getDisplayValues()[0]\n    .map(function (value) { return String(value||'').trim(); });\n  while (existing.length && existing[existing.length-1]==='') existing.pop();\n  var compatible=existing.every(function (value,index) { return expectedHeaders[index]===value; });\n  if (!compatible || existing.length>expectedHeaders.length) {\n    throw apiError_('WORKBOOK_SCHEMA_MISMATCH','The school workbook has an incompatible header row in \"'+sheet.getName()+'\".');\n  }\n  if (existing.length<expectedHeaders.length) {\n    sheet.getRange(1,existing.length+1,1,expectedHeaders.length-existing.length)\n      .setValues([expectedHeaders.slice(existing.length)]);\n  }\n  sheet.setFrozenRows(1);\n}\n\nfunction writeInitialSchoolProfile_(spreadsheet,profile) {\n  var sheet=spreadsheet.getSheetByName('School_Profile');\n  var headers=NIW_SCHOOL_WORKBOOK_TABS_.School_Profile;\n  var last=sheet.getLastRow();\n  var rows=last>=2?sheet.getRange(2,1,last-1,headers.length).getValues():[];\n  var idIndex=headers.indexOf('School_ID'), rowNumber=-1;\n  rows.forEach(function (row,index) {\n    var current=String(row[idIndex]||'');\n    if (current===String(profile.School_ID)) rowNumber=index+2;\n    else if (current) throw apiError_('WORKBOOK_TENANT_MISMATCH','The copied workbook already belongs to another school.');\n  });\n  if (rowNumber>0) return;\n  if (last>=2 && rows.some(function (row) { return row.some(function (value) { return value!=='' && value!==null; }); })) {\n    throw apiError_('WORKBOOK_PROFILE_NOT_EMPTY','The school profile contains unexpected data and requires review.');\n  }\n  var now=new Date().toISOString();\n  var record=Object.assign({},profile,{\n    Created_At:now,Updated_At:now,Schema_Version:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_\n  });\n  sheet.getRange(2,1,1,headers.length).setValues([headers.map(function (header) {\n    return Object.prototype.hasOwnProperty.call(record,header)?record[header]:'';\n  })]);\n}\n\nfunction seedSchoolDefaults_(spreadsheet) {\n  var sheet=spreadsheet.getSheetByName('School_Settings');\n  var last=sheet.getLastRow();\n  var existing=last>1?sheet.getRange(2,1,last-1,1).getDisplayValues().map(function (row) { return row[0]; }):[];\n  var now=new Date().toISOString();\n  [\n    ['TIME_ZONE','Africa/Accra','TEXT'],\n    ['DATE_FORMAT','DD/MM/YYYY','TEXT'],\n    ['CURRENCY','GHS','TEXT'],\n    ['CURRENCY_MINOR_UNIT','PESEWAS','TEXT'],\n    ['REPORT_SHOW_CREST','TRUE','BOOLEAN'],\n    ['REPORT_SHOW_ADDRESS','TRUE','BOOLEAN'],\n    ['ATTENDANCE_DENOMINATOR_SOURCE','School_Attendance_Days','TEXT'],\n    ['ATTENDANCE_MISSING_ENTRY_POLICY','UNRECORDED_NOT_ABSENT','TEXT']\n  ].forEach(function (item) {\n    if (existing.indexOf(item[0])===-1) sheet.appendRow([item[0],item[1],item[2],now,'NIW_SYSTEM']);\n  });\n}\n\nfunction seedSchoolAccessDefaults_(spreadsheet) {
+function ensureSchoolWorkbookSchema_(spreadsheet, schoolProfile) {
+  if (!spreadsheet) throw apiError_('WORKBOOK_REQUIRED', 'A school workbook is required.');
+  var names = Object.keys(NIW_SCHOOL_WORKBOOK_TABS_);
+  names.forEach(function (name,index) {
+    var sheet = spreadsheet.getSheetByName(name);
+    if (!sheet && index === 0) {
+      var blank = spreadsheet.getSheets().find(function (candidate) {
+        return candidate.getName() === 'Sheet1' && candidate.getLastRow() === 0 && candidate.getLastColumn() === 0;
+      });
+      if (blank) { blank.setName(name); sheet = blank; }
+    }
+    if (!sheet) sheet = spreadsheet.insertSheet(name);
+    ensureWorkbookHeaderRow_(sheet,NIW_SCHOOL_WORKBOOK_TABS_[name]);
+  });
+  if (schoolProfile) writeInitialSchoolProfile_(spreadsheet,schoolProfile);
+  seedSchoolDefaults_(spreadsheet);
+  seedSchoolAccessDefaults_(spreadsheet);
+  return {
+    schemaVersion:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_,
+    templateVersion:NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_,
+    requiredTabCount:names.length,
+    requiredTabs:names,
+    missingTabs:names.filter(function (name) { return !spreadsheet.getSheetByName(name); })
+  };
+}
+
+function ensureWorkbookHeaderRow_(sheet,expectedHeaders) {
+  var lastColumn=sheet.getLastColumn();
+  if (lastColumn===0) {
+    sheet.getRange(1,1,1,expectedHeaders.length).setValues([expectedHeaders]);
+    sheet.setFrozenRows(1);
+    return;
+  }
+  var existing=sheet.getRange(1,1,1,lastColumn).getDisplayValues()[0]
+    .map(function (value) { return String(value||'').trim(); });
+  while (existing.length && existing[existing.length-1]==='') existing.pop();
+  var compatible=existing.every(function (value,index) { return expectedHeaders[index]===value; });
+  if (!compatible || existing.length>expectedHeaders.length) {
+    throw apiError_('WORKBOOK_SCHEMA_MISMATCH','The school workbook has an incompatible header row in "'+sheet.getName()+'".');
+  }
+  if (existing.length<expectedHeaders.length) {
+    sheet.getRange(1,existing.length+1,1,expectedHeaders.length-existing.length)
+      .setValues([expectedHeaders.slice(existing.length)]);
+  }
+  sheet.setFrozenRows(1);
+}
+
+function writeInitialSchoolProfile_(spreadsheet,profile) {
+  var sheet=spreadsheet.getSheetByName('School_Profile');
+  var headers=NIW_SCHOOL_WORKBOOK_TABS_.School_Profile;
+  var last=sheet.getLastRow();
+  var rows=last>=2?sheet.getRange(2,1,last-1,headers.length).getValues():[];
+  var idIndex=headers.indexOf('School_ID'), rowNumber=-1;
+  rows.forEach(function (row,index) {
+    var current=String(row[idIndex]||'');
+    if (current===String(profile.School_ID)) rowNumber=index+2;
+    else if (current) throw apiError_('WORKBOOK_TENANT_MISMATCH','The copied workbook already belongs to another school.');
+  });
+  if (rowNumber>0) return;
+  if (last>=2 && rows.some(function (row) { return row.some(function (value) { return value!=='' && value!==null; }); })) {
+    throw apiError_('WORKBOOK_PROFILE_NOT_EMPTY','The school profile contains unexpected data and requires review.');
+  }
+  var now=new Date().toISOString();
+  var record=Object.assign({},profile,{
+    Created_At:now,Updated_At:now,Schema_Version:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_
+  });
+  sheet.getRange(2,1,1,headers.length).setValues([headers.map(function (header) {
+    return Object.prototype.hasOwnProperty.call(record,header)?record[header]:'';
+  })]);
+}
+
+function seedSchoolDefaults_(spreadsheet) {
+  var sheet=spreadsheet.getSheetByName('School_Settings');
+  var last=sheet.getLastRow();
+  var existing=last>1?sheet.getRange(2,1,last-1,1).getDisplayValues().map(function (row) { return row[0]; }):[];
+  var now=new Date().toISOString();
+  [
+    ['TIME_ZONE','Africa/Accra','TEXT'],
+    ['DATE_FORMAT','DD/MM/YYYY','TEXT'],
+    ['CURRENCY','GHS','TEXT'],
+    ['CURRENCY_MINOR_UNIT','PESEWAS','TEXT'],
+    ['REPORT_SHOW_CREST','TRUE','BOOLEAN'],
+    ['REPORT_SHOW_ADDRESS','TRUE','BOOLEAN'],
+    ['ATTENDANCE_DENOMINATOR_SOURCE','School_Attendance_Days','TEXT'],
+    ['ATTENDANCE_MISSING_ENTRY_POLICY','UNRECORDED_NOT_ABSENT','TEXT']
+  ].forEach(function (item) {
+    if (existing.indexOf(item[0])===-1) sheet.appendRow([item[0],item[1],item[2],now,'NIW_SYSTEM']);
+  });
+}
+
+function seedSchoolAccessDefaults_(spreadsheet) {
   var profileSheet = spreadsheet.getSheetByName('School_Profile');
   var schoolId = profileSheet && profileSheet.getLastRow() >= 2 ? String(profileSheet.getRange(2, 1).getValue() || '') : '';
-  var permissionSheet=spreadsheet.getSheetByName('Permissions');\n  var existingPermissionIds=readExistingFirstColumn_(permissionSheet);\n  NIW_DEFAULT_PERMISSION_ROWS_.forEach(function (item) {\n    var permissionId='PERM-'+item[0];\n    if (existingPermissionIds.has(permissionId)) return;\n    permissionSheet.appendRow([permissionId,item[1],item[2],item[3],item[4],true]);\n  });\n\n  // The template carries the global permission catalogue only. School-scoped\n  // roles and role grants are seeded after a School_ID is written to the copy.\n  if (!schoolId) return;\n\n  var roleSheet=spreadsheet.getSheetByName('Roles');\n  var existingRoles=readExistingFirstColumn_(roleSheet);\n  NIW_DEFAULT_ROLES_.forEach(function (item) {\n    if (existingRoles.has(item[0])) return;\n    roleSheet.appendRow([item[0],schoolId,item[1],item[2],'BUILT_IN','ACTIVE',new Date().toISOString()]);\n  });\n  var rolePermissionSheet=spreadsheet.getSheetByName('Role_Permissions');\n  var mapped=new Set();\n  if (rolePermissionSheet.getLastRow()>1) {\n    rolePermissionSheet.getRange(2,1,rolePermissionSheet.getLastRow()-1,4).getValues().forEach(function (row) {\n      mapped.add(String(row[2])+'|'+String(row[3]));\n    });\n  }\n  NIW_DEFAULT_PERMISSION_ROWS_.forEach(function (item) {\n    var roleId='ROLE-SCHOOL-ADMIN', permissionId='PERM-'+item[0], key=roleId+'|'+permissionId;\n    if (!mapped.has(key)) rolePermissionSheet.appendRow([\n      'RP-'+Utilities.getUuid(),schoolId,roleId,permissionId,'GRANTED','NIW_SYSTEM',new Date().toISOString()\n    ]);\n  });\n}\n\nfunction readExistingFirstColumn_(sheet) {\n  var set=new Set();\n  if (sheet.getLastRow()>1) sheet.getRange(2,1,sheet.getLastRow()-1,1).getDisplayValues()\n    .forEach(function (row) { if (row[0]) set.add(String(row[0])); });\n  return set;\n}\n\nfunction nextWorkbookId_(sheet,prefix) {\n  var max=0;\n  if (sheet.getLastRow()>1) sheet.getRange(2,1,sheet.getLastRow()-1,1).getDisplayValues().forEach(function (row) {\n    var match=String(row[0]||'').match(new RegExp('^'+prefix+'-(\\\\d+)$'));\n    if (match) max=Math.max(max,Number(match[1]));\n  });\n  return prefix+'-'+String(max+1).padStart(6,'0');\n}\n\nfunction seedPrimarySchoolAdministrator_(spreadsheet,application,schoolId) {\n  var applicant=application.applicant||{};\n  var email=String(applicant.email||'').trim().toLowerCase();\n  if (!email) throw apiError_('PRIMARY_ADMIN_EMAIL_MISSING','The approved application has no primary administrator email.');\n  var userSheet=spreadsheet.getSheetByName('School_Users');\n  var userHeaders=NIW_SCHOOL_WORKBOOK_TABS_.School_Users;\n  var last=userSheet.getLastRow(), userId='';\n  if (last>1) userSheet.getRange(2,1,last-1,userHeaders.length).getValues().some(function (row) {\n    if (String(row[userHeaders.indexOf('Email_Address')]||'').trim().toLowerCase()===email) {\n      userId=String(row[userHeaders.indexOf('User_ID')]||'');\n      return true;\n    }\n    return false;\n  });\n  if (!userId) {\n    userId=nextWorkbookId_(userSheet,'USR');\n    var parts=String(applicant.fullName||'').trim().replace(/\\\\s+/g,' ').split(' ');\n    var record={\n      User_ID:userId,School_ID:schoolId,Firebase_UID:'',First_Name:parts.shift()||'',\n      Last_Name:parts.join(' '),Email_Address:email,Phone_Number:String(applicant.phone||''),\n      Linked_Person_Type:'STAFF',Linked_Person_ID:'',Account_Status:'INVITED',\n      Invitation_Status:'PREPARED',Created_At:new Date().toISOString(),Updated_At:new Date().toISOString()\n    };\n    userSheet.appendRow(userHeaders.map(function (header) { return record[header]||''; }));\n  } else if (userSheet.getLastRow()>1) {\n    var userRows=userSheet.getRange(2,1,userSheet.getLastRow()-1,userHeaders.length).getValues();\n    for (var i=0;i<userRows.length;i++) {\n      if (String(userRows[i][userHeaders.indexOf('User_ID')])===userId) {\n        var rowNumber=i+2;\n        if (String(userRows[i][userHeaders.indexOf('School_ID')])!==String(schoolId)) {\n          throw apiError_('PRIMARY_ADMIN_TENANT_MISMATCH','The prepared primary administrator belongs to another school.');\n        }\n        if (String(userRows[i][userHeaders.indexOf('Account_Status')])!=='ACTIVE') {\n          userSheet.getRange(rowNumber,userHeaders.indexOf('Invitation_Status')+1).setValue('PREPARED');\n          userSheet.getRange(rowNumber,userHeaders.indexOf('Updated_At')+1).setValue(new Date().toISOString());\n        }\n        break;\n      }\n    }\n  }\n\n  var roleId='ROLE-SCHOOL-ADMIN';\n  var assignments=spreadsheet.getSheetByName('User_Role_Assignments');\n  var assignHeaders=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;\n  var assignmentExists=false;\n  if (assignments.getLastRow()>1) {\n    var existing=assignments.getRange(2,1,assignments.getLastRow()-1,assignHeaders.length).getValues();\n    assignmentExists=existing.some(function (row) {\n      return String(row[assignHeaders.indexOf('User_ID')])===userId &&\n        String(row[assignHeaders.indexOf('Role_ID')])===roleId &&\n        String(row[assignHeaders.indexOf('School_ID')])===String(schoolId);\n    });\n  }\n  if (!assignmentExists) {\n    var assignmentId=nextWorkbookId_(assignments,'URA');\n    var assignment={\n      Assignment_ID:assignmentId,School_ID:schoolId,User_ID:userId,Role_ID:roleId,\n      Scope_Type:'SCHOOL',Scope_ID:'',Academic_Year_ID:'',Start_Date:'',\n      End_Date:'',Assignment_Status:'PENDING_ACTIVATION',Assigned_By:'NIW_SYSTEM',\n      Created_At:new Date().toISOString()\n    };\n    assignments.appendRow(assignHeaders.map(function (header) { return assignment[header]||''; }));\n  }\n  return {userId:userId,email:email,invitationStatus:'PREPARED'};\n}\n"
+  var permissionSheet=spreadsheet.getSheetByName('Permissions');
+  var existingPermissionIds=readExistingFirstColumn_(permissionSheet);
+  NIW_DEFAULT_PERMISSION_ROWS_.forEach(function (item) {
+    var permissionId='PERM-'+item[0];
+    if (existingPermissionIds.has(permissionId)) return;
+    permissionSheet.appendRow([permissionId,item[1],item[2],item[3],item[4],true]);
+  });
+
+  // The template carries the global permission catalogue only. School-scoped
+  // roles and role grants are seeded after a School_ID is written to the copy.
+  if (!schoolId) return;
+
+  var roleSheet=spreadsheet.getSheetByName('Roles');
+  var existingRoles=readExistingFirstColumn_(roleSheet);
+  NIW_DEFAULT_ROLES_.forEach(function (item) {
+    if (existingRoles.has(item[0])) return;
+    roleSheet.appendRow([item[0],schoolId,item[1],item[2],'BUILT_IN','ACTIVE',new Date().toISOString()]);
+  });
+  var rolePermissionSheet=spreadsheet.getSheetByName('Role_Permissions');
+  var mapped=new Set();
+  if (rolePermissionSheet.getLastRow()>1) {
+    rolePermissionSheet.getRange(2,1,rolePermissionSheet.getLastRow()-1,4).getValues().forEach(function (row) {
+      mapped.add(String(row[2])+'|'+String(row[3]));
+    });
+  }
+  NIW_DEFAULT_PERMISSION_ROWS_.forEach(function (item) {
+    var roleId='ROLE-SCHOOL-ADMIN', permissionId='PERM-'+item[0], key=roleId+'|'+permissionId;
+    if (!mapped.has(key)) rolePermissionSheet.appendRow([
+      'RP-'+Utilities.getUuid(),schoolId,roleId,permissionId,'GRANTED','NIW_SYSTEM',new Date().toISOString()
+    ]);
+  });
+}
+
+function readExistingFirstColumn_(sheet) {
+  var set=new Set();
+  if (sheet.getLastRow()>1) sheet.getRange(2,1,sheet.getLastRow()-1,1).getDisplayValues()
+    .forEach(function (row) { if (row[0]) set.add(String(row[0])); });
+  return set;
+}
+
+function nextWorkbookId_(sheet,prefix) {
+  var max=0;
+  if (sheet.getLastRow()>1) sheet.getRange(2,1,sheet.getLastRow()-1,1).getDisplayValues().forEach(function (row) {
+    var match=String(row[0]||'').match(new RegExp('^'+prefix+'-(\\\\d+)$'));
+    if (match) max=Math.max(max,Number(match[1]));
+  });
+  return prefix+'-'+String(max+1).padStart(6,'0');
+}
+
+function seedPrimarySchoolAdministrator_(spreadsheet,application,schoolId) {
+  var applicant=application.applicant||{};
+  var email=String(applicant.email||'').trim().toLowerCase();
+  if (!email) throw apiError_('PRIMARY_ADMIN_EMAIL_MISSING','The approved application has no primary administrator email.');
+  var userSheet=spreadsheet.getSheetByName('School_Users');
+  var userHeaders=NIW_SCHOOL_WORKBOOK_TABS_.School_Users;
+  var last=userSheet.getLastRow(), userId='';
+  if (last>1) userSheet.getRange(2,1,last-1,userHeaders.length).getValues().some(function (row) {
+    if (String(row[userHeaders.indexOf('Email_Address')]||'').trim().toLowerCase()===email) {
+      userId=String(row[userHeaders.indexOf('User_ID')]||'');
+      return true;
+    }
+    return false;
+  });
+  if (!userId) {
+    userId=nextWorkbookId_(userSheet,'USR');
+    var parts=String(applicant.fullName||'').trim().replace(/\\\\s+/g,' ').split(' ');
+    var record={
+      User_ID:userId,School_ID:schoolId,Firebase_UID:'',First_Name:parts.shift()||'',
+      Last_Name:parts.join(' '),Email_Address:email,Phone_Number:String(applicant.phone||''),
+      Linked_Person_Type:'STAFF',Linked_Person_ID:'',Account_Status:'INVITED',
+      Invitation_Status:'PREPARED',Created_At:new Date().toISOString(),Updated_At:new Date().toISOString()
+    };
+    userSheet.appendRow(userHeaders.map(function (header) { return record[header]||''; }));
+  } else if (userSheet.getLastRow()>1) {
+    var userRows=userSheet.getRange(2,1,userSheet.getLastRow()-1,userHeaders.length).getValues();
+    for (var i=0;i<userRows.length;i++) {
+      if (String(userRows[i][userHeaders.indexOf('User_ID')])===userId) {
+        var rowNumber=i+2;
+        if (String(userRows[i][userHeaders.indexOf('School_ID')])!==String(schoolId)) {
+          throw apiError_('PRIMARY_ADMIN_TENANT_MISMATCH','The prepared primary administrator belongs to another school.');
+        }
+        if (String(userRows[i][userHeaders.indexOf('Account_Status')])!=='ACTIVE') {
+          userSheet.getRange(rowNumber,userHeaders.indexOf('Invitation_Status')+1).setValue('PREPARED');
+          userSheet.getRange(rowNumber,userHeaders.indexOf('Updated_At')+1).setValue(new Date().toISOString());
+        }
+        break;
+      }
+    }
+  }
+
+  var roleId='ROLE-SCHOOL-ADMIN';
+  var assignments=spreadsheet.getSheetByName('User_Role_Assignments');
+  var assignHeaders=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
+  var assignmentExists=false;
+  if (assignments.getLastRow()>1) {
+    var existing=assignments.getRange(2,1,assignments.getLastRow()-1,assignHeaders.length).getValues();
+    assignmentExists=existing.some(function (row) {
+      return String(row[assignHeaders.indexOf('User_ID')])===userId &&
+        String(row[assignHeaders.indexOf('Role_ID')])===roleId &&
+        String(row[assignHeaders.indexOf('School_ID')])===String(schoolId);
+    });
+  }
+  if (!assignmentExists) {
+    var assignmentId=nextWorkbookId_(assignments,'URA');
+    var assignment={
+      Assignment_ID:assignmentId,School_ID:schoolId,User_ID:userId,Role_ID:roleId,
+      Scope_Type:'SCHOOL',Scope_ID:'',Academic_Year_ID:'',Start_Date:'',
+      End_Date:'',Assignment_Status:'PENDING_ACTIVATION',Assigned_By:'NIW_SYSTEM',
+      Created_At:new Date().toISOString()
+    };
+    assignments.appendRow(assignHeaders.map(function (header) { return assignment[header]||''; }));
+  }
+  return {userId:userId,email:email,invitationStatus:'PREPARED'};
+}
