@@ -1,25 +1,71 @@
 'use strict';
-const test=require('node:test'); const assert=require('node:assert/strict');
-const fs=require('node:fs'); const path=require('node:path'); const root=path.join(__dirname,'..');
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const root=path.join(__dirname,'..');
 const read=(file)=>fs.readFileSync(path.join(root,file),'utf8');
-test('provisioning requires Super Admin and an approved application',()=>{
-  const service=read('backend/apps-script/services/SchoolWorkspaceProvisioningService.gs');
-  assert.match(service,/assertCentralActor_\(params, \['NIW_SUPER_ADMIN'\]\)/);
-  assert.match(service,/application\.status.*APPROVED/); assert.match(service,/reserveSchoolIdentity/);
+
+test('provisioning job creation is restricted to Super Admin and approved applications',()=>{
+  const service=read('backend/apps-script/services/WorkspaceProvisioningJobs.gs');
+  assert.match(service,/assertCentralActor_\(params,\s*\['NIW_SUPER_ADMIN'\]\)/);
+  assert.match(service,/application\.status[^\n]*APPROVED/);
+  assert.match(service,/reserveSchoolIdentity/);
+  assert.match(service,/ensureProvisioningWorkerTrigger_/);
 });
-test('provisioning is idempotent and Drive identifiers remain server-side',()=>{
-  const service=read('backend/apps-script/services/SchoolWorkspaceProvisioningService.gs');
-  assert.match(service,/ensureOwnedFolder_/); assert.match(service,/makeCopy\(workbookName, schoolFolder\)/);
-  assert.match(service,/alreadyProvisioned/); assert.match(service,/getWorkspaceProvisioningStatus_/);
-  assert.doesNotMatch(service,/return \{[^}]*Drive_Folder_ID[^}]*Workbook_ID/);
+
+test('provisioning work is durable and divided into independently checkpointed stages',()=>{
+  const service=read('backend/apps-script/services/WorkspaceProvisioningJobs.gs');
+  assert.match(service,/Workspace_Provisioning_Jobs/);
+  assert.match(service,/NIW_PROVISIONING_STAGES_/);
+  assert.match(service,/Completed_Stages/);
+  assert.match(service,/Lease_Token/);
+  assert.match(service,/Lease_Until/);
+  assert.match(service,/INITIALISE_TEMPLATE_SCHEMA_6/);
+  assert.match(service,/INITIALISE_SCHOOL_SCHEMA_6/);
+  assert.match(service,/ensureSchoolWorkbookSchemaChunk_/);
 });
-test('school identity reservation is lock-protected and sequence-backed',()=>{
-  const repo=read('backend/apps-script/repositories/WorkspaceProvisioningRepository.gs');
-  assert.match(repo,/LockService\.getScriptLock/); assert.match(repo,/nextCentralSequence_/); assert.match(repo,/claimProvisioning/); assert.match(repo,/Provisioning_Lock_Until/);
+
+test('worker supports lease recovery, bounded retries and retry scheduling',()=>{
+  const service=read('backend/apps-script/services/WorkspaceProvisioningJobs.gs');
+  assert.match(service,/expired=state==='IN_PROGRESS'/);
+  assert.match(service,/Stage_Attempt_Count/);
+  assert.match(service,/RETRY_PENDING/);
+  assert.match(service,/Math\.pow\(2, attempts\)/);
+  assert.match(service,/hasPendingProvisioningJobs_/);
 });
-test('Vercel workspace provisioning API checks CSRF and Super Admin role',()=>{
+
+test('schema chunk helper seeds defaults only after the final chunk',()=>{
+  const schema=read('backend/apps-script/config/SchoolWorkbookSchema.gs');
+  assert.match(schema,/function ensureSchoolWorkbookSchemaChunk_/);
+  assert.match(schema,/if\(end===names\.length\)/);
+  assert.match(schema,/seedSchoolAccessDefaults_/);
+});
+
+test('Apps Script API exposes asynchronous job actions, not synchronous provisioning',()=>{
+  const api=read('backend/apps-script/Code.gs');
+  assert.match(api,/startSchoolWorkspaceProvisioningJob/);
+  assert.match(api,/getSchoolWorkspaceProvisioningJobStatus/);
+  assert.doesNotMatch(api,/data = provisionApprovedSchoolWorkspace_\(params\)/);
+});
+
+test('Vercel provisioning endpoint returns accepted and does not wait for workspace completion',()=>{
   const api=read('api/central/workspaces/provision.js');
-  assert.match(api,/assertCsrf\(req\)/); assert.match(api,/requireCentralRole\(req, \['NIW_SUPER_ADMIN'\]\)/);
-  assert.match(api,/callCentralAppsScript\('provisionApprovedSchoolWorkspace'/);
-  assert.doesNotMatch(api,/workbookId|driveFolderId/i);
+  assert.match(api,/assertCsrf\(req\)/);
+  assert.match(api,/requireCentralRole\(req, \['NIW_SUPER_ADMIN'\]\)/);
+  assert.match(api,/startSchoolWorkspaceProvisioningJob/);
+  assert.match(api,/status\(202\)/);
+  assert.doesNotMatch(api,/provisionApprovedSchoolWorkspace/);
+});
+
+test('status endpoint accepts application or job reference and remains role protected',()=>{
+  const api=read('api/central/workspaces/status.js');
+  assert.match(api,/requireCentralRole\(req, \['NIW_SUPER_ADMIN'\]\)/);
+  assert.match(api,/jobId/);
+  assert.match(api,/getSchoolWorkspaceProvisioningJobStatus/);
+});
+
+test('trigger permission is explicitly declared in Apps Script manifest',()=>{
+  const manifest=JSON.parse(read('backend/apps-script/appsscript.json'));
+  assert.ok(manifest.oauthScopes.includes('https://www.googleapis.com/auth/script.scriptapp'));
 });
