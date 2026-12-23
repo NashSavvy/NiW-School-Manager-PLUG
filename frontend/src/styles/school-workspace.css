@@ -979,3 +979,5 @@
 .academic-remove-class{margin-left:9px;width:25px;height:25px;border:1px solid #efd7d7;border-radius:50%;background:#fff;color:#b44747;font-size:18px;line-height:1;cursor:pointer}
 .academic-remove-class:hover{background:#fff2f2;border-color:#d99a9a}
 .academic-class-status{display:inline-block}
+.academic-group-option.is-inactive{background:#f7f8f6;border-style:dashed;cursor:not-allowed;opacity:.72}
+.academic-group-option.is-inactive input{cursor:not-allowed}
