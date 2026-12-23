@@ -43,6 +43,7 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
   const [workspaceJob, setWorkspaceJob] = useState<WorkspaceProvisioningJobStatus | null>(null);
   const [invitationBusy, setInvitationBusy] = useState(false);
   const [invitationNotice, setInvitationNotice] = useState('');
+  const [invitationSent, setInvitationSent] = useState(false);
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -179,9 +180,23 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
         method: 'POST',
         body: JSON.stringify({ applicationId, action: 'INVITE_ADMIN' }),
       });
+      setInvitationSent(true);
       setInvitationNotice('Invitation sent to ' + result.recipient + '. The secure link expires in 72 hours. Resending will invalidate the previous link.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The administrator invitation could not be sent.');
+    } finally { setInvitationBusy(false); }
+  };
+
+  const revokeAdminInvitation = async () => {
+    setInvitationBusy(true); setError(''); setInvitationNotice('');
+    try {
+      await centralApi('/api/central/workspaces/provision', {
+        method: 'POST', body: JSON.stringify({ applicationId, action: 'REVOKE_ADMIN_INVITE' }),
+      });
+      setInvitationSent(false);
+      setInvitationNotice('The outstanding school administrator invitation has been revoked.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The invitation could not be revoked.');
     } finally { setInvitationBusy(false); }
   };
 
@@ -315,7 +330,10 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
                 {invitationNotice && <div className="form-notice form-notice--success">{invitationNotice}</div>}
                 <div className="review-action-row">
                   <div><strong>Invite primary school administrator</strong><small>The invitation goes directly to the registered administrator email. A new invitation invalidates any previous activation link.</small></div>
-                  <button type="button" className="button button--primary button--small" onClick={() => void sendAdminInvitation()} disabled={invitationBusy}>{invitationBusy ? 'Sending invitation…' : 'Send / resend invitation'}</button>
+                  <div className="review-decision-buttons">
+                    <button type="button" className="button button--primary button--small" onClick={() => void sendAdminInvitation()} disabled={invitationBusy}>{invitationBusy ? 'Processing…' : 'Send / resend invitation'}</button>
+                    {invitationSent && <button type="button" className="button button--outline button--small" onClick={() => void revokeAdminInvitation()} disabled={invitationBusy}>Revoke invitation</button>}
+                  </div>
                 </div>
               </section>
             )}
