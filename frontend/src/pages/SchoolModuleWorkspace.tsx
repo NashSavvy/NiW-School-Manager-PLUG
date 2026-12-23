@@ -175,6 +175,13 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [bulkProgress, setBulkProgress] = useState<number | null>(null);
   const [bulkCompleted, setBulkCompleted] = useState(0);
   const [bulkTotal, setBulkTotal] = useState(0);
+  const [feedback, setFeedback] = useState<{ status: 'processing' | 'success' | 'error'; title: string; message: string } | null>(null);
+
+  useEffect(() => {
+    if (!feedback || feedback.status === 'processing') return;
+    const timeout = window.setTimeout(() => setFeedback(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [feedback]);
   const [customTerm, setCustomTerm] = useState(false);
   const [customClass, setCustomClass] = useState(false);
   const [customYear, setCustomYear] = useState(false);
@@ -222,8 +229,10 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         ...previous,
         academicYearId: previous.academicYearId || currentYear?.Academic_Year_ID || result.academicYears[0]?.Academic_Year_ID || ''
       }));
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to load academic records.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -239,13 +248,17 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     setNotice('');
     setOperation(success);
     setBulkProgress(null);
+    setFeedback({ status: 'processing', title: success, message: 'Saving your changes…' });
     try {
       await academicRequest(url, method, body);
-      setNotice(success);
-      await refresh();
+      const verified = await refresh();
+      if (!verified) throw new Error('The server accepted the request, but the workspace could not be refreshed for confirmation. Please refresh and verify the record.');
+      setFeedback({ status: 'success', title: 'Successfully completed', message: success + ' The updated workspace has been refreshed.' });
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The change could not be saved.');
+      const message = cause instanceof Error ? cause.message : 'The change could not be saved.';
+      setError(message);
+      setFeedback({ status: 'error', title: 'Action not completed', message });
       return false;
     } finally {
       setSaving(false);
@@ -272,12 +285,17 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     setError('');
     setNotice('');
     setOperation('Deleting ' + className);
+    setFeedback({ status: 'processing', title: 'Deleting ' + className, message: 'Removing the class from the school workbook…' });
     try {
       const result = await academicRequest('/api/school-admin/class-status', 'DELETE', { classId }) as { deleted?: boolean };
-      setNotice(result?.deleted ? className + ' has been permanently removed from the school workbook.' : className + ' was not removed.');
-      await refresh();
+      if (!result?.deleted) throw new Error(className + ' was not confirmed as deleted.');
+      const verified = await refresh();
+      if (!verified) throw new Error(className + ' was deleted by the server, but the workspace refresh failed. Refresh and verify the class list.');
+      setFeedback({ status: 'success', title: 'Successfully completed', message: className + ' has been permanently removed and the updated class list is confirmed.' });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The class could not be deleted. The workbook was not confirmed as updated.');
+      const message = cause instanceof Error ? cause.message : 'The class could not be deleted. The workbook was not confirmed as updated.';
+      setError(message);
+      setFeedback({ status: 'error', title: 'Deletion not confirmed', message });
     } finally {
       setSaving(false);
       setDeletingClassId('');
@@ -295,22 +313,27 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     if (!selected.length) { setError('Select at least one class group to continue.'); return; }
     if (!missing.length) { setNotice('All classes in the selected groups are already present. No duplicates were created.'); return; }
     if (!window.confirm('Add ' + missing.length + ' missing classes from ' + selected.map((group) => group.label).join(', ') + '? Existing classes will be retained.')) return;
-    setSaving(true); setError(''); setNotice(''); setOperation('Adding selected class groups'); setBulkProgress(0); setBulkCompleted(0); setBulkTotal(missing.length);
+    setSaving(true); setError(''); setNotice(''); setOperation('Adding selected class groups'); setBulkProgress(0); setBulkCompleted(0); setBulkTotal(missing.length); setFeedback({ status: 'processing', title: 'Adding selected class groups', message: 'Preparing ' + missing.length + ' classes…' });
     let completed = 0;
     try {
       for (const schoolClass of missing) {
         setOperation('Adding ' + schoolClass.name);
+        setFeedback({ status: 'processing', title: 'Adding ' + schoolClass.name, message: 'Saving class ' + (completed + 1) + ' of ' + missing.length + '…' });
         await academicRequest('/api/school-admin/classes', 'POST', { schoolClass });
         completed += 1;
         setBulkCompleted(completed);
         setBulkProgress(Math.round(completed / missing.length * 100));
       }
       setOperation('Verifying saved classes');
-      await refresh();
-      setNotice('✓ Successfully completed. ' + completed + ' classes were saved and confirmed in the school workspace. Existing classes were retained and duplicates were skipped.');
+      setFeedback({ status: 'processing', title: 'Verifying saved classes', message: 'All ' + completed + ' save requests were accepted. Refreshing the school workspace…' });
+      const verified = await refresh();
+      if (!verified) throw new Error('The class save requests were accepted, but the refreshed workspace could not be verified.');
+      setFeedback({ status: 'success', title: 'Successfully completed', message: completed + ' classes were saved and confirmed in the school workspace. Existing classes were retained and duplicates were skipped.' });
       setSelectedClassGroups([]);
     } catch (cause) {
-      setError((cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes received successful server responses. Refresh and verify before retrying; existing classes will be skipped.');
+      const message = (cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes received successful server responses. Refresh and verify before retrying; existing classes will be skipped.';
+      setError(message);
+      setFeedback({ status: 'error', title: 'Bulk addition not fully completed', message });
       await refresh();
     } finally { setSaving(false); setOperation(''); setBulkProgress(null); setBulkCompleted(0); setBulkTotal(0); }
   }
@@ -332,9 +355,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         <button type="button" className="button button--outline" onClick={() => void refresh()} disabled={saving}>Refresh records</button>
       </section>
 
-      {saving && <div className="academic-operation" role="status" aria-live="polite"><span className="school-loading-spinner" /><div><strong>{operation || 'Processing…'}</strong>{bulkProgress !== null ? <><div className="academic-progress-track"><span style={{ width: bulkProgress + '%' }} /></div><small>{bulkCompleted} of {bulkTotal} classes saved ({bulkProgress}%). Each step advances after a successful server response.</small></> : <small>Processing securely. Please wait.</small>}</div></div>}
-      {error && <div className="school-error-panel" role="alert"><strong>Action could not be completed</strong><p>{error}</p></div>}
-      {notice && <div className="school-module-notice academic-success" role="status"><strong>✓ Successfully Completed!</strong><span>{notice}</span></div>}
+
 
       <section className="school-panel">
         <div className="school-panel-heading"><div><h2>Academic years</h2><p>Create each school year once. Date ranges cannot overlap.</p></div><span className="school-module-count">{data.academicYears.length} records</span></div>
@@ -419,6 +440,21 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Permanently delete ' + item.Class_Name + ' from the school workbook'} aria-label={'Delete ' + item.Class_Name} disabled={saving} onClick={() => void deleteClass(item.Class_ID, item.Class_Name)} >{deletingClassId === item.Class_ID ? '…' : '×'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
         </table></div>
       </section>
+      {feedback && (
+        <div className={'academic-operation-float is-' + feedback.status} role={feedback.status === 'error' ? 'alert' : 'status'} aria-live="polite">
+          {feedback.status === 'processing' ? <span className="school-loading-spinner" aria-hidden="true" /> : <span className="academic-operation-icon" aria-hidden="true">{feedback.status === 'success' ? '✓' : '!'}</span>}
+          <div className="academic-operation-copy">
+            <strong>{feedback.title}</strong>
+            <small>{feedback.message}</small>
+            {feedback.status === 'processing' && bulkProgress !== null && (
+              <>
+                <div className="academic-progress-track"><span style={{ width: bulkProgress + '%' }} /></div>
+                <small>{bulkCompleted} of {bulkTotal} classes saved ({bulkProgress}%). Progress advances after each successful server response.</small>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
