@@ -2,8 +2,8 @@
  * NiW School Manager PLUG — school workbook schema and template seeding.
  * Schema upgrades are additive; this code never deletes tabs, rows or columns.
  */
-const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.1.0';
-const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.1.0';
+const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.2.0';
+const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.2.0';
 const NIW_SCHOOL_WORKBOOK_TABS_ = {
   "School_Profile": [
     "School_ID",
@@ -56,7 +56,11 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Current_Class_ID",
     "Learner_Status",
     "Created_At",
-    "Updated_At"
+    "Updated_At",
+    "Full_Name",
+    "Nationality",
+    "Residential_Address",
+    "Previous_School"
   ],
   "Teachers": [
     "Teacher_ID",
@@ -531,7 +535,27 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Records_Rejected",
     "Import_Status",
     "Approved_By",
-    "Completed_At"
+    "Completed_At",
+    "Import_Key",
+    "Academic_Year_ID",
+    "Created_At",
+    "Records_Succeeded",
+    "Records_Pending"
+  ],
+  "Data_Import_Rows": [
+    "Import_Row_ID",
+    "School_ID",
+    "Import_Batch_ID",
+    "Import_Key",
+    "Source_Row_Number",
+    "Row_Fingerprint",
+    "Learner_ID",
+    "Submitted_Name",
+    "Class_ID",
+    "Row_Status",
+    "Error_Details",
+    "Created_At",
+    "Updated_At"
   ],
   "Data_Import_Errors": [
     "Error_ID",

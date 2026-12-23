@@ -101,6 +101,23 @@ module.exports = async function schoolAdminAction(req,res){
       }
     };
 
+    const learnerRoutes = {
+      learners: { method: 'GET', scriptAction: 'getSchoolLearnerWorkspace', params: () => ({}) },
+      'learner-register': { method: 'POST', scriptAction: 'createSchoolLearner', params: (body) => ({ learner: body.learner || {} }) },
+      'learner-profile': { method: 'PATCH', scriptAction: 'updateSchoolLearner', params: (body) => ({ learnerId: body.learnerId, learner: body.learner || {} }) },
+      'learner-import-preview': { method: 'POST', scriptAction: 'previewSchoolLearnerImport', params: (body) => ({ academicYearId: body.academicYearId, rows: body.rows || [] }) },
+      'learner-import-commit': { method: 'POST', scriptAction: 'commitSchoolLearnerImport', params: (body) => ({ importBatchId: body.importBatchId, importKey: body.importKey, academicYearId: body.academicYearId, confirmPossibleDuplicates: body.confirmPossibleDuplicates === true, rows: body.rows || [] }) }
+    };
+    const learnerRoute = learnerRoutes[action];
+    if (learnerRoute) {
+      if (req.method !== learnerRoute.method) { res.setHeader('Allow', learnerRoute.method); return res.status(405).json({ ok:false, message:'Method not allowed.' }); }
+      if (learnerRoute.method !== 'GET') assertSchoolCsrf(req);
+      const user = await verifySchoolSession(req);
+      const input = learnerRoute.params(req.body || {});
+      const data = await callCentralAppsScript(learnerRoute.scriptAction, Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId }), systemActor());
+      return res.status(learnerRoute.method === 'POST' ? 201 : 200).json({ok:true,data});
+    }
+
     const academicRoute = academicRoutes[action];
     if (academicRoute) {
       if (req.method !== academicRoute.method) {

@@ -43,6 +43,11 @@ function doGet() {
       'createSchoolClass',
       'deleteSchoolClass',
       'revokeSchoolAdminInvitation',
+      'getSchoolLearnerWorkspace',
+      'createSchoolLearner',
+      'updateSchoolLearner',
+      'previewSchoolLearnerImport',
+      'commitSchoolLearnerImport',
     ],
   });
 }
@@ -133,6 +138,21 @@ function doPost(event) {
           break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
+          break;
+        case 'getSchoolLearnerWorkspace':
+          data = getSchoolLearnerWorkspace_(params);
+          break;
+        case 'createSchoolLearner':
+          data = createSchoolLearner_(params);
+          break;
+        case 'updateSchoolLearner':
+          data = updateSchoolLearner_(params);
+          break;
+        case 'previewSchoolLearnerImport':
+          data = previewSchoolLearnerImport_(params);
+          break;
+        case 'commitSchoolLearnerImport':
+          data = commitSchoolLearnerImport_(params);
           break;
         default:
           throw apiError_(

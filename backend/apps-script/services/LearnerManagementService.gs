@@ -1,0 +1,216 @@
+/**
+ * Learner register, progressive profile completion and controlled bulk import.
+ * Every operation resolves school membership and workbook server-side.
+ */
+function getSchoolLearnerWorkspace_(params) {
+  var context = getSchoolAcademicContext_(params);
+  var learners = readLearnerRows_(context.spreadsheet, context.schoolId);
+  var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
+  var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+  var history = readLearnerRowsFromSheet_(context.spreadsheet, 'Learner_Class_History', context.schoolId);
+  var classById = {};
+  classes.forEach(function (item) { classById[String(item.Class_ID)] = item; });
+  learners = learners.map(function (item) {
+    var displayName = learnerDisplayName_(item);
+    var completeness = learnerCompletion_(item, context.spreadsheet, context.schoolId);
+    return Object.assign({}, item, {
+      Full_Name: displayName,
+      Class_Name: classById[String(item.Current_Class_ID || '')] ? classById[String(item.Current_Class_ID)].Class_Name : '',
+      Record_Completion_Status: completeness.status,
+      Missing_Information: completeness.missing
+    });
+  });
+  learners.sort(function (a,b) { return String(a.Full_Name).localeCompare(String(b.Full_Name)); });
+  return {
+    learners: learners,
+    classes: classes.filter(function (item) { return String(item.Class_Status).toUpperCase() === 'ACTIVE'; }),
+    academicYears: years,
+    classHistory: history,
+    summary: {
+      total: learners.length,
+      active: learners.filter(function (item) { return String(item.Learner_Status).toUpperCase() === 'ACTIVE'; }).length,
+      newAdmissions: learners.filter(function (item) { return String(item.Admission_Date || '').slice(0,7) === new Date().toISOString().slice(0,7); }).length,
+      awaitingPlacement: learners.filter(function (item) { return !item.Current_Class_ID || String(item.Learner_Status).toUpperCase() === 'PENDING_PLACEMENT'; }).length,
+      complete: learners.filter(function (item) { return item.Record_Completion_Status === 'COMPLETE'; }).length,
+      incomplete: learners.filter(function (item) { return item.Record_Completion_Status !== 'COMPLETE'; }).length
+    }
+  };
+}
+
+function createSchoolLearner_(params) {
+  var input = params.learner || {};
+  var fullName = learnerText_(input.fullName || [input.firstName,input.middleName,input.lastName].filter(Boolean).join(' '), 160);
+  if (!fullName) throw apiError_('INVALID_LEARNER_NAME', 'Enter the learner’s name.');
+  var classId = String(input.classId || '').trim();
+  var yearId = String(input.academicYearId || '').trim();
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var classRecord = classId ? learnerFindClass_(context, classId) : null;
+    if (classId && !classRecord) throw apiError_('CLASS_NOT_FOUND', 'Select a class configured for this school.');
+    var year = yearId ? readAcademicRows_(context.spreadsheet,'Academic_Years',context.schoolId).find(function(x){return String(x.Academic_Year_ID)===yearId;}) : null;
+    if (classId && !year) throw apiError_('ACADEMIC_YEAR_REQUIRED', 'Select the academic year for this class placement.');
+    var now = new Date().toISOString(), id = learnerNewId_();
+    var record = {
+      Learner_ID:id, School_ID:context.schoolId, Admission_Number:learnerText_(input.admissionNumber,60),
+      First_Name:learnerText_(input.firstName,80) || fullName, Middle_Name:learnerText_(input.middleName,80),
+      Last_Name:learnerText_(input.lastName,80), Date_of_Birth:learnerDate_(input.dateOfBirth),
+      Gender:learnerText_(input.gender,30), Admission_Date:learnerDate_(input.admissionDate),
+      Current_Class_ID:classId, Learner_Status:classId?'ACTIVE':'PENDING_PLACEMENT',
+      Created_At:now, Updated_At:now, Full_Name:fullName, Nationality:learnerText_(input.nationality,60),
+      Residential_Address:learnerText_(input.residentialAddress,300), Previous_School:learnerText_(input.previousSchool,160)
+    };
+    appendLearnerRecord_(context.spreadsheet,'Learners',record);
+    try {
+      if (classId) appendLearnerHistory_(context, id, yearId, classId, learnerDate_(input.placementDate) || now.slice(0,10), 'INITIAL_PLACEMENT');
+      writeAcademicAudit_(context,'CREATE_LEARNER','LEARNERS','LEARNER',id,'Registered learner '+fullName+' ('+id+').');
+    } catch (error) {
+      learnerDeleteById_(context.spreadsheet,'Learners','Learner_ID',id,context.schoolId);
+      learnerDeleteById_(context.spreadsheet,'Learner_Class_History','Learner_ID',id,context.schoolId);
+      throw error;
+    }
+    return Object.assign({},record,{Record_Completion_Status:learnerCompletion_(record,context.spreadsheet,context.schoolId).status});
+  } finally { lock.releaseLock(); }
+}
+
+function updateSchoolLearner_(params) {
+  var id = learnerText_(params.learnerId,80);
+  var input = params.learner || {};
+  if (!id) throw apiError_('INVALID_LEARNER_ID','A valid learner ID is required.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet=context.spreadsheet.getSheetByName('Learners'), values=sheet.getDataRange().getValues();
+    var headers=values[0].map(String), schoolIndex=headers.indexOf('School_ID'), idIndex=headers.indexOf('Learner_ID'), row=-1;
+    for(var i=1;i<values.length;i++) if(String(values[i][schoolIndex])===context.schoolId && String(values[i][idIndex])===id){if(row!==-1)throw apiError_('DUPLICATE_LEARNER_ID','Duplicate learner IDs were found. No changes were made.');row=i+1;}
+    if(row<0)throw apiError_('LEARNER_NOT_FOUND','The learner was not found in this school.');
+    var before=values[row-1].slice(), allowed={
+      fullName:'Full_Name', firstName:'First_Name', middleName:'Middle_Name', lastName:'Last_Name',
+      dateOfBirth:'Date_of_Birth', gender:'Gender', admissionDate:'Admission_Date',
+      admissionNumber:'Admission_Number', nationality:'Nationality', residentialAddress:'Residential_Address',
+      previousSchool:'Previous_School'
+    };
+    Object.keys(allowed).forEach(function(key){if(Object.prototype.hasOwnProperty.call(input,key)){var value=input[key];if(key==='dateOfBirth'||key==='admissionDate')value=learnerDate_(value);else value=learnerText_(value,key==='residentialAddress'?300:160);var index=headers.indexOf(allowed[key]);if(index>=0)values[row-1][index]=value;}});
+    var fullIndex=headers.indexOf('Full_Name'), firstIndex=headers.indexOf('First_Name'), lastIndex=headers.indexOf('Last_Name');
+    var full=fullIndex>=0?String(values[row-1][fullIndex]||''): '';
+    if(!full && firstIndex>=0)full=[values[row-1][firstIndex],values[row-1][headers.indexOf('Middle_Name')],values[row-1][lastIndex]].filter(Boolean).join(' ');
+    if(!String(full||'').trim())throw apiError_('INVALID_LEARNER_NAME','A learner name is required.');
+    if(fullIndex>=0)values[row-1][fullIndex]=full;
+    var updated=headers.indexOf('Updated_At');if(updated>=0)values[row-1][updated]=new Date().toISOString();
+    sheet.getRange(row,1,1,headers.length).setValues([values[row-1]]);
+    try{writeAcademicAudit_(context,'UPDATE_LEARNER','LEARNERS','LEARNER',id,'Updated learner profile '+id+'.');}
+    catch(error){sheet.getRange(row,1,1,headers.length).setValues([before]);throw error;}
+    var saved={};headers.forEach(function(h,j){saved[h]=learnerSerialise_(values[row-1][j]);});
+    var completion=learnerCompletion_(saved,context.spreadsheet,context.schoolId);
+    return Object.assign({},saved,{Full_Name:learnerDisplayName_(saved),Record_Completion_Status:completion.status,Missing_Information:completion.missing});
+  } finally {lock.releaseLock();}
+}
+
+function previewSchoolLearnerImport_(params) {
+  var rows=params.rows;
+  if(!Array.isArray(rows)||!rows.length||rows.length>500)throw apiError_('INVALID_IMPORT_ROWS','Upload between 1 and 500 learner rows per preview.');
+  var yearId=learnerText_(params.academicYearId,80);
+  if(!yearId)throw apiError_('ACADEMIC_YEAR_REQUIRED','Select the academic year for this import.');
+  var context=getSchoolAcademicContext_(params);
+  var years=readAcademicRows_(context.spreadsheet,'Academic_Years',context.schoolId);
+  if(!years.some(function(x){return String(x.Academic_Year_ID)===yearId;}))throw apiError_('ACADEMIC_YEAR_NOT_FOUND','Select an academic year belonging to this school.');
+  var classes=readAcademicRows_(context.spreadsheet,'Classes',context.schoolId).filter(function(x){return String(x.Class_Status).toUpperCase()==='ACTIVE';});
+  var existing=readLearnerRows_(context.spreadsheet,context.schoolId);
+  var seen={};
+  var preview=rows.map(function(row,index){
+    var name=learnerText_(row.fullName||row.name,160), label=learnerText_(row.className||row.class,80);
+    var classRecord=classes.find(function(c){return String(c.Class_ID)===String(row.classId||'');}) ||
+      classes.find(function(c){return learnerNormalise_(c.Class_Name)===learnerNormalise_(label)||learnerNormalise_(c.Class_Code)===learnerNormalise_(label);});
+    var errors=[];
+    if(!name)errors.push('Learner name is required.');
+    if(!classRecord)errors.push(label?'Class "'+label+'" does not match an active class in Academic Setup.':'Class is required.');
+    var duplicateKey=learnerNormalise_(name)+'|'+(classRecord?classRecord.Class_ID:'');
+    var possibleDuplicate=!!name&&!!classRecord&&(existing.some(function(x){return learnerNormalise_(learnerDisplayName_(x))+'|'+String(x.Current_Class_ID)===duplicateKey;})||seen[duplicateKey]);
+    seen[duplicateKey]=true;
+    return {sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0};
+  });
+  return {rows:preview,validCount:preview.filter(function(x){return x.valid&&!x.possibleDuplicate;}).length,
+    possibleDuplicateCount:preview.filter(function(x){return x.valid&&x.possibleDuplicate;}).length,
+    rejectedCount:preview.filter(function(x){return !x.valid;}).length,academicYearId:yearId};
+}
+
+function commitSchoolLearnerImport_(params) {
+  var batchId=learnerText_(params.importBatchId,100), importKey=learnerText_(params.importKey,120);
+  var rows=params.rows;
+  if(!batchId||!importKey||!Array.isArray(rows)||!rows.length||rows.length>100)throw apiError_('INVALID_IMPORT_BATCH','A batch reference, import key and 1–100 rows are required.');
+  var yearId=learnerText_(params.academicYearId,80);
+  var context=getSchoolAcademicContext_(params), lock=LockService.getScriptLock();lock.waitLock(25000);
+  try{
+    var batchSheet=context.spreadsheet.getSheetByName('Data_Import_Batches');
+    var rowSheet=context.spreadsheet.getSheetByName('Data_Import_Rows');
+    if(!batchSheet||!rowSheet)throw apiError_('IMPORT_SCHEMA_UNAVAILABLE','The import worksheets are unavailable. Update the school workbook schema first.');
+    var batchHeaders=learnerHeaders_(batchSheet), batchRows=learnerReadObjects_(batchSheet);
+    var existingBatch=batchRows.find(function(x){return String(x.Import_Batch_ID)===batchId&&String(x.School_ID)===context.schoolId;});
+    if(existingBatch&&String(existingBatch.Import_Key)!==importKey)throw apiError_('IMPORT_KEY_CONFLICT','This import batch reference is already in use.');
+    if(!existingBatch){
+      learnerAppend_(batchSheet,{Import_Batch_ID:batchId,School_ID:context.schoolId,Import_Type:'LEARNERS',Uploaded_By:context.membership.userId||'',Upload_Date:new Date().toISOString(),Records_Received:rows.length,Records_Validated:0,Records_Rejected:0,Import_Status:'IN_PROGRESS',Approved_By:context.membership.userId||'',Completed_At:'',Import_Key:importKey,Academic_Year_ID:yearId,Created_At:new Date().toISOString(),Records_Succeeded:0,Records_Pending:rows.length});
+    }
+    var storedRows=learnerReadObjects_(rowSheet), created=[], skipped=[], failed=[];
+    var classes=readAcademicRows_(context.spreadsheet,'Classes',context.schoolId);
+    var years=readAcademicRows_(context.spreadsheet,'Academic_Years',context.schoolId);
+    if(!years.some(function(y){return String(y.Academic_Year_ID)===yearId;}))throw apiError_('ACADEMIC_YEAR_NOT_FOUND','The academic year is unavailable.');
+    rows.forEach(function(item){
+      var sourceRow=Number(item.sourceRowNumber), name=learnerText_(item.fullName,160), classId=learnerText_(item.classId,80);
+      var rowKey=importKey+'|'+sourceRow;
+      var prior=storedRows.find(function(x){return String(x.School_ID)===context.schoolId&&String(x.Import_Key)===importKey&&String(x.Source_Row_Number)===String(sourceRow);});
+      if(prior&&String(prior.Row_Status)==='SUCCEEDED'){skipped.push({sourceRowNumber:sourceRow,learnerId:prior.Learner_ID});return;}
+      var classRecord=classes.find(function(c){return String(c.Class_ID)===classId&&String(c.Class_Status).toUpperCase()==='ACTIVE';});
+      if(!name||!classRecord){failed.push({sourceRowNumber:sourceRow,error:'Learner name and a valid active class are required.'});return;}
+      var duplicate=readLearnerRows_(context.spreadsheet,context.schoolId).some(function(x){return learnerNormalise_(learnerDisplayName_(x))===learnerNormalise_(name)&&String(x.Current_Class_ID)===classId;});
+      if(duplicate&&!params.confirmPossibleDuplicates){failed.push({sourceRowNumber:sourceRow,error:'Possible duplicate. Review and explicitly confirm if this is a different learner.'});return;}
+      var id=learnerNewId_(), now=new Date().toISOString();
+      var record={Learner_ID:id,School_ID:context.schoolId,Admission_Number:'',First_Name:name,Middle_Name:'',Last_Name:'',Date_of_Birth:'',Gender:'',Admission_Date:'',Current_Class_ID:classId,Learner_Status:'ACTIVE',Created_At:now,Updated_At:now,Full_Name:name,Nationality:'',Residential_Address:'',Previous_School:''};
+      var historyId=learnerNewId_().replace('LRN-','LCH-');
+      try{
+        appendLearnerRecord_(context.spreadsheet,'Learners',record);
+        appendLearnerRecord_(context.spreadsheet,'Learner_Class_History',{History_ID:historyId,School_ID:context.schoolId,Learner_ID:id,Academic_Year_ID:yearId,Class_ID:classId,Start_Date:now.slice(0,10),End_Date:'',Status:'CURRENT',Change_Reason:'BULK_IMPORT',Changed_By:context.membership.userId||'',Created_At:now});
+        writeAcademicAudit_(context,'IMPORT_LEARNER','LEARNERS','LEARNER',id,'Imported '+name+' from batch '+batchId+'.');
+        learnerAppend_(rowSheet,{Import_Row_ID:learnerNewId_().replace('LRN-','LIR-'),School_ID:context.schoolId,Import_Batch_ID:batchId,Import_Key:importKey,Source_Row_Number:sourceRow,Row_Fingerprint:learnerNormalise_(name)+'|'+classId,Learner_ID:id,Submitted_Name:name,Class_ID:classId,Row_Status:'SUCCEEDED',Error_Details:'',Created_At:now,Updated_At:now});
+        created.push({sourceRowNumber:sourceRow,learnerId:id,name:name});
+      }catch(error){
+        learnerDeleteById_(context.spreadsheet,'Learners','Learner_ID',id,context.schoolId);
+        learnerDeleteById_(context.spreadsheet,'Learner_Class_History','Learner_ID',id,context.schoolId);
+        failed.push({sourceRowNumber:sourceRow,error:'This row could not be saved. Retry the row after checking the import report.'});
+      }
+    });
+    var finalBatch=learnerReadObjects_(batchSheet).find(function(x){return String(x.Import_Batch_ID)===batchId;});
+    var succeeded=Number(finalBatch&&finalBatch.Records_Succeeded||0)+created.length;
+    var rejected=Number(finalBatch&&finalBatch.Records_Rejected||0)+failed.length;
+    learnerUpdateObject_(batchSheet,'Import_Batch_ID',batchId,context.schoolId,{Records_Succeeded:succeeded,Records_Rejected:rejected,Records_Pending:Math.max(0,Number(finalBatch&&finalBatch.Records_Received||rows.length)-succeeded-rejected),Import_Status:failed.length?'PARTIAL':'SUCCEEDED',Completed_At:failed.length?'':new Date().toISOString()});
+    return {importBatchId:batchId,created:created,skipped:skipped,failed:failed,completedCount:created.length+skipped.length,successCount:succeeded,rejectedCount:rejected};
+  }finally{lock.releaseLock();}
+}
+
+function readLearnerRows_(spreadsheet,schoolId){return readLearnerRowsFromSheet_(spreadsheet,'Learners',schoolId);}
+function readLearnerRowsFromSheet_(spreadsheet,name,schoolId){
+  var sheet=spreadsheet.getSheetByName(name);if(!sheet||sheet.getLastRow()<1)throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE','The '+name+' worksheet is unavailable.');
+  var values=sheet.getDataRange().getValues(),headers=values[0].map(function(v){return String(v||'').trim();});
+  if(headers.indexOf('School_ID')<0)throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH','The '+name+' worksheet has an invalid structure.');
+  return values.slice(1).filter(function(row){return String(row[headers.indexOf('School_ID')]||'')===String(schoolId);}).map(function(row){var o={};headers.forEach(function(h,i){if(h)o[h]=learnerSerialise_(row[i]);});return o;});
+}
+function learnerHeaders_(sheet){return sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(function(x){return String(x||'').trim();});}
+function learnerReadObjects_(sheet){var v=sheet.getDataRange().getValues(),h=v[0].map(String);return v.slice(1).map(function(r){var o={};h.forEach(function(k,i){o[k]=learnerSerialise_(r[i]);});return o;});}
+function appendLearnerRecord_(spreadsheet,name,record){learnerAppend_(spreadsheet.getSheetByName(name),record);}
+function learnerAppend_(sheet,record){var h=learnerHeaders_(sheet);var row=h.map(function(k){var v=Object.prototype.hasOwnProperty.call(record,k)?record[k]:'';return typeof v==='string'&&v.charAt(0)==='='?"'"+v:v;});sheet.getRange(sheet.getLastRow()+1,1,1,h.length).setValues([row]);}
+function learnerUpdateObject_(sheet,idHeader,id,schoolId,patch){var v=sheet.getDataRange().getValues(),h=v[0].map(String),idI=h.indexOf(idHeader),schoolI=h.indexOf('School_ID');for(var i=1;i<v.length;i++)if(String(v[i][idI])===String(id)&&String(v[i][schoolI])===String(schoolId)){Object.keys(patch).forEach(function(k){var j=h.indexOf(k);if(j>=0)v[i][j]=patch[k];});sheet.getRange(i+1,1,1,h.length).setValues([v[i]]);return;}throw apiError_('IMPORT_BATCH_NOT_FOUND','The import batch could not be found.');}
+function learnerDeleteById_(spreadsheet,name,idHeader,id,schoolId){var s=spreadsheet.getSheetByName(name);if(!s||s.getLastRow()<2)return;var v=s.getDataRange().getValues(),h=v[0].map(String),ii=h.indexOf(idHeader),si=h.indexOf('School_ID');for(var i=v.length-1;i>=1;i--)if(String(v[i][ii])===String(id)&&String(v[i][si])===String(schoolId))s.deleteRow(i+1);}
+function appendLearnerHistory_(context,id,yearId,classId,startDate,reason){learnerAppend_(context.spreadsheet.getSheetByName('Learner_Class_History'),{History_ID:learnerNewId_().replace('LRN-','LCH-'),School_ID:context.schoolId,Learner_ID:id,Academic_Year_ID:yearId,Class_ID:classId,Start_Date:startDate,End_Date:'',Status:'CURRENT',Change_Reason:reason,Changed_By:context.membership.userId||'',Created_At:new Date().toISOString()});}
+function learnerFindClass_(context,id){return readAcademicRows_(context.spreadsheet,'Classes',context.schoolId).find(function(x){return String(x.Class_ID)===String(id)&&String(x.Class_Status).toUpperCase()==='ACTIVE';})||null;}
+function learnerCompletion_(learner,spreadsheet,schoolId){
+  var missing=[];if(!learner.Date_of_Birth)missing.push('Date of birth');if(!learner.Gender)missing.push('Gender');if(!learner.Admission_Date)missing.push('Admission date');if(!learner.Current_Class_ID)missing.push('Class placement');
+  var guardians=readLearnerRowsFromSheet_(spreadsheet,'Learner_Guardians',schoolId).filter(function(x){return String(x.Learner_ID)===String(learner.Learner_ID)&&String(x.Relationship_Status||'ACTIVE').toUpperCase()==='ACTIVE';});
+  if(!guardians.length)missing.push('Guardian contact');
+  var status=missing.length===0?'COMPLETE':(learner.Date_of_Birth||learner.Gender||learner.Admission_Date||learner.Residential_Address?'IN_PROGRESS':'BASIC_RECORD');
+  return {status:status,missing:missing};
+}
+function learnerDisplayName_(x){return String(x.Full_Name||[x.First_Name,x.Middle_Name,x.Last_Name].filter(Boolean).join(' ')||'').trim();}
+function learnerText_(v,max){var s=String(v===undefined||v===null?'':v).trim();return s.length<=max?s:'';}
+function learnerDate_(v){if(!v)return '';var s=String(v).trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(s))throw apiError_('INVALID_LEARNER_DATE','Enter dates in YYYY-MM-DD format.');var d=new Date(s+'T00:00:00Z');if(isNaN(d.getTime())||d.toISOString().slice(0,10)!==s)throw apiError_('INVALID_LEARNER_DATE','Enter a valid date.');return s;}
+function learnerNormalise_(v){return String(v||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
+function learnerNewId_(){return 'LRN-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase();}
+function learnerSerialise_(v){return v instanceof Date?Utilities.formatDate(v,'UTC','yyyy-MM-dd'):v;}

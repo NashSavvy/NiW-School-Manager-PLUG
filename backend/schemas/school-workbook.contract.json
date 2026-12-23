@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
   "title": "NiW School Manager PLUG per-school workbook contract",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
   "dateFormat": "YYYY-MM-DD",
   "timestampFormat": "ISO-8601 UTC",
   "moneyStorage": "Amounts are stored as integer Ghana pesewas; user-facing views format to GHS.",
-  "tabCount": 47,
+  "tabCount": 48,
   "tabs": {
     "School_Profile": {
       "headers": [
@@ -67,7 +67,11 @@
         "Current_Class_ID",
         "Learner_Status",
         "Created_At",
-        "Updated_At"
+        "Updated_At",
+        "Full_Name",
+        "Nationality",
+        "Residential_Address",
+        "Previous_School"
       ],
       "primaryKey": "Learner_ID"
     },
@@ -646,7 +650,12 @@
         "Records_Rejected",
         "Import_Status",
         "Approved_By",
-        "Completed_At"
+        "Completed_At",
+        "Import_Key",
+        "Academic_Year_ID",
+        "Created_At",
+        "Records_Succeeded",
+        "Records_Pending"
       ],
       "primaryKey": "Import_Batch_ID"
     },
@@ -787,6 +796,24 @@
         "Failure_Details"
       ],
       "primaryKey": "Rollover_ID"
+    },
+    "Data_Import_Rows": {
+      "headers": [
+        "Import_Row_ID",
+        "School_ID",
+        "Import_Batch_ID",
+        "Import_Key",
+        "Source_Row_Number",
+        "Row_Fingerprint",
+        "Learner_ID",
+        "Submitted_Name",
+        "Class_ID",
+        "Row_Status",
+        "Error_Details",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Import_Row_ID"
     }
   },
   "attendanceSummary": {

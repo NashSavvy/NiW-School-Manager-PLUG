@@ -3,9 +3,9 @@ const test=require('node:test'); const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
-test('school workbook schema contains the approved 47 tabs',()=>{
-  assert.equal(contract.tabCount,47); assert.equal(Object.keys(contract.tabs).length,47);
-  assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
+test('school workbook schema contains the approved 48 tabs',()=>{
+  assert.equal(contract.tabCount,48); assert.equal(Object.keys(contract.tabs).length,48);
+  assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
   const fields=contract.tabs.School_Attendance_Days.headers;
@@ -27,4 +27,11 @@ test('Apps Script files parse and the Apps Script tab map matches the JSON contr
   const scriptTabs=vm.runInContext('NIW_SCHOOL_WORKBOOK_TABS_',context);
   assert.equal(Object.keys(scriptTabs).length,contract.tabCount);
   for(const [name,table] of Object.entries(contract.tabs)) assert.deepEqual(Array.from(scriptTabs[name] || []),table.headers,name+' headers must match the Apps Script template');
+});
+
+test('learner workbook supports progressive profiles and idempotent import rows',()=>{
+  const learner=contract.tabs.Learners.headers;
+  for(const field of ['Learner_ID','School_ID','Full_Name','Current_Class_ID','Learner_Status','Nationality','Residential_Address','Previous_School']) assert.ok(learner.includes(field));
+  for(const field of ['Import_Key','Records_Succeeded','Records_Pending']) assert.ok(contract.tabs.Data_Import_Batches.headers.includes(field));
+  for(const field of ['Import_Key','Source_Row_Number','Row_Fingerprint','Learner_ID','Row_Status']) assert.ok(contract.tabs.Data_Import_Rows.headers.includes(field));
 });
