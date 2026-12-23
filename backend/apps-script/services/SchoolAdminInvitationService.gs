@@ -137,19 +137,37 @@ function completeSchoolAdminInvitation_(params) {
     if (!user || String(user.School_ID)!==String(record.School_ID) ||
         String(user.Email_Address).toLowerCase()!==String(record.Email_Address).toLowerCase() ||
         !role || String(role.School_ID)!==String(record.School_ID) ||
-        String(role.Role_ID)!=='ROLE-SCHOOL-ADMIN') {
+        String(role.Role_ID)!=='ROLE-SCHOOL-ADMIN' || String(role.Assignment_Status)!=='PENDING_ACTIVATION') {
       throw apiError_('SCHOOL_MEMBERSHIP_INVALID','The school membership could not be verified.');
     }
     var userRow=user.__rowNumber, roleRow=role.__rowNumber, now=new Date().toISOString();
-    users.getRange(userRow,uh.indexOf('Firebase_UID')+1).setValue(uid);
-    users.getRange(userRow,uh.indexOf('Account_Status')+1).setValue('ACTIVE');
-    users.getRange(userRow,uh.indexOf('Invitation_Status')+1).setValue('ACCEPTED');
-    users.getRange(userRow,uh.indexOf('Updated_At')+1).setValue(now);
-    assignments.getRange(roleRow,rh.indexOf('Assignment_Status')+1).setValue('ACTIVE');
-    assignments.getRange(roleRow,rh.indexOf('Assigned_By')+1).setValue('NIW_INVITATION');
-    sheet.getRange(record.__rowNumber,8).setValue('ACTIVATED');
-    sheet.getRange(record.__rowNumber,13).setValue(now);
-    sheet.getRange(record.__rowNumber,14).setValue(uid);
+    var userSnapshot=users.getRange(userRow,1,1,uh.length).getValues()[0];
+    var roleStatusCol=rh.indexOf('Assignment_Status')+1, assignedByCol=rh.indexOf('Assigned_By')+1;
+    var previousRoleStatus=assignments.getRange(roleRow,roleStatusCol).getValue();
+    var previousAssignedBy=assignments.getRange(roleRow,assignedByCol).getValue();
+    var registry=getWorkspaceProvisioningRepository_();
+    try {
+      assignments.getRange(roleRow,roleStatusCol).setValue('ACTIVE');
+      assignments.getRange(roleRow,assignedByCol).setValue('NIW_INVITATION');
+      users.getRange(userRow,uh.indexOf('Firebase_UID')+1).setValue(uid);
+      users.getRange(userRow,uh.indexOf('Account_Status')+1).setValue('ACTIVE');
+      users.getRange(userRow,uh.indexOf('Invitation_Status')+1).setValue('ACCEPTED');
+      users.getRange(userRow,uh.indexOf('Updated_At')+1).setValue(now);
+      if(!registry.updateSchool(String(record.School_ID),{Account_Status:'ACTIVE',Updated_At:now}))
+        throw apiError_('SCHOOL_ACTIVATION_WRITE_FAILED','The school account could not be activated.');
+      sheet.getRange(record.__rowNumber,8).setValue('ACTIVATED');
+      sheet.getRange(record.__rowNumber,13).setValue(now);
+      sheet.getRange(record.__rowNumber,14).setValue(uid);
+    } catch(activationError) {
+      users.getRange(userRow,1,1,uh.length).setValues([userSnapshot]);
+      assignments.getRange(roleRow,roleStatusCol).setValue(previousRoleStatus);
+      assignments.getRange(roleRow,assignedByCol).setValue(previousAssignedBy);
+      registry.updateSchool(String(record.School_ID),{Account_Status:'AWAITING_ADMIN_ACTIVATION',Updated_At:new Date().toISOString()});
+      sheet.getRange(record.__rowNumber,8).setValue('SENT');
+      sheet.getRange(record.__rowNumber,13).setValue('');
+      sheet.getRange(record.__rowNumber,14).setValue('');
+      throw activationError;
+    }
     return {activated:true,schoolId:String(record.School_ID),userId:String(record.User_ID)};
   } finally { lock.releaseLock(); }
 }
@@ -175,7 +193,7 @@ function findInvitationByHash_(sheet,hash) {
 function findInvitationByUser_(sheet,schoolId,userId) {
   if(sheet.getLastRow()<2)return null;
   var rows=sheet.getRange(2,1,sheet.getLastRow()-1,NIW_ADMIN_INVITATION_HEADERS_.length).getValues();
-  for(var i=0;i<rows.length;i++)if(String(rows[i][3])===schoolId&&String(rows[i][4])===userId) {
+  for(var i=rows.length-1;i>=0;i--)if(String(rows[i][3])===schoolId&&String(rows[i][4])===userId) {
     var out={};NIW_ADMIN_INVITATION_HEADERS_.forEach(function(h,j){out[h]=rows[i][j];});out.__rowNumber=i+2;return out;
   }
   return null;
@@ -206,7 +224,7 @@ function getSchoolAdminMembership_(params) {
   var workspaces=central.getSheetByName('Workspace_Registry');
   var school=directory?findCentralRecord_(directory,'School_ID',schoolId):null;
   var workspace=workspaces?findCentralRecord_(workspaces,'School_ID',schoolId):null;
-  if(!school||!workspace||String(workspace.Provisioning_Status)!=='SUCCEEDED'||
+  if(!school||String(school.Account_Status)!=='ACTIVE'||!workspace||String(workspace.Provisioning_Status)!=='SUCCEEDED'||
      !String(workspace.Workbook_ID||'')||String(workspace.Workbook_ID)!==String(school.Workbook_ID||''))
     throw apiError_('MEMBERSHIP_NOT_FOUND','School administrator membership could not be verified.');
   var ss=SpreadsheetApp.openById(String(workspace.Workbook_ID));
