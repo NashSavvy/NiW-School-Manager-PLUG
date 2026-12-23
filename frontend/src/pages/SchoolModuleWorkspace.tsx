@@ -121,6 +121,200 @@ function isModuleKey(value: string): value is ModuleKey {
   return Object.prototype.hasOwnProperty.call(MODULES, value);
 }
 
+
+type AcademicYearRecord = {
+  Academic_Year_ID: string; Academic_Year_Name: string; Start_Date: string;
+  End_Date: string; Academic_Year_Status: string; Is_Current: boolean | string;
+};
+type AcademicTermRecord = {
+  Term_ID: string; Academic_Year_ID: string; Term_Name: string; Term_Order: number;
+  Start_Date: string; End_Date: string; Term_Status: string; Is_Current: boolean | string;
+};
+type SchoolClassRecord = {
+  Class_ID: string; Class_Code: string; Class_Name: string; Education_Level: string;
+  Grade_Order: number | string; Section: string; Capacity: number | string; Class_Status: string;
+};
+type AcademicWorkspaceData = {
+  academicYears: AcademicYearRecord[];
+  academicTerms: AcademicTermRecord[];
+  classes: SchoolClassRecord[];
+};
+
+function csrfToken() {
+  const item = document.cookie.split('; ').find((part) => part.startsWith('niw_school_csrf='));
+  return item ? decodeURIComponent(item.split('=').slice(1).join('=')) : '';
+}
+
+async function academicRequest(url: string, method = 'GET', body?: Record<string, unknown>) {
+  const response = await fetch(url, {
+    method,
+    credentials: 'same-origin',
+    cache: 'no-store',
+    headers: {
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(method !== 'GET' ? { 'X-Niw-Csrf-Token': csrfToken() } : {})
+    },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const payload = await response.json();
+  if (!response.ok || payload.ok !== true) {
+    if (response.status === 401 || response.status === 403) window.location.assign('/login');
+    throw new Error(payload.message || 'The academic setup request could not be completed.');
+  }
+  return payload.data;
+}
+
+function AcademicSetupPanel() {
+  const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [] });
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
+  const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
+  const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
+  const [classForm, setClassForm] = useState({
+    code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: ''
+  });
+
+  async function refresh() {
+    setLoading(true);
+    setError('');
+    try {
+      const result = await academicRequest('/api/school-admin/academics') as AcademicWorkspaceData;
+      setData(result);
+      const currentYear = result.academicYears.find((item) => item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE');
+      const currentTerm = result.academicTerms.find((item) => item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE');
+      setCurrentForm({
+        academicYearId: currentYear?.Academic_Year_ID || '',
+        termId: currentTerm?.Term_ID || ''
+      });
+      setTermForm((previous) => ({
+        ...previous,
+        academicYearId: previous.academicYearId || currentYear?.Academic_Year_ID || result.academicYears[0]?.Academic_Year_ID || ''
+      }));
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to load academic records.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { void refresh(); }, []);
+
+  async function submit(url: string, method: string, body: Record<string, unknown>, success: string) {
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      await academicRequest(url, method, body);
+      setNotice(success);
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The change could not be saved.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const selectedYear = data.academicYears.find((item) => item.Academic_Year_ID === currentForm.academicYearId);
+  const termsForSelectedYear = data.academicTerms.filter((item) => item.Academic_Year_ID === currentForm.academicYearId);
+
+  if (loading) return <div className="school-loading"><p>Loading academic records…</p></div>;
+
+  return (
+    <div className="academic-setup">
+      <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Academics and Assessments</span></div>
+      <section className="school-module-heading">
+        <div>
+          <span className="school-eyebrow">SCHOOL MANAGEMENT / ACADEMIC CONFIGURATION</span>
+          <h1>Academic Setup and Classes</h1>
+          <p>Configure the school calendar and class structure. These records will be used by learner placement, attendance, assessments and fees.</p>
+        </div>
+        <button type="button" className="button button--outline" onClick={() => void refresh()} disabled={saving}>Refresh records</button>
+      </section>
+
+      {error && <div className="school-error-panel" role="alert"><strong>Action could not be completed</strong><p>{error}</p></div>}
+      {notice && <div className="school-module-notice" role="status"><strong>Saved successfully</strong><span>{notice}</span></div>}
+
+      <section className="school-panel">
+        <div className="school-panel-heading"><div><h2>Academic years</h2><p>Create each school year once. Date ranges cannot overlap.</p></div><span className="school-module-count">{data.academicYears.length} records</span></div>
+        <form className="academic-form-grid" onSubmit={(event) => {
+          event.preventDefault();
+          void submit('/api/school-admin/academic-years', 'POST', { academicYear: yearForm }, 'Academic year created.');
+          setYearForm({ name: '', startDate: '', endDate: '' });
+        }}>
+          <label>Academic year name<input required maxLength={40} placeholder="2026/2027" value={yearForm.name} onChange={(event) => setYearForm({ ...yearForm, name: event.target.value })} /></label>
+          <label>Start date<input required type="date" value={yearForm.startDate} onChange={(event) => setYearForm({ ...yearForm, startDate: event.target.value })} /></label>
+          <label>End date<input required type="date" min={yearForm.startDate || undefined} value={yearForm.endDate} onChange={(event) => setYearForm({ ...yearForm, endDate: event.target.value })} /></label>
+          <button className="button button--primary" type="submit" disabled={saving}>Add academic year</button>
+        </form>
+        <div className="school-module-table-wrap"><table className="school-module-table">
+          <thead><tr><th>Academic year</th><th>Start</th><th>End</th><th>Status</th><th>Current</th></tr></thead>
+          <tbody>{data.academicYears.length ? data.academicYears.map((item) => <tr key={item.Academic_Year_ID}><td>{item.Academic_Year_Name}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Academic_Year_Status}</td><td>{item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE' ? 'Yes' : 'No'}</td></tr>) : <tr><td colSpan={5}>No academic years configured yet.</td></tr>}</tbody>
+        </table></div>
+      </section>
+
+      <section className="school-panel">
+        <div className="school-panel-heading"><div><h2>Academic terms</h2><p>Terms must fall within their academic year and cannot overlap.</p></div><span className="school-module-count">{data.academicTerms.length} records</span></div>
+        <form className="academic-form-grid" onSubmit={(event) => {
+          event.preventDefault();
+          void submit('/api/school-admin/academic-terms', 'POST', { term: { ...termForm, order: Number(termForm.order) } }, 'Academic term created.');
+          setTermForm({ ...termForm, name: '', startDate: '', endDate: '' });
+        }}>
+          <label>Academic year<select required value={termForm.academicYearId} onChange={(event) => setTermForm({ ...termForm, academicYearId: event.target.value })}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+          <label>Term name<input required maxLength={40} placeholder="First Term" value={termForm.name} onChange={(event) => setTermForm({ ...termForm, name: event.target.value })} /></label>
+          <label>Term order<input required type="number" min="1" max="20" value={termForm.order} onChange={(event) => setTermForm({ ...termForm, order: event.target.value })} /></label>
+          <label>Start date<input required type="date" value={termForm.startDate} onChange={(event) => setTermForm({ ...termForm, startDate: event.target.value })} /></label>
+          <label>End date<input required type="date" min={termForm.startDate || undefined} value={termForm.endDate} onChange={(event) => setTermForm({ ...termForm, endDate: event.target.value })} /></label>
+          <button className="button button--primary" type="submit" disabled={saving || !data.academicYears.length}>Add term</button>
+        </form>
+        <div className="school-module-table-wrap"><table className="school-module-table">
+          <thead><tr><th>Term</th><th>Academic year</th><th>Start</th><th>End</th><th>Status</th><th>Current</th></tr></thead>
+          <tbody>{data.academicTerms.length ? data.academicTerms.map((item) => <tr key={item.Term_ID}><td>{item.Term_Name}</td><td>{data.academicYears.find((year) => year.Academic_Year_ID === item.Academic_Year_ID)?.Academic_Year_Name || '—'}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Term_Status}</td><td>{item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE' ? 'Yes' : 'No'}</td></tr>) : <tr><td colSpan={6}>No terms configured yet.</td></tr>}</tbody>
+        </table></div>
+      </section>
+
+      <section className="school-panel">
+        <div className="school-panel-heading"><div><h2>Current academic period</h2><p>Choose the active year and one of its terms. Only one of each can be current.</p></div></div>
+        <form className="academic-form-grid" onSubmit={(event) => {
+          event.preventDefault();
+          void submit('/api/school-admin/academic-current', 'PATCH', currentForm, 'Current academic period updated.');
+        }}>
+          <label>Academic year<select required value={currentForm.academicYearId} onChange={(event) => {
+            const nextYear = event.target.value;
+            const firstTerm = data.academicTerms.find((item) => item.Academic_Year_ID === nextYear);
+            setCurrentForm({ academicYearId: nextYear, termId: firstTerm?.Term_ID || '' });
+          }}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+          <label>Current term<select required value={currentForm.termId} onChange={(event) => setCurrentForm({ ...currentForm, termId: event.target.value })}><option value="">Select term</option>{termsForSelectedYear.filter((item) => item.Term_Status === 'ACTIVE').map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
+          <button className="button button--primary" type="submit" disabled={saving || !selectedYear || !termsForSelectedYear.length}>Set current period</button>
+        </form>
+      </section>
+
+      <section className="school-panel">
+        <div className="school-panel-heading"><div><h2>School classes</h2><p>Create class groups for learner placement and academic operations.</p></div><span className="school-module-count">{data.classes.length} records</span></div>
+        <form className="academic-form-grid" onSubmit={(event) => {
+          event.preventDefault();
+          void submit('/api/school-admin/classes', 'POST', { schoolClass: { ...classForm, gradeOrder: classForm.gradeOrder === '' ? '' : Number(classForm.gradeOrder), capacity: classForm.capacity === '' ? '' : Number(classForm.capacity) } }, 'Class created.');
+          setClassForm({ code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: '' });
+        }}>
+          <label>Class code<input required maxLength={30} placeholder="BASIC-1" value={classForm.code} onChange={(event) => setClassForm({ ...classForm, code: event.target.value })} /></label>
+          <label>Class name<input required maxLength={60} placeholder="Basic 1" value={classForm.name} onChange={(event) => setClassForm({ ...classForm, name: event.target.value })} /></label>
+          <label>Education level<select value={classForm.educationLevel} onChange={(event) => setClassForm({ ...classForm, educationLevel: event.target.value })}>{['CRECHE', 'NURSERY', 'KINDERGARTEN', 'PRIMARY', 'JHS', 'SHS', 'OTHER'].map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
+          <label>Grade order<input type="number" min="0" max="100" value={classForm.gradeOrder} onChange={(event) => setClassForm({ ...classForm, gradeOrder: event.target.value })} /></label>
+          <label>Section (optional)<input maxLength={30} placeholder="A" value={classForm.section} onChange={(event) => setClassForm({ ...classForm, section: event.target.value })} /></label>
+          <label>Capacity (optional)<input type="number" min="1" max="10000" value={classForm.capacity} onChange={(event) => setClassForm({ ...classForm, capacity: event.target.value })} /></label>
+          <button className="button button--primary" type="submit" disabled={saving}>Add class</button>
+        </form>
+        <div className="school-module-table-wrap"><table className="school-module-table">
+          <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
+          <tbody>{data.classes.length ? data.classes.map((item) => <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td>{item.Class_Status}</td></tr>) : <tr><td colSpan={6}>No classes configured yet.</td></tr>}</tbody>
+        </table></div>
+      </section>
+    </div>
+  );
+}
+
 export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string }) {
   const [administratorEmail, setAdministratorEmail] = useState('School Administrator');
   const [schoolName, setSchoolName] = useState('School Workspace');
@@ -240,6 +434,10 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
             </div>
           ) : (
             <>
+              {moduleKey === 'academics' ? (
+                <AcademicSetupPanel />
+              ) : (
+                <>
               <div className="school-module-breadcrumb">
                 <a href="/school">Dashboard</a>
                 <span>/</span>
@@ -331,6 +529,8 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
                 </div>
               </section>
             </>
+                </>
+              )}
           )}
         </div>
       </main>
