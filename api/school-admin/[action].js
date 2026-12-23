@@ -65,39 +65,6 @@ module.exports = async function schoolAdminAction(req,res){
       },systemActor());
       return res.status(200).json({ok:true,data});
     }
-    if(action==='academics'){
-      if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({ok:false,message:'Method not allowed.'});}
-      const user=await verifySchoolSession(req);
-      const data=await callCentralAppsScript('getSchoolAcademicWorkspace',{
-        firebaseUid:user.uid,schoolId:user.schoolId
-      },systemActor());
-      return res.status(200).json({ok:true,data});
-    }
-    if(action==='academic-years'||action==='academic-terms'||action==='classes'){
-      if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
-      assertSchoolCsrf(req);
-      const user=await verifySchoolSession(req);
-      const actionMap={
-        'academic-years':['createSchoolAcademicYear','academicYear'],
-        'academic-terms':['createSchoolAcademicTerm','term'],
-        'classes':['createSchoolClass','schoolClass']
-      };
-      const config=actionMap[action];
-      const payload={firebaseUid:user.uid,schoolId:user.schoolId};
-      payload[config[1]]=req.body?.[config[1]]||{};
-      const data=await callCentralAppsScript(config[0],payload,systemActor());
-      return res.status(201).json({ok:true,data});
-    }
-    if(action==='academic-current'){
-      if(req.method!=='PATCH'){res.setHeader('Allow','PATCH');return res.status(405).json({ok:false,message:'Method not allowed.'});}
-      assertSchoolCsrf(req);
-      const user=await verifySchoolSession(req);
-      const data=await callCentralAppsScript('setSchoolCurrentAcademicPeriod',{
-        firebaseUid:user.uid,schoolId:user.schoolId,
-        academicYearId:req.body?.academicYearId,termId:req.body?.termId
-      },systemActor());
-      return res.status(200).json({ok:true,data});
-    }
     const academicRoutes = {
       academics: {
         method: 'GET',
@@ -151,7 +118,7 @@ module.exports = async function schoolAdminAction(req,res){
         systemActor()
       );
 
-      return res.status(200).json({ ok: true, data });
+      return res.status(academicRoute.method === 'POST' ? 201 : 200).json({ ok: true, data });
     }
 
     if(action==='inspect'||action==='activate'){
