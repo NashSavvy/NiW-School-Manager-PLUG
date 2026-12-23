@@ -36,6 +36,11 @@ function doGet() {
       'completeSchoolAdminInvitation',
       'getSchoolAdminMembership',
       'getSchoolDashboardSummary',
+      'getSchoolAcademicWorkspace',
+      'createSchoolAcademicYear',
+      'createSchoolAcademicTerm',
+      'setSchoolCurrentAcademicPeriod',
+      'createSchoolClass',
       'revokeSchoolAdminInvitation',
     ],
   });
@@ -111,6 +116,21 @@ function doPost(event) {
           break;
         case 'getSchoolDashboardSummary':
           data = getSchoolDashboardSummary_(params);
+          break;
+        case 'getSchoolAcademicWorkspace':
+          data = getSchoolAcademicWorkspace_(params);
+          break;
+        case 'createSchoolAcademicYear':
+          data = createSchoolAcademicYear_(params);
+          break;
+        case 'createSchoolAcademicTerm':
+          data = createSchoolAcademicTerm_(params);
+          break;
+        case 'setSchoolCurrentAcademicPeriod':
+          data = setSchoolCurrentAcademicPeriod_(params);
+          break;
+        case 'createSchoolClass':
+          data = createSchoolClass_(params);
           break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
