@@ -13,7 +13,8 @@ function getSchoolLearnerWorkspace_(params) {
   learners = learners.map(function (item) {
     var displayName = learnerDisplayName_(item);
     var completeness = learnerCompletion_(item, context.spreadsheet, context.schoolId);
-    return Object.assign({}, item, {
+    var guardian = learnerPrimaryGuardian_(context.spreadsheet, context.schoolId, item.Learner_ID);
+    return Object.assign({}, item, guardian, {
       Full_Name: displayName,
       Class_Name: classById[String(item.Current_Class_ID || '')] ? classById[String(item.Current_Class_ID)].Class_Name : '',
       Record_Completion_Status: completeness.status,
@@ -102,8 +103,8 @@ function updateSchoolLearner_(params) {
       writeAcademicAudit_(context,'UPDATE_LEARNER','LEARNERS','LEARNER',id,'Updated learner profile '+id+'.');}
     catch(error){sheet.getRange(row,1,1,headers.length).setValues([before]);throw error;}
     var saved={};headers.forEach(function(h,j){saved[h]=learnerSerialise_(values[row-1][j]);});
-    var completion=learnerCompletion_(saved,context.spreadsheet,context.schoolId);
-    return Object.assign({},saved,{Full_Name:learnerDisplayName_(saved),Record_Completion_Status:completion.status,Missing_Information:completion.missing});
+    var completion=learnerCompletion_(saved,context.spreadsheet,context.schoolId), guardian=learnerPrimaryGuardian_(context.spreadsheet,context.schoolId,id);
+    return Object.assign({},saved,guardian,{Full_Name:learnerDisplayName_(saved),Record_Completion_Status:completion.status,Missing_Information:completion.missing});
   } finally {lock.releaseLock();}
 }
 
@@ -225,6 +226,7 @@ function learnerPrimaryGuardian_(spreadsheet,schoolId,learnerId){
 }
 function learnerSavePrimaryGuardian_(context,learnerId,input){
   var name=learnerText_(input.guardianName,160),phone=learnerText_(input.guardianPhone,40);
+  if(!name&&!phone)return;
   if(!name||!phone)throw apiError_('GUARDIAN_DETAILS_REQUIRED','Enter both the primary guardian name and telephone number, or leave both blank.');
   var links=readLearnerRowsFromSheet_(context.spreadsheet,'Learner_Guardians',context.schoolId).filter(function(x){return String(x.Learner_ID)===String(learnerId)&&String(x.Relationship_Status||'ACTIVE').toUpperCase()==='ACTIVE';});
   var link=links.find(function(x){return x.Is_Primary_Contact===true||String(x.Is_Primary_Contact).toUpperCase()==='TRUE';})||links[0];
