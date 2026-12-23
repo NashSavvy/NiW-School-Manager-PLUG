@@ -35,6 +35,7 @@ function doGet() {
       'inspectSchoolAdminInvitation',
       'completeSchoolAdminInvitation',
       'getSchoolAdminMembership',
+      'getSchoolDashboardSummary',
       'revokeSchoolAdminInvitation',
     ],
   });
@@ -107,6 +108,9 @@ function doPost(event) {
           break;
         case 'getSchoolAdminMembership':
           data = getSchoolAdminMembership_(params);
+          break;
+        case 'getSchoolDashboardSummary':
+          data = getSchoolDashboardSummary_(params);
           break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
