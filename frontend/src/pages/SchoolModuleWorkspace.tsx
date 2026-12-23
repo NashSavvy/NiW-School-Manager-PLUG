@@ -262,19 +262,19 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     { id: 'shs', label: 'SHS', description: 'SHS 1–3 — planned separately; inactive until Basic School is fully functional.', classes: [], inactive: true }
   ];
 
-  async function deactivateClass(classId: string, className: string) {
-    if (!window.confirm('Deactivate ' + className + '? It will be marked INACTIVE in this school workbook and removed from active class choices. Historical records will be preserved.')) return;
+  async function deleteClass(classId: string, className: string) {
+    if (!window.confirm('Permanently delete ' + className + ' from this school workbook? This removes its class setup row and cannot be undone. Any existing records that refer to this class may no longer display its class details.')) return;
     setSaving(true);
     setDeactivatingClassId(classId);
     setError('');
     setNotice('');
-    setOperation('Deactivating ' + className);
+    setOperation('Deleting ' + className);
     try {
-      const result = await academicRequest('/api/school-admin/class-status', 'PATCH', { classId }) as { alreadyInactive?: boolean };
-      setNotice(result?.alreadyInactive ? className + ' was already inactive.' : className + ' has been deactivated in the school workbook.');
+      const result = await academicRequest('/api/school-admin/class-status', 'DELETE', { classId }) as { deleted?: boolean };
+      setNotice(result?.deleted ? className + ' has been permanently removed from the school workbook.' : className + ' was not removed.');
       await refresh();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The class could not be deactivated. The workbook was not confirmed as updated.');
+      setError(cause instanceof Error ? cause.message : 'The class could not be deleted. The workbook was not confirmed as updated.');
     } finally {
       setSaving(false);
       setDeactivatingClassId('');
@@ -406,7 +406,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table">
           <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.length ? data.classes.map((item) => { const inactive = String(item.Class_Status || '').toUpperCase() === 'INACTIVE'; return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{inactive ? 'INACTIVE' : item.Class_Status}</span>{!inactive && <button type="button" className="academic-remove-class" title={'Deactivate ' + item.Class_Name + ' in the school workbook'} aria-label={'Deactivate ' + item.Class_Name} disabled={saving} onClick={() => void deactivateClass(item.Class_ID, item.Class_Name)}>{deactivatingClassId === item.Class_ID ? '…' : '×'}</button>}</td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
+          <tbody>{data.classes.length ? data.classes.map((item) => { const inactive = String(item.Class_Status || '').toUpperCase() === 'INACTIVE'; return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Permanently delete ' + item.Class_Name + ' from the school workbook'} aria-label={'Delete ' + item.Class_Name} disabled={saving} onClick={() => void deleteClass(item.Class_ID, item.Class_Name)} >{deactivatingClassId === item.Class_ID ? '…' : '×'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
         </table></div>
       </section>
     </div>
