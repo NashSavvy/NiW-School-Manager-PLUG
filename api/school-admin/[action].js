@@ -104,25 +104,25 @@ module.exports = async function schoolAdminAction(req,res){
         scriptAction: 'getSchoolAcademicWorkspace',
         params: () => ({})
       },
-      'academic-year': {
+      'academic-years': {
         method: 'POST',
         scriptAction: 'createSchoolAcademicYear',
         params: (body) => ({ academicYear: body.academicYear || {} })
       },
-      'academic-term': {
+      'academic-terms': {
         method: 'POST',
         scriptAction: 'createSchoolAcademicTerm',
         params: (body) => ({ term: body.term || {} })
       },
-      'current-period': {
-        method: 'POST',
+      'academic-current': {
+        method: 'PATCH',
         scriptAction: 'setSchoolCurrentAcademicPeriod',
         params: (body) => ({
           academicYearId: body.academicYearId,
           termId: body.termId
         })
       },
-      'school-class': {
+      classes: {
         method: 'POST',
         scriptAction: 'createSchoolClass',
         params: (body) => ({ schoolClass: body.schoolClass || {} })
@@ -136,7 +136,7 @@ module.exports = async function schoolAdminAction(req,res){
         return res.status(405).json({ ok: false, message: 'Method not allowed.' });
       }
 
-      if (academicRoute.method === 'POST') {
+      if (academicRoute.method !== 'GET') {
         assertSchoolCsrf(req);
       }
 
