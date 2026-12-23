@@ -32,7 +32,7 @@ export default function App() {
   }
   if (path === '/activate-school-admin') return <ActivateSchoolAdmin />;
   if (path === '/school') return <SchoolWorkspaceHome />;
-  const schoolModuleMatch = path.match(/^\\/school\\/([^/]+)$/);
+  const schoolModuleMatch = path.match(/^\/school\/([^/]+)$/);
   if (schoolModuleMatch) return <SchoolModuleWorkspace moduleKey={schoolModuleMatch[1]} />;
   if (path === '/register') return <Register />;
   if (path === '/login') return <Login />;
