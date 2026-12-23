@@ -95,8 +95,8 @@ module.exports = async function schoolAdminAction(req,res){
         params: (body) => ({ schoolClass: body.schoolClass || {} })
       },
       'class-status': {
-        method: 'PATCH',
-        scriptAction: 'deactivateSchoolClass',
+        method: 'DELETE',
+        scriptAction: 'deleteSchoolClass',
         params: (body) => ({ classId: body.classId })
       }
     };
