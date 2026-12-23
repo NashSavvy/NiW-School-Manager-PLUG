@@ -136,6 +136,7 @@ function completeSchoolAdminInvitation_(params) {
     var user=findWorkbookRecord_(users,uh,'User_ID',String(record.User_ID));
     var role=findWorkbookRoleAssignment_(assignments,rh,String(record.User_ID),String(record.School_ID));
     if (!user || String(user.School_ID)!==String(record.School_ID) ||
+        String(user.Account_Status)!=='INVITED' || String(user.Invitation_Status)!=='PREPARED' ||
         String(user.Email_Address).toLowerCase()!==String(record.Email_Address).toLowerCase() ||
         !role || String(role.School_ID)!==String(record.School_ID) ||
         String(role.Role_ID)!=='ROLE-SCHOOL-ADMIN' || String(role.Assignment_Status)!=='PENDING_ACTIVATION') {
@@ -177,7 +178,10 @@ function findWorkbookRecord_(sheet,headers,key,value) {
   if (!sheet || sheet.getLastRow()<2) return null;
   var rows=sheet.getRange(2,1,sheet.getLastRow()-1,headers.length).getValues();
   for(var i=0;i<rows.length;i++) {
-    if(String(rows[i][headers.indexOf(key)]||'').trim().toLowerCase()===String(value||'').trim().toLowerCase()) {
+    var actual=String(rows[i][headers.indexOf(key)]||'').trim();
+    var expected=String(value||'').trim();
+    var matches=key==='Email_Address'?actual.toLowerCase()===expected.toLowerCase():actual===expected;
+    if(matches) {
       var out={}; headers.forEach(function(h,j){out[h]=rows[i][j];}); out.__rowNumber=i+2; return out;
     }
   }
