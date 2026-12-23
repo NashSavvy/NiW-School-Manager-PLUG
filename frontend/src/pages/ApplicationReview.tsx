@@ -300,6 +300,7 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
           )}
           {finalDecision && <div className="final-decision-banner"><strong>{application.status === 'APPROVED' ? 'Application approved' : 'Application rejected'}</strong><span>{application.status === 'APPROVED' ? `Provisioning status: ${application.provisioningStatus || 'PENDING'}.` : 'This application has reached a final decision.'}</span></div>}
           {application.status === 'APPROVED' && (
+            <>
             <section className="central-panel application-action-panel">
               <div className="central-panel-heading">
                 <div><h2>School workspace</h2><p>Create or safely retry this school's private Drive folder and 47-tab workbook.</p></div>
@@ -337,6 +338,7 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
                 </div>
               </section>
             )}
+            </>
           )}
         </>
       )}
