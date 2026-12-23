@@ -183,7 +183,8 @@ function commitSchoolLearnerImport_(params) {
     var finalBatch=learnerReadObjects_(batchSheet).find(function(x){return String(x.Import_Batch_ID)===batchId;});
     var succeeded=Number(finalBatch&&finalBatch.Records_Succeeded||0)+created.length;
     var rejected=Number(finalBatch&&finalBatch.Records_Rejected||0)+failed.length;
-    learnerUpdateObject_(batchSheet,'Import_Batch_ID',batchId,context.schoolId,{Records_Succeeded:succeeded,Records_Rejected:rejected,Records_Validated:Number(finalBatch&&finalBatch.Records_Validated||0)+created.length+skipped.length+failed.length,Records_Pending:Math.max(0,Number(finalBatch&&finalBatch.Records_Received||rows.length)-succeeded-rejected),Import_Status:failed.length?'PARTIAL':'SUCCEEDED',Completed_At:failed.length?'':new Date().toISOString()});
+    var pending=Math.max(0,Number(finalBatch&&finalBatch.Records_Received||params.totalRows||rows.length)-succeeded-rejected);
+    learnerUpdateObject_(batchSheet,'Import_Batch_ID',batchId,context.schoolId,{Records_Succeeded:succeeded,Records_Rejected:rejected,Records_Validated:Number(finalBatch&&finalBatch.Records_Validated||0)+created.length+skipped.length+failed.length,Records_Pending:pending,Import_Status:rejected>0?'PARTIAL':(pending>0?'IN_PROGRESS':'SUCCEEDED'),Completed_At:pending===0?new Date().toISOString():''});
     return {importBatchId:batchId,created:created,skipped:skipped,failed:failed,completedCount:created.length+skipped.length,successCount:succeeded,rejectedCount:rejected};
   }finally{lock.releaseLock();}
 }
