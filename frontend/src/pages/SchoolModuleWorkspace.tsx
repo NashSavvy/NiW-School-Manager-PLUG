@@ -259,6 +259,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     { id: 'kindergarten', label: 'Kindergarten', description: 'KG 1 and KG 2', classes: kindergartenClasses },
     { id: 'basic-all', label: 'Basic - All Levels', description: 'Preschool, Kindergarten and Basic 1–6', classes: [...preschoolClasses, ...kindergartenClasses, ...basicClasses] },
     { id: 'basic-exclusive', label: 'Basic - Exclusive', description: 'Kindergarten and Basic 1–6 (Preschool excluded)', classes: [...kindergartenClasses, ...basicClasses] },
+    { id: 'jhs', label: 'JHS', description: 'JHS 1–3', classes: [{ level: 'JHS', names: ['JHS 1', 'JHS 2', 'JHS 3'] }] },
     { id: 'shs', label: 'SHS', description: 'SHS 1–3 — planned separately; inactive until Basic School is fully functional.', classes: [], inactive: true }
   ];
 
