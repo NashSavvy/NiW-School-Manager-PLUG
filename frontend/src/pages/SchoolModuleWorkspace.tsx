@@ -138,6 +138,7 @@ type AcademicWorkspaceData = {
   academicYears: AcademicYearRecord[];
   academicTerms: AcademicTermRecord[];
   classes: SchoolClassRecord[];
+  activeClasses?: SchoolClassRecord[];
 };
 
 function csrfToken() {
