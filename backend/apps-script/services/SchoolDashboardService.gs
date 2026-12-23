@@ -21,13 +21,13 @@ function getSchoolDashboardSummary_(params) {
   }
 
   var spreadsheet = SpreadsheetApp.openById(String(workspace.Workbook_ID));
-  var academicYears = readSchoolDashboardRecords_(spreadsheet, 'Academic_Years');
-  var academicTerms = readSchoolDashboardRecords_(spreadsheet, 'Academic_Terms');
-  var learners = readSchoolDashboardRecords_(spreadsheet, 'Learners');
-  var teachers = readSchoolDashboardRecords_(spreadsheet, 'Teachers');
-  var classes = readSchoolDashboardRecords_(spreadsheet, 'Classes');
-  var feeLedger = readSchoolDashboardRecords_(spreadsheet, 'Learner_Fee_Ledger');
-  var auditLogs = readSchoolDashboardRecords_(spreadsheet, 'School_Audit_Logs');
+  var academicYears = readSchoolDashboardRecords_(spreadsheet, 'Academic_Years', membership.schoolId);
+  var academicTerms = readSchoolDashboardRecords_(spreadsheet, 'Academic_Terms', membership.schoolId);
+  var learners = readSchoolDashboardRecords_(spreadsheet, 'Learners', membership.schoolId);
+  var teachers = readSchoolDashboardRecords_(spreadsheet, 'Teachers', membership.schoolId);
+  var classes = readSchoolDashboardRecords_(spreadsheet, 'Classes', membership.schoolId);
+  var feeLedger = readSchoolDashboardRecords_(spreadsheet, 'Learner_Fee_Ledger', membership.schoolId);
+  var auditLogs = readSchoolDashboardRecords_(spreadsheet, 'School_Audit_Logs', membership.schoolId);
 
   var currentYear = academicYears.find(function (row) {
     return isSchoolDashboardTrue_(row.Is_Current) &&
@@ -84,7 +84,7 @@ function getSchoolDashboardSummary_(params) {
     return String(row.Class_Status || '').toUpperCase() === 'ACTIVE';
   }).length;
 
-  var feesConfigured = readSchoolDashboardRecords_(spreadsheet, 'Fee_Schedules')
+  var feesConfigured = readSchoolDashboardRecords_(spreadsheet, 'Fee_Schedules', membership.schoolId)
     .some(function (row) {
       return String(row.Schedule_Status || '').toUpperCase() === 'ACTIVE';
     });
@@ -127,7 +127,7 @@ function getSchoolDashboardSummary_(params) {
  * Reads a workbook tab into header-keyed records and ignores rows belonging
  * to another school. A missing optional tab returns an empty collection.
  */
-function readSchoolDashboardRecords_(spreadsheet, sheetName) {
+function readSchoolDashboardRecords_(spreadsheet, sheetName, schoolId) {
   var sheet = spreadsheet.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return [];
 
@@ -137,7 +137,7 @@ function readSchoolDashboardRecords_(spreadsheet, sheetName) {
 
   return values.slice(1).filter(function (row) {
     if (schoolIdIndex < 0) return true;
-    return String(row[schoolIdIndex] || '') !== '';
+    return String(row[schoolIdIndex] || '') === String(schoolId || '');
   }).map(function (row) {
     var record = {};
     headers.forEach(function (header, index) {
