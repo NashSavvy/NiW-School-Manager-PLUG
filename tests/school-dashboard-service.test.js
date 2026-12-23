@@ -229,11 +229,6 @@ function academicSheet(headers, rows = []) {
         values[row - 1 + offset] = entry.slice();
       });
     },
-    setValues(nextRows) {
-      nextRows.forEach((entry, offset) => {
-        values[row - 1 + offset] = entry.slice();
-      });
-    },
     setValue(value) {
       while (values.length < row) values.push([]);
       while (values[row - 1].length < column) values[row - 1].push('');
