@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Brand from '../components/Brand';
+import LearnerManagementPanel from './LearnerManagementPanel';
 import '../styles/school-workspace.css';
 
 type ModuleKey = 'learners' | 'staff' | 'academics' | 'attendance' | 'finance' | 'reports';
@@ -583,7 +584,9 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
             </div>
           ) : (
             <>
-              {moduleKey === 'academics' ? (
+              {moduleKey === 'learners' ? (
+                <LearnerManagementPanel />
+              ) : moduleKey === 'academics' ? (
                 <AcademicSetupPanel schoolCode={schoolCode} />
               ) : (
                 <>

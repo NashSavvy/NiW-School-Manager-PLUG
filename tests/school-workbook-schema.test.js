@@ -17,7 +17,7 @@ test('all worksheet headers are unique',()=>{
   for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
 });
 test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
-  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs']) {
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs']) {
     const source=fs.readFileSync(path.join(root,file),'utf8');
     assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
   }

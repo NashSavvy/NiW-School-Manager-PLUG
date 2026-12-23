@@ -1028,3 +1028,34 @@
 @media (max-width: 620px) {
   .academic-operation-float { right: 12px; bottom: 12px; width: calc(100vw - 24px); }
 }
+
+
+/* Learner management: progressive records, spreadsheet import and action feedback. */
+.learner-workspace{display:grid;gap:18px}
+.learner-tabs{display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid #e4eae2;padding-bottom:10px}
+.learner-tabs button{border:1px solid #dfe7dd;border-radius:7px;background:#fff;color:#526456;padding:9px 13px;font-size:11px;cursor:pointer}
+.learner-tabs button.is-active{background:#edf5eb;border-color:#b9d0b5;color:#315e36;font-weight:700}
+.learner-tabs button span{margin-left:5px}
+.learner-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px}
+.learner-form-grid label,.learner-import-controls label{display:grid;gap:6px;color:#56675a;font-size:10px;font-weight:650}
+.learner-form-grid input,.learner-form-grid select,.learner-import-controls select{width:100%;min-height:38px;border:1px solid #dce5da;border-radius:7px;padding:8px 10px;background:#fff;color:#334338;font:inherit}
+.learner-wide{grid-column:1/-1}
+.learner-form-actions{grid-column:1/-1;display:flex;gap:9px;flex-wrap:wrap}
+.learner-required{color:#a15a27;font-size:9px}
+.learner-import-guidance{display:grid;gap:5px;background:#f5f8f3;border:1px solid #e2eadd;border-radius:8px;padding:13px;color:#5c6d60;font-size:10px;line-height:1.5}
+.learner-import-guidance strong{color:#405545}
+.learner-import-controls{display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin:15px 0}
+.learner-import-controls label{min-width:220px}
+.learner-file-picker input{display:block;max-width:100%;font-size:10px}
+.learner-file-name,.learner-loading{font-size:11px;color:#647568}
+.learner-preview-summary{display:flex;gap:20px;flex-wrap:wrap;padding:12px 0;color:#647568;font-size:11px}
+.learner-preview-summary strong{color:#344b38}
+.learner-duplicate-confirm{display:flex;align-items:flex-start;gap:8px;margin:10px 0;padding:10px;border:1px solid #ead7b6;border-radius:7px;background:#fffaf0;color:#755a2c;font-size:10px;line-height:1.5}
+.learner-status{display:inline-block;border-radius:20px;padding:4px 8px;font-size:9px;font-weight:700;white-space:nowrap}
+.learner-status--success{background:#eaf5e8;color:#356d3b}
+.learner-status--warning{background:#fff5df;color:#8b6425}
+.learner-status--error{background:#fff0ee;color:#a13e35}
+.learner-status--muted{background:#f0f2ef;color:#667268}
+.learner-modal-backdrop{position:fixed;inset:0;z-index:1100;background:rgba(20,32,23,.45);display:grid;place-items:center;padding:18px}
+.learner-edit-modal{width:min(720px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
+@media(max-width:620px){.learner-form-grid{grid-template-columns:1fr;padding:13px}.learner-wide,.learner-form-actions{grid-column:1}.learner-import-controls{align-items:stretch;flex-direction:column}.learner-import-controls label{min-width:0}}

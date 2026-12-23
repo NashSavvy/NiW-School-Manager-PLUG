@@ -148,7 +148,7 @@ function commitSchoolLearnerImport_(params) {
     var existingBatch=batchRows.find(function(x){return String(x.Import_Batch_ID)===batchId&&String(x.School_ID)===context.schoolId;});
     if(existingBatch&&String(existingBatch.Import_Key)!==importKey)throw apiError_('IMPORT_KEY_CONFLICT','This import batch reference is already in use.');
     if(!existingBatch){
-      learnerAppend_(batchSheet,{Import_Batch_ID:batchId,School_ID:context.schoolId,Import_Type:'LEARNERS',Uploaded_By:context.membership.userId||'',Upload_Date:new Date().toISOString(),Records_Received:rows.length,Records_Validated:0,Records_Rejected:0,Import_Status:'IN_PROGRESS',Approved_By:context.membership.userId||'',Completed_At:'',Import_Key:importKey,Academic_Year_ID:yearId,Created_At:new Date().toISOString(),Records_Succeeded:0,Records_Pending:rows.length});
+      learnerAppend_(batchSheet,{Import_Batch_ID:batchId,School_ID:context.schoolId,Import_Type:'LEARNERS',Uploaded_By:context.membership.userId||'',Upload_Date:new Date().toISOString(),Records_Received:Number(params.totalRows||rows.length),Records_Validated:0,Records_Rejected:0,Import_Status:'IN_PROGRESS',Approved_By:context.membership.userId||'',Completed_At:'',Import_Key:importKey,Academic_Year_ID:yearId,Created_At:new Date().toISOString(),Records_Succeeded:0,Records_Pending:rows.length});
     }
     var storedRows=learnerReadObjects_(rowSheet), created=[], skipped=[], failed=[];
     var classes=readAcademicRows_(context.spreadsheet,'Classes',context.schoolId);
