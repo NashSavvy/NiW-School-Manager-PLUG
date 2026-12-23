@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 
 type InviteInfo = { valid: boolean; email: string; expiresAt: string };
 type ApiPayload = { ok?: boolean; data?: InviteInfo; message?: string };
@@ -27,7 +27,7 @@ export default function ActivateSchoolAdmin() {
     return ()=>{active=false;};
   },[token]);
 
-  async function activate(event:React.FormEvent<HTMLFormElement>) {
+  async function activate(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();setError('');
     if(password.length<12){setError('Choose a password containing at least 12 characters.');return;}
     if(password!==confirm){setError('The passwords do not match.');return;}
