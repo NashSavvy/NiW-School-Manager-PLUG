@@ -43,7 +43,7 @@ function sendNiWEmail_(message) {
   var textBody = String(message && message.textBody || '');
   var htmlBody = String(message && message.htmlBody || '');
 
-  if (!recipient || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipient) ||
+  if (!recipient || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) ||
       recipient.length > 254) {
     throw apiError_('EMAIL_RECIPIENT_INVALID', 'The invitation recipient address is invalid.');
   }
