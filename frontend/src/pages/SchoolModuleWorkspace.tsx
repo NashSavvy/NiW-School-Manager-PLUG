@@ -202,7 +202,7 @@ function AcademicSetupPanel() {
 
   useEffect(() => { void refresh(); }, []);
 
-  async function submit(url: string, method: string, body: Record<string, unknown>, success: string) {
+  async function submit(url: string, method: string, body: Record<string, unknown>, success: string): Promise<boolean> {
     setSaving(true);
     setError('');
     setNotice('');
@@ -210,8 +210,10 @@ function AcademicSetupPanel() {
       await academicRequest(url, method, body);
       setNotice(success);
       await refresh();
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The change could not be saved.');
+      return false;
     } finally {
       setSaving(false);
     }
@@ -241,8 +243,10 @@ function AcademicSetupPanel() {
         <div className="school-panel-heading"><div><h2>Academic years</h2><p>Create each school year once. Date ranges cannot overlap.</p></div><span className="school-module-count">{data.academicYears.length} records</span></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
-          void submit('/api/school-admin/academic-years', 'POST', { academicYear: yearForm }, 'Academic year created.');
-          setYearForm({ name: '', startDate: '', endDate: '' });
+          void (async () => {
+            const saved = await submit('/api/school-admin/academic-years', 'POST', { academicYear: yearForm }, 'Academic year created.');
+            if (saved) setYearForm({ name: '', startDate: '', endDate: '' });
+          })();
         }}>
           <label>Academic year name<input required maxLength={40} placeholder="2026/2027" value={yearForm.name} onChange={(event) => setYearForm({ ...yearForm, name: event.target.value })} /></label>
           <label>Start date<input required type="date" value={yearForm.startDate} onChange={(event) => setYearForm({ ...yearForm, startDate: event.target.value })} /></label>
@@ -259,8 +263,10 @@ function AcademicSetupPanel() {
         <div className="school-panel-heading"><div><h2>Academic terms</h2><p>Terms must fall within their academic year and cannot overlap.</p></div><span className="school-module-count">{data.academicTerms.length} records</span></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
-          void submit('/api/school-admin/academic-terms', 'POST', { term: { ...termForm, order: Number(termForm.order) } }, 'Academic term created.');
-          setTermForm({ ...termForm, name: '', startDate: '', endDate: '' });
+          void (async () => {
+            const saved = await submit('/api/school-admin/academic-terms', 'POST', { term: { ...termForm, order: Number(termForm.order) } }, 'Academic term created.');
+            if (saved) setTermForm((previous) => ({ ...previous, name: '', startDate: '', endDate: '' }));
+          })();
         }}>
           <label>Academic year<select required value={termForm.academicYearId} onChange={(event) => setTermForm({ ...termForm, academicYearId: event.target.value })}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
           <label>Term name<input required maxLength={40} placeholder="First Term" value={termForm.name} onChange={(event) => setTermForm({ ...termForm, name: event.target.value })} /></label>
@@ -295,8 +301,10 @@ function AcademicSetupPanel() {
         <div className="school-panel-heading"><div><h2>School classes</h2><p>Create class groups for learner placement and academic operations.</p></div><span className="school-module-count">{data.classes.length} records</span></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
-          void submit('/api/school-admin/classes', 'POST', { schoolClass: { ...classForm, gradeOrder: classForm.gradeOrder === '' ? '' : Number(classForm.gradeOrder), capacity: classForm.capacity === '' ? '' : Number(classForm.capacity) } }, 'Class created.');
-          setClassForm({ code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: '' });
+          void (async () => {
+            const saved = await submit('/api/school-admin/classes', 'POST', { schoolClass: { ...classForm, gradeOrder: classForm.gradeOrder === '' ? '' : Number(classForm.gradeOrder), capacity: classForm.capacity === '' ? '' : Number(classForm.capacity) } }, 'Class created.');
+            if (saved) setClassForm({ code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: '' });
+          })();
         }}>
           <label>Class code<input required maxLength={30} placeholder="BASIC-1" value={classForm.code} onChange={(event) => setClassForm({ ...classForm, code: event.target.value })} /></label>
           <label>Class name<input required maxLength={60} placeholder="Basic 1" value={classForm.name} onChange={(event) => setClassForm({ ...classForm, name: event.target.value })} /></label>
