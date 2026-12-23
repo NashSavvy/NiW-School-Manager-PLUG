@@ -47,13 +47,33 @@ function getSchoolDashboardSummary_(params) {
     return true;
   });
 
-  var totalChargesPesewas = selectedLedger.reduce(function (total, row) {
-    return total + schoolDashboardAmount_(row.Debit_Amount_Pesewas);
-  }, 0);
-
   var totalCollectedPesewas = selectedLedger.reduce(function (total, row) {
     return total + schoolDashboardAmount_(row.Credit_Amount_Pesewas);
   }, 0);
+
+  // Calculate arrears per learner so one learner's credit cannot offset
+  // another learner's unpaid balance.
+  var learnerBalances = {};
+
+  selectedLedger.forEach(function (row) {
+    var learnerId = String(row.Learner_ID || '').trim();
+    if (!learnerId) return;
+
+    if (!Object.prototype.hasOwnProperty.call(learnerBalances, learnerId)) {
+      learnerBalances[learnerId] = 0;
+    }
+
+    learnerBalances[learnerId] +=
+      schoolDashboardAmount_(row.Debit_Amount_Pesewas) -
+      schoolDashboardAmount_(row.Credit_Amount_Pesewas);
+  });
+
+  var outstandingFeesPesewas = Object.keys(learnerBalances).reduce(
+    function (total, learnerId) {
+      return total + Math.max(0, learnerBalances[learnerId]);
+    },
+    0
+  );
 
   var recentActivity = auditLogs
     .filter(function (row) { return String(row.Timestamp || '').trim() !== ''; })
@@ -100,7 +120,8 @@ function getSchoolDashboardSummary_(params) {
       academicYear: currentYear ? String(currentYear.Academic_Year_Name || '') : '',
       term: currentTerm ? String(currentTerm.Term_Name || '') : '',
       label: currentTerm
-        ? String(currentYear.Academic_Year_Name || '') + ' · ' + String(currentTerm.Term_Name || '')
+        ? (currentYear ? String(currentYear.Academic_Year_Name || '') + ' · ' : '') +
+          String(currentTerm.Term_Name || '')
         : currentYear
           ? String(currentYear.Academic_Year_Name || '')
           : 'All recorded periods'
@@ -110,7 +131,7 @@ function getSchoolDashboardSummary_(params) {
       activeTeachers: activeTeachers,
       activeClasses: activeClasses,
       feesCollectedGhs: totalCollectedPesewas / 100,
-      outstandingFeesGhs: (totalChargesPesewas - totalCollectedPesewas) / 100
+      outstandingFeesGhs: outstandingFeesPesewas / 100
     },
     setup: [
       { key: 'academic-year', label: 'Set up the academic year and terms', complete: Boolean(currentYear) },
@@ -129,14 +150,26 @@ function getSchoolDashboardSummary_(params) {
  */
 function readSchoolDashboardRecords_(spreadsheet, sheetName, schoolId) {
   var sheet = spreadsheet.getSheetByName(sheetName);
-  if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return [];
+
+  if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 1) {
+    throw apiError_(
+      'SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE',
+      'A required school dashboard worksheet is unavailable.'
+    );
+  }
 
   var values = sheet.getDataRange().getValues();
   var headers = values[0].map(function (value) { return String(value || '').trim(); });
   var schoolIdIndex = headers.indexOf('School_ID');
 
+  if (schoolIdIndex < 0) {
+    throw apiError_(
+      'SCHOOL_WORKBOOK_SCHEMA_MISMATCH',
+      'A required school dashboard worksheet has an invalid structure.'
+    );
+  }
+
   return values.slice(1).filter(function (row) {
-    if (schoolIdIndex < 0) return true;
     return String(row[schoolIdIndex] || '') === String(schoolId || '');
   }).map(function (row) {
     var record = {};
