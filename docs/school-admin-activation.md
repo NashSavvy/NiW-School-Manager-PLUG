@@ -56,3 +56,43 @@ Implement an email-provider abstraction so Gmail and Resend are interchangeable 
 - School administrators cannot access central Control Centre APIs.
 - Email send failure leaves the account unactivated and allows a safe resend.
 - All work is tested in Vercel Preview/TEST; no Production deployment or merge occurs without approval.
+
+
+## Implementation status — TEST branch
+
+The following code is now present on `feature/school-admin-activation-gmail`:
+
+- `backend/apps-script/services/SchoolAdminInvitationService.gs`: central invitation records, 72-hour expiry, token hashing, send/resend invalidation, revocation, activation and membership verification.
+- `backend/apps-script/services/EmailDeliveryService.gs`: Gmail MailApp adapter. The recipient email validation expression is corrected in the repository source.
+- `api/central/workspaces/provision.js`: Super Admin invite, resend and revoke actions share the existing workspace endpoint to conserve Vercel Hobby function slots.
+- `api/school-admin/[action].js`: public invitation inspection/activation and separate school administrator login/session/logout actions.
+- `api/central/auth/[action].js`: central login/session/logout consolidated into one route; central role allowlist remains unchanged.
+- `frontend/src/pages/ActivateSchoolAdmin.tsx`: activation link and password setup.
+- `frontend/src/pages/Login.tsx`: school code, email and password login.
+- `frontend/src/pages/SchoolWorkspaceHome.tsx`: authenticated school landing page showing verified school identity.
+- Control Centre application review includes send/resend and revoke invitation controls.
+
+The invitation record is stored in the Central Registry. Only the SHA-256 token hash is stored; the raw token is passed to the email adapter only to form the invitation link. Firebase custom claims identify school administrators separately from central roles. School login and session checks verify the claim against the matching school workbook's active `School_Users` row and active `ROLE-SCHOOL-ADMIN` assignment. The school code is checked against the trusted central directory.
+
+### TEST deployment configuration
+
+Set `NIW_APP_BASE_URL` in the Vercel **Preview** environment to the exact HTTPS Preview origin for this branch. Do not set it to a Production URL. Existing Firebase Admin credentials and the Apps Script URL/shared secret must already be present in the Preview environment.
+
+### Apps Script TEST project synchronization
+
+GitHub changes do not automatically update the separate Apps Script TEST project. Before using invitations, add `SchoolAdminInvitationService.gs` to that TEST project, replace `Code.gs` with the branch version, and ensure the manifest contains the existing spreadsheet/drive/script scopes plus:
+
+- `https://www.googleapis.com/auth/script.send_mail`
+- `https://www.googleapis.com/auth/userinfo.email`
+
+Preserve the already configured Script Properties, including the two distinct HMAC secrets, `NIW_GMAIL_SENDER_EMAIL`, the central registry ID and the school Drive root ID. Deploy the updated Apps Script web app to the TEST deployment URL and confirm its health endpoint reports version `0.5.0` before testing.
+
+### Remaining verification gates
+
+This code has not yet been proven end-to-end against the live TEST registry, Firebase project, Apps Script deployment or two real school accounts. Do not click Send / resend invitation until:
+1. GitHub CI passes (API/security tests, frontend type-check and build).
+2. Apps Script TEST project has the new invitation service and dispatcher, and the deployment has been updated.
+3. Vercel Preview has the correct `NIW_APP_BASE_URL` and existing Firebase/Apps Script configuration.
+4. TEST-only invitation checks confirm expiry, resend invalidation, revocation, one-time activation, school-code enforcement, and cross-school membership rejection.
+
+The school workspace landing page is an authenticated shell, not the full school management dashboard. Each future school data API must call the server-side school session/membership guard and scope its data access to the verified School ID. This implementation does not claim that the complete school management modules or all tenant APIs are finished.
