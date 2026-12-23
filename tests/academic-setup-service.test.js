@@ -88,6 +88,7 @@ function makeContext() {
       };
     },
     getCentralRegistryContext_: () => ({ spreadsheet: central }),
+    ensureSchoolWorkbookSchema_: () => ({ missingTabs: [] }),
     findCentralRecord_: () => ({
       School_ID: schoolId,
       Provisioning_Status: 'SUCCEEDED',
