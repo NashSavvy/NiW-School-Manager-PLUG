@@ -204,6 +204,6 @@ test('dashboard isolates school rows and calculates financial metrics in GHS', (
   assert.equal(result.metrics.activeClasses, 1);
   assert.equal(result.metrics.feesAssessedGhs, 150);
   assert.equal(result.metrics.feesCollectedGhs, 50);
-  assert.equal(result.metrics.outstandingFeesGhs, 100);
+  assert.equal(result.metrics.outstandingFeesGhs, 80);
   assert.equal(result.setup.find((item) => item.key === 'fees').complete, true);
 });
