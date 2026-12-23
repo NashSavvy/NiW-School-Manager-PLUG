@@ -196,3 +196,41 @@ function findWorkbookRoleAssignment_(sheet,headers,userId,schoolId) {
   }
   return null;
 }
+
+function getSchoolAdminMembership_(params) {
+  var uid=String(params.firebaseUid||'');
+  if(!/^[A-Za-z0-9_-]{10,128}$/.test(uid))throw apiError_('MEMBERSHIP_NOT_FOUND','School administrator membership could not be verified.');
+  var central=getCentralRegistryContext_().spreadsheet;
+  var directory=central.getSheetByName('School_Directory');
+  var workspaces=central.getSheetByName('Workspace_Registry');
+  var schools=directory?directory.getLastRow()>=2?directory.getRange(2,1,directory.getLastRow()-1,directory.getLastColumn()).getValues():[]:[];
+  var dh=directory?directory.getRange(1,1,1,directory.getLastColumn()).getDisplayValues()[0]:[];
+  var school=null;
+  for(var i=0;i<schools.length;i++) {
+    var firebaseSchoolId=String(schools[i][dh.indexOf('School_ID')]||'');
+    if(!firebaseSchoolId)continue;
+    var workbookId=String(schools[i][dh.indexOf('Workbook_ID')]||'');
+    var ws=workspaces?findCentralRecord_(workspaces,'School_ID',firebaseSchoolId):null;
+    if(!ws||String(ws.Provisioning_Status)!=='SUCCEEDED'||!workbookId||workbookId!==String(ws.Workbook_ID))continue;
+    var ss=SpreadsheetApp.openById(workbookId);
+    var users=ss.getSheetByName('School_Users');
+    var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users;
+    var user=findWorkbookRecord_(users,uh,'Firebase_UID',uid);
+    if(!user)continue;
+    if(String(user.School_ID)!==firebaseSchoolId||String(user.Account_Status)!=='ACTIVE'||
+       String(user.Invitation_Status)!=='ACCEPTED') {
+      throw apiError_('MEMBERSHIP_INACTIVE','School administrator membership is inactive.');
+    }
+    var assignments=ss.getSheetByName('User_Role_Assignments');
+    var role=findWorkbookRoleAssignment_(assignments,NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments,
+      String(user.User_ID),firebaseSchoolId);
+    if(!role||String(role.Assignment_Status)!=='ACTIVE')throw apiError_('MEMBERSHIP_INACTIVE','School administrator role is inactive.');
+    var headers=['School_ID','School_Code','School_Full_Name'];
+    var result={};
+    headers.forEach(function(h){result[h]=schools[i][dh.indexOf(h)];});
+    return {uid:uid,userId:String(user.User_ID),schoolId:firebaseSchoolId,
+      schoolCode:String(result.School_Code||''),schoolName:String(result.School_Full_Name||''),
+      email:String(user.Email_Address||''),roleId:'ROLE-SCHOOL-ADMIN'};
+  }
+  throw apiError_('MEMBERSHIP_NOT_FOUND','School administrator membership could not be verified.');
+}
