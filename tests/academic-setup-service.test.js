@@ -89,7 +89,7 @@ function makeContext() {
       error.code = code;
       error.publicMessage = message;
       return error;
-    })
+    }
   });
   new vm.Script(source).runInContext(context);
   return { context, sheets, schoolId };
