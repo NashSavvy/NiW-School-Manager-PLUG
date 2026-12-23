@@ -47,8 +47,16 @@ function getSchoolDashboardSummary_(params) {
     return true;
   });
 
+  var totalFeesAssessedPesewas = selectedLedger.reduce(function (total, row) {
+    return total + schoolDashboardAmount_(row.Debit_Amount_Pesewas);
+  }, 0);
+
+  // Only payment/receipt postings count as money collected. Other credits,
+  // such as adjustments or reversals, must not inflate the collection figure.
   var totalCollectedPesewas = selectedLedger.reduce(function (total, row) {
-    return total + schoolDashboardAmount_(row.Credit_Amount_Pesewas);
+    return isSchoolDashboardPaymentPosting_(row) ?
+      total + schoolDashboardAmount_(row.Credit_Amount_Pesewas) :
+      total;
   }, 0);
 
   // Calculate arrears per learner so one learner's credit cannot offset
@@ -130,6 +138,7 @@ function getSchoolDashboardSummary_(params) {
       activeLearners: activeLearners,
       activeTeachers: activeTeachers,
       activeClasses: activeClasses,
+      feesAssessedGhs: totalFeesAssessedPesewas / 100,
       feesCollectedGhs: totalCollectedPesewas / 100,
       outstandingFeesGhs: outstandingFeesPesewas / 100
     },
@@ -178,6 +187,16 @@ function readSchoolDashboardRecords_(spreadsheet, sheetName, schoolId) {
     });
     return record;
   });
+}
+
+function isSchoolDashboardPaymentPosting_(row) {
+  var transactionType = String(row.Transaction_Type || '').trim().toUpperCase();
+
+  return transactionType === 'PAYMENT' ||
+    transactionType === 'FEE_PAYMENT' ||
+    transactionType === 'PAYMENT_RECEIVED' ||
+    transactionType === 'RECEIPT' ||
+    transactionType === 'FEE_RECEIPT';
 }
 
 function isSchoolDashboardTrue_(value) {
