@@ -152,36 +152,30 @@ export default function SchoolWorkspaceHome() {
         </a>
 
         <div className="school-sidebar-label school-sidebar-label--spaced">SCHOOL MANAGEMENT</div>
-        <div className="school-nav-item school-nav-item--disabled">
+        <a className="school-nav-item" href="/school/learners">
           <span aria-hidden="true">♧</span>
           Learners
-          <small>Next</small>
-        </div>
-        <div className="school-nav-item school-nav-item--disabled">
+        </a>
+        <a className="school-nav-item" href="/school/staff">
           <span aria-hidden="true">♙</span>
           Staff
-          <small>Next</small>
-        </div>
-        <div className="school-nav-item school-nav-item--disabled">
+        </a>
+        <a className="school-nav-item" href="/school/academics">
           <span aria-hidden="true">▤</span>
           Academics
-          <small>Next</small>
-        </div>
-        <div className="school-nav-item school-nav-item--disabled">
+        </a>
+        <a className="school-nav-item" href="/school/attendance">
           <span aria-hidden="true">◷</span>
           Attendance
-          <small>Next</small>
-        </div>
-        <div className="school-nav-item school-nav-item--disabled">
+        </a>
+        <a className="school-nav-item" href="/school/finance">
           <span aria-hidden="true">₵</span>
           Fees and Finance
-          <small>Next</small>
-        </div>
-        <div className="school-nav-item school-nav-item--disabled">
+        </a>
+        <a className="school-nav-item" href="/school/reports">
           <span aria-hidden="true">▥</span>
           Reports
-          <small>Next</small>
-        </div>
+        </a>
 
         <div className="school-sidebar-footer">
           <span className="school-user-avatar">
