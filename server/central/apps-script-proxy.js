@@ -54,12 +54,24 @@ async function callCentralAppsScript(action, params, actor) {
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload || payload.ok !== true) {
     const error = new Error(payload?.error || 'The central registry could not complete the request.');
-    error.statusCode = payload?.code === 'NOT_FOUND' ? 404 :
-      payload?.code === 'FORBIDDEN' ? 403 :
-      payload?.code === 'INVALID_REQUEST' ? 400 :
-      payload?.code === 'INVALID_STATE' || payload?.code === 'PROVISIONING_ALREADY_RUNNING' || payload?.code === 'APPLICATION_NOT_APPROVED' ? 409 :
-      payload?.code === 'RATE_LIMITED' ? 429 :
-      payload?.code === 'REGISTRY_NOT_CONFIGURED' ? 503 : 502;
+    const errorCode = String(payload?.code || '');
+    const invalidInputCodes = [
+      'INVALID_REQUEST', 'INVALID_ACADEMIC_INPUT', 'INVALID_ACADEMIC_DATE',
+      'INVALID_ACADEMIC_DATES', 'INVALID_TERM_ORDER', 'INVALID_TERM_DATES',
+      'INVALID_GRADE_ORDER', 'INVALID_CLASS_CAPACITY', 'INVALID_EDUCATION_LEVEL'
+    ];
+    const conflictCodes = [
+      'INVALID_STATE', 'PROVISIONING_ALREADY_RUNNING', 'APPLICATION_NOT_APPROVED',
+      'DUPLICATE_ACADEMIC_YEAR', 'ACADEMIC_YEAR_OVERLAP', 'ACADEMIC_YEAR_NOT_FOUND',
+      'TERM_OUTSIDE_ACADEMIC_YEAR', 'DUPLICATE_ACADEMIC_TERM', 'ACADEMIC_TERM_OVERLAP',
+      'ACADEMIC_TERM_NOT_FOUND', 'ACADEMIC_PERIOD_NOT_FOUND', 'DUPLICATE_CLASS'
+    ];
+    error.statusCode = errorCode === 'NOT_FOUND' ? 404 :
+      errorCode === 'FORBIDDEN' ? 403 :
+      invalidInputCodes.includes(errorCode) ? 400 :
+      conflictCodes.includes(errorCode) ? 409 :
+      errorCode === 'RATE_LIMITED' ? 429 :
+      errorCode === 'REGISTRY_NOT_CONFIGURED' || errorCode === 'SCHOOL_WORKSPACE_UNAVAILABLE' ? 503 : 502;
     throw error;
   }
   return payload.data;
