@@ -8,6 +8,7 @@
     { "source": "/control-centre", "destination": "/index.html" },
     { "source": "/register", "destination": "/index.html" },
     { "source": "/activate-school-admin", "destination": "/index.html" },
+    { "source": "/school/(.*)", "destination": "/index.html" },
     { "source": "/school", "destination": "/index.html" },
     { "source": "/login", "destination": "/index.html" }
   ]
