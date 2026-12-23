@@ -178,7 +178,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [customYear, setCustomYear] = useState(false);
   const [customSection, setCustomSection] = useState(false);
   const [selectedClassGroups, setSelectedClassGroups] = useState<string[]>([]);
-  const [deactivatingClassId, setDeactivatingClassId] = useState('');
+  const [deletingClassId, setDeletingClassId] = useState('');
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
@@ -265,7 +265,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   async function deleteClass(classId: string, className: string) {
     if (!window.confirm('Permanently delete ' + className + ' from this school workbook? This removes its class setup row and cannot be undone. Any existing records that refer to this class may no longer display its class details.')) return;
     setSaving(true);
-    setDeactivatingClassId(classId);
+    setDeletingClassId(classId);
     setError('');
     setNotice('');
     setOperation('Deleting ' + className);
@@ -277,7 +277,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       setError(cause instanceof Error ? cause.message : 'The class could not be deleted. The workbook was not confirmed as updated.');
     } finally {
       setSaving(false);
-      setDeactivatingClassId('');
+      setDeletingClassId('');
       setOperation('');
     }
   }
@@ -406,7 +406,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table">
           <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.length ? data.classes.map((item) => { const inactive = String(item.Class_Status || '').toUpperCase() === 'INACTIVE'; return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Permanently delete ' + item.Class_Name + ' from the school workbook'} aria-label={'Delete ' + item.Class_Name} disabled={saving} onClick={() => void deleteClass(item.Class_ID, item.Class_Name)} >{deactivatingClassId === item.Class_ID ? '…' : '×'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
+          <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Permanently delete ' + item.Class_Name + ' from the school workbook'} aria-label={'Delete ' + item.Class_Name} disabled={saving} onClick={() => void deleteClass(item.Class_ID, item.Class_Name)} >{deletingClassId === item.Class_ID ? '…' : '×'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
         </table></div>
       </section>
     </div>
