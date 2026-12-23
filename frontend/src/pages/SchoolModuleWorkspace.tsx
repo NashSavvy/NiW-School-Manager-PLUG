@@ -177,7 +177,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [customYear, setCustomYear] = useState(false);
   const [customSection, setCustomSection] = useState(false);
   const [selectedClassGroups, setSelectedClassGroups] = useState<string[]>([]);
-  const [hiddenClassIds, setHiddenClassIds] = useState<string[]>([]);
+  const [deactivatingClassId, setDeactivatingClassId] = useState('');
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
@@ -227,7 +227,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   }
 
   useEffect(() => {
-    try { const saved = window.localStorage.getItem('niw-hidden-academic-classes:' + schoolCode); if (saved) setHiddenClassIds(JSON.parse(saved)); } catch { /* Ignore unavailable local preferences. */ }
     void refresh();
   }, [schoolCode]);
 
@@ -262,10 +261,24 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     { id: 'shs', label: 'SHS', description: 'SHS 1–3 — planned separately; inactive until Basic School is fully functional.', classes: [], inactive: true }
   ];
 
-  function removeClassFromView(classId: string) {
-    const next = [...new Set([...hiddenClassIds, classId])];
-    setHiddenClassIds(next);
-    try { window.localStorage.setItem('niw-hidden-academic-classes:' + schoolCode, JSON.stringify(next)); } catch { /* The class remains hidden for this page session. */ }
+  async function deactivateClass(classId: string, className: string) {
+    if (!window.confirm('Deactivate ' + className + '? It will be marked INACTIVE in this school workbook and removed from active class choices. Historical records will be preserved.')) return;
+    setSaving(true);
+    setDeactivatingClassId(classId);
+    setError('');
+    setNotice('');
+    setOperation('Deactivating ' + className);
+    try {
+      const result = await academicRequest('/api/school-admin/class-status', 'PATCH', { classId }) as { alreadyInactive?: boolean };
+      setNotice(result?.alreadyInactive ? className + ' was already inactive.' : className + ' has been deactivated in the school workbook.');
+      await refresh();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The class could not be deactivated. The workbook was not confirmed as updated.');
+    } finally {
+      setSaving(false);
+      setDeactivatingClassId('');
+      setOperation('');
+    }
   }
 
   async function addSelectedClassGroups() {
@@ -392,7 +405,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table">
           <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.filter((item) => !hiddenClassIds.includes(item.Class_ID)).length ? data.classes.filter((item) => !hiddenClassIds.includes(item.Class_ID)).map((item) => <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Remove ' + item.Class_Name + ' from this view'} aria-label={'Remove ' + item.Class_Name + ' from this view'} onClick={() => { if (window.confirm('Remove ' + item.Class_Name + ' from this setup list on this device? This will not delete the class or alter backend records.')) removeClassFromView(item.Class_ID); }}>×</button></td></tr>) : <tr><td colSpan={6}>No visible classes. Hidden classes remain safely stored in the school records.</td></tr>}</tbody>
+          <tbody>{data.classes.length ? data.classes.map((item) => { const inactive = String(item.Class_Status || '').toUpperCase() === 'INACTIVE'; return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{inactive ? 'INACTIVE' : item.Class_Status}</span>{!inactive && <button type="button" className="academic-remove-class" title={'Deactivate ' + item.Class_Name + ' in the school workbook'} aria-label={'Deactivate ' + item.Class_Name} disabled={saving} onClick={() => void deactivateClass(item.Class_ID, item.Class_Name)}>{deactivatingClassId === item.Class_ID ? '…' : '×'}</button>}</td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
         </table></div>
       </section>
     </div>
