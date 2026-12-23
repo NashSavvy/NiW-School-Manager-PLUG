@@ -528,9 +528,9 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
                   ))}
                 </div>
               </section>
-            </>
                 </>
               )}
+            </>
           )}
         </div>
       </main>
