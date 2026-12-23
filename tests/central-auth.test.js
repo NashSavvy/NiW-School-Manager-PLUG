@@ -92,7 +92,7 @@ test('requires a matching CSRF cookie and header for state-changing requests', (
 });
 
 test('central session endpoint denies requests without a session cookie', async () => {
-  const sessionRoute = require('../api/central/auth/session');
+  const sessionRoute = require('../api/central/auth/[action]');
   const res = {
     headers: {},
     statusCode: 200,
@@ -100,7 +100,7 @@ test('central session endpoint denies requests without a session cookie', async 
     status(code) { this.statusCode = code; return this; },
     json(body) { this.body = body; return this; },
   };
-  await sessionRoute({ method: 'GET', headers: {} }, res);
+  await sessionRoute({ method: 'GET', headers: {}, query: { action: 'session' } }, res);
   assert.equal(res.statusCode, 401);
   assert.equal(res.body.ok, false);
 });
