@@ -132,7 +132,7 @@ function getSchoolDashboardSummary_(params) {
           String(currentTerm.Term_Name || '')
         : currentYear
           ? String(currentYear.Academic_Year_Name || '')
-          : 'All recorded periods'
+           : 'No academic year or term configured'
     },
     metrics: {
       activeLearners: activeLearners,
