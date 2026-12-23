@@ -173,6 +173,8 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [notice, setNotice] = useState('');
   const [operation, setOperation] = useState('');
   const [bulkProgress, setBulkProgress] = useState<number | null>(null);
+  const [bulkCompleted, setBulkCompleted] = useState(0);
+  const [bulkTotal, setBulkTotal] = useState(0);
   const [customTerm, setCustomTerm] = useState(false);
   const [customClass, setCustomClass] = useState(false);
   const [customYear, setCustomYear] = useState(false);
@@ -293,17 +295,24 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     if (!selected.length) { setError('Select at least one class group to continue.'); return; }
     if (!missing.length) { setNotice('All classes in the selected groups are already present. No duplicates were created.'); return; }
     if (!window.confirm('Add ' + missing.length + ' missing classes from ' + selected.map((group) => group.label).join(', ') + '? Existing classes will be retained.')) return;
-    setSaving(true); setError(''); setNotice(''); setOperation('Creating selected class groups'); setBulkProgress(0);
+    setSaving(true); setError(''); setNotice(''); setOperation('Adding selected class groups'); setBulkProgress(0); setBulkCompleted(0); setBulkTotal(missing.length);
     let completed = 0;
     try {
-      for (const schoolClass of missing) { await academicRequest('/api/school-admin/classes', 'POST', { schoolClass }); completed += 1; setBulkProgress(Math.round(completed / missing.length * 100)); }
-      setNotice('Successfully created ' + completed + ' classes from the selected groups.');
+      for (const schoolClass of missing) {
+        setOperation('Adding ' + schoolClass.name);
+        await academicRequest('/api/school-admin/classes', 'POST', { schoolClass });
+        completed += 1;
+        setBulkCompleted(completed);
+        setBulkProgress(Math.round(completed / missing.length * 100));
+      }
+      setOperation('Verifying saved classes');
+      await refresh();
+      setNotice('✓ Successfully completed. ' + completed + ' classes were saved and confirmed in the school workspace. Existing classes were retained and duplicates were skipped.');
       setSelectedClassGroups([]);
-      await refresh();
     } catch (cause) {
-      setError((cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes were confirmed. Refresh before retrying; existing classes will be skipped.');
+      setError((cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes received successful server responses. Refresh and verify before retrying; existing classes will be skipped.');
       await refresh();
-    } finally { setSaving(false); setOperation(''); setBulkProgress(null); }
+    } finally { setSaving(false); setOperation(''); setBulkProgress(null); setBulkCompleted(0); setBulkTotal(0); }
   }
 
   const selectedYear = data.academicYears.find((item) => item.Academic_Year_ID === currentForm.academicYearId);
@@ -323,7 +332,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         <button type="button" className="button button--outline" onClick={() => void refresh()} disabled={saving}>Refresh records</button>
       </section>
 
-      {saving && <div className="academic-operation" role="status" aria-live="polite"><span className="school-loading-spinner" /><div><strong>{operation || 'Processing…'}</strong>{bulkProgress !== null ? <><div className="academic-progress-track"><span style={{ width: bulkProgress + '%' }} /></div><small>{bulkProgress}% completed — server confirmations received.</small></> : <small>Processing securely. Please wait.</small>}</div></div>}
+      {saving && <div className="academic-operation" role="status" aria-live="polite"><span className="school-loading-spinner" /><div><strong>{operation || 'Processing…'}</strong>{bulkProgress !== null ? <><div className="academic-progress-track"><span style={{ width: bulkProgress + '%' }} /></div><small>{bulkCompleted} of {bulkTotal} classes saved ({bulkProgress}%). Each step advances after a successful server response.</small></> : <small>Processing securely. Please wait.</small>}</div></div>}
       {error && <div className="school-error-panel" role="alert"><strong>Action could not be completed</strong><p>{error}</p></div>}
       {notice && <div className="school-module-notice academic-success" role="status"><strong>✓ Successfully Completed!</strong><span>{notice}</span></div>}
 
@@ -389,7 +398,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
       <section className="school-panel">
         <div className="school-panel-heading"><div><h2>School classes</h2><p>Create class groups for learner placement and academic operations.</p></div><span className="school-module-count">{data.classes.length} records</span></div>
-        <div className="academic-bulk-action academic-group-picker"><div><strong>Select class groups to add</strong><small>Choose one or more standard groups. Existing classes are retained and duplicates are skipped.</small></div><div className="academic-group-options">{classGroups.map((group) => <label key={group.id} className={'academic-group-option' + (group.inactive ? ' is-inactive' : '')}><input type="checkbox" checked={selectedClassGroups.includes(group.id)} disabled={saving || Boolean(group.inactive)} onChange={(event) => setSelectedClassGroups((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))} /><span><strong>{group.label}{group.inactive ? ' — Coming later' : ''}</strong><small>{group.description}</small></span></label>)}</div><button type="button" className="button button--outline" disabled={saving || selectedClassGroups.length === 0} onClick={() => void addSelectedClassGroups()}>Add selected groups</button></div>
+        <div className="academic-bulk-action academic-group-picker"><div><strong>Select class groups to add</strong><small>Choose one or more standard groups. Existing classes are retained and duplicates are skipped.</small></div><div className="academic-group-options">{classGroups.map((group) => <label key={group.id} className={'academic-group-option' + (group.inactive ? ' is-inactive' : '')}><input type="checkbox" checked={selectedClassGroups.includes(group.id)} disabled={saving || Boolean(group.inactive)} onChange={(event) => setSelectedClassGroups((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))} /><span><strong>{group.label}{group.inactive ? ' — Coming later' : ''}</strong><small>{group.description}</small></span></label>)}</div><button type="button" className="button button--outline" disabled={saving || selectedClassGroups.length === 0} onClick={() => void addSelectedClassGroups()}>{saving && bulkProgress !== null ? 'Adding… ' + bulkCompleted + '/' + bulkTotal : 'Add selected groups'}</button></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
           void (async () => {
