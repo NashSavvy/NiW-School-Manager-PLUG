@@ -41,6 +41,8 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
   const [provisioningBusy, setProvisioningBusy] = useState(false);
   const [workspaceNotice, setWorkspaceNotice] = useState('');
   const [workspaceJob, setWorkspaceJob] = useState<WorkspaceProvisioningJobStatus | null>(null);
+  const [invitationBusy, setInvitationBusy] = useState(false);
+  const [invitationNotice, setInvitationNotice] = useState('');
 
   const load = useCallback(async () => {
     setBusy(true);
@@ -170,6 +172,19 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
     }
   };
 
+  const sendAdminInvitation = async () => {
+    setInvitationBusy(true); setError(''); setInvitationNotice('');
+    try {
+      const result = await centralApi<{ recipient: string; status: string; expiresAt: string }>('/api/central/workspaces/provision', {
+        method: 'POST',
+        body: JSON.stringify({ applicationId, action: 'INVITE_ADMIN' }),
+      });
+      setInvitationNotice('Invitation sent to ' + result.recipient + '. The secure link expires in 72 hours. Resending will invalidate the previous link.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The administrator invitation could not be sent.');
+    } finally { setInvitationBusy(false); }
+  };
+
   const isSuperAdmin = user?.role === 'NIW_SUPER_ADMIN';
   const finalDecision = application?.status === 'APPROVED' || application?.status === 'REJECTED';
   const coordinates = application?.school.location;
@@ -294,6 +309,16 @@ export default function ApplicationReview({ applicationId }: ApplicationReviewPr
               </div>}
               {!isSuperAdmin && <div className="central-info-strip"><span className="central-info-icon">i</span><p>Workspace provisioning is restricted to the NiW Super Administrator.</p></div>}
             </section>
+            {isSuperAdmin && application.provisioningStatus === 'SUCCEEDED' && (
+              <section className="central-panel application-action-panel">
+                <div className="central-panel-heading"><div><h2>School administrator activation</h2><p>Send a secure activation invitation to the primary administrator prepared in this school's workbook.</p></div></div>
+                {invitationNotice && <div className="form-notice form-notice--success">{invitationNotice}</div>}
+                <div className="review-action-row">
+                  <div><strong>Invite primary school administrator</strong><small>The invitation goes directly to the registered administrator email. A new invitation invalidates any previous activation link.</small></div>
+                  <button type="button" className="button button--primary button--small" onClick={() => void sendAdminInvitation()} disabled={invitationBusy}>{invitationBusy ? 'Sending invitation…' : 'Send / resend invitation'}</button>
+                </div>
+              </section>
+            )}
           )}
         </>
       )}
