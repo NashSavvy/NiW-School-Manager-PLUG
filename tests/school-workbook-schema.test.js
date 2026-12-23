@@ -35,3 +35,10 @@ test('learner workbook supports progressive profiles and idempotent import rows'
   for(const field of ['Import_Key','Records_Succeeded','Records_Pending']) assert.ok(contract.tabs.Data_Import_Batches.headers.includes(field));
   for(const field of ['Import_Key','Source_Row_Number','Row_Fingerprint','Learner_ID','Row_Status']) assert.ok(contract.tabs.Data_Import_Rows.headers.includes(field));
 });
+
+test('authenticated school workspace context applies the additive workbook migration',()=>{
+  const source=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(source,/ensureSchoolWorkbookSchema_\(spreadsheet, null\)/);
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  assert.match(schemaSource,/updateSchoolProfileSchemaVersion_\(spreadsheet\)/);
+});

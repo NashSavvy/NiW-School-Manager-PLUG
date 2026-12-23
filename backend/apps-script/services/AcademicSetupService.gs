@@ -279,6 +279,9 @@ function getSchoolAcademicContext_(params) {
     throw apiError_('SCHOOL_WORKSPACE_UNAVAILABLE', 'The school workspace is not currently available.');
   }
   var spreadsheet = SpreadsheetApp.openById(String(workspace.Workbook_ID));
+  // Additive, idempotent schema migration: existing school workbooks gain new columns/tabs without deleting data.
+  var schema = ensureSchoolWorkbookSchema_(spreadsheet, null);
+  if (schema.missingTabs.length) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE', 'The school workbook could not be upgraded to the current schema.');
   return { membership: membership, schoolId: String(membership.schoolId), spreadsheet: spreadsheet };
 }
 

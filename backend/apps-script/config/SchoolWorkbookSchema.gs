@@ -1004,6 +1004,7 @@ function ensureSchoolWorkbookSchema_(spreadsheet, schoolProfile) {
   if (schoolProfile) writeInitialSchoolProfile_(spreadsheet,schoolProfile);
   seedSchoolDefaults_(spreadsheet);
   seedSchoolAccessDefaults_(spreadsheet);
+  updateSchoolProfileSchemaVersion_(spreadsheet);
   return {
     schemaVersion:NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_,
     templateVersion:NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_,
@@ -1225,4 +1226,20 @@ function seedPrimarySchoolAdministrator_(spreadsheet,application,schoolId) {
     assignments.appendRow(assignHeaders.map(function (header) { return assignment[header]||''; }));
   }
   return {userId:userId,email:email,invitationStatus:'PREPARED'};
+}
+
+/** Keep the workbook profile's schema marker aligned after additive migrations. */
+function updateSchoolProfileSchemaVersion_(spreadsheet) {
+  var sheet=spreadsheet.getSheetByName('School_Profile');
+  if(!sheet||sheet.getLastRow()<2)return;
+  var headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(function(v){return String(v||'').trim();});
+  var schoolIndex=headers.indexOf('School_ID'),versionIndex=headers.indexOf('Schema_Version'),updatedIndex=headers.indexOf('Updated_At');
+  if(schoolIndex<0||versionIndex<0)return;
+  var values=sheet.getRange(2,1,Math.max(1,sheet.getLastRow()-1),sheet.getLastColumn()).getValues();
+  var schoolId=String(values[0][schoolIndex]||'');
+  if(!schoolId)return;
+  if(String(values[0][versionIndex]||'')!==NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_){
+    sheet.getRange(2,versionIndex+1).setValue(NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_);
+    if(updatedIndex>=0)sheet.getRange(2,updatedIndex+1).setValue(new Date().toISOString());
+  }
 }
