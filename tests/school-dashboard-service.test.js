@@ -128,7 +128,7 @@ test('dashboard returns a valid zero-data summary for a newly provisioned school
   assert.equal(result.metrics.feesAssessedGhs, 0);
   assert.equal(result.metrics.feesCollectedGhs, 0);
   assert.equal(result.metrics.outstandingFeesGhs, 0);
-  assert.equal(result.period.label, 'All recorded periods');
+  assert.equal(result.period.label, 'No academic year or term configured');
   assert.equal(result.recentActivity.length, 0);
   assert.equal(result.setup.length, 5);
   assert.ok(result.setup.every((item) => item.complete === false));
