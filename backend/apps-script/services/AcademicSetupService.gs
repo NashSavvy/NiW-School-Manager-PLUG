@@ -22,7 +22,12 @@ function getSchoolAcademicWorkspace_(params) {
       String(left.Class_Name).localeCompare(String(right.Class_Name));
   });
 
-  return { academicYears: academicYears, academicTerms: academicTerms, classes: classes };
+  return {
+    academicYears: academicYears,
+    academicTerms: academicTerms,
+    classes: classes,
+    activeClasses: classes.filter(function (item) { return String(item.Class_Status).toUpperCase() === 'ACTIVE'; })
+  };
 }
 
 function createSchoolAcademicYear_(params) {
