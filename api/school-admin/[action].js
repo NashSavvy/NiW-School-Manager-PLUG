@@ -31,8 +31,8 @@ function assertSchoolCsrf(req){
     error.statusCode=403;throw error;
   }
 }
-async function trustedMembership(uid){
-  return callCentralAppsScript('getSchoolAdminMembership',{firebaseUid:uid},systemActor());
+async function trustedMembership(uid,schoolId){
+  return callCentralAppsScript('getSchoolAdminMembership',{firebaseUid:uid,schoolId:String(schoolId||'')},systemActor());
 }
 async function verifySchoolSession(req){
   const cookie=parseCookies(req)[SESSION_COOKIE];
@@ -43,7 +43,7 @@ async function verifySchoolSession(req){
   if(decoded.niwSchoolAdmin!==true||!decoded.niwSchoolId||decoded.email_verified!==true){
     const e=new Error('This account is not authorised for a school workspace.');e.statusCode=403;throw e;
   }
-  const membership=await trustedMembership(decoded.uid||decoded.sub);
+  const membership=await trustedMembership(decoded.uid||decoded.sub,decoded.niwSchoolId);
   if(membership.schoolId!==String(decoded.niwSchoolId)||membership.email.toLowerCase()!==String(decoded.email||'').toLowerCase()){
     const e=new Error('Your school membership could not be verified.');e.statusCode=403;throw e;
   }
