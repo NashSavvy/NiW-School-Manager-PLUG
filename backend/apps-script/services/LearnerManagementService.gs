@@ -98,7 +98,8 @@ function updateSchoolLearner_(params) {
     if(fullIndex>=0)values[row-1][fullIndex]=full;
     var updated=headers.indexOf('Updated_At');if(updated>=0)values[row-1][updated]=new Date().toISOString();
     sheet.getRange(row,1,1,headers.length).setValues([values[row-1]]);
-    try{writeAcademicAudit_(context,'UPDATE_LEARNER','LEARNERS','LEARNER',id,'Updated learner profile '+id+'.');}
+    try{if(Object.prototype.hasOwnProperty.call(input,'guardianName')||Object.prototype.hasOwnProperty.call(input,'guardianPhone'))learnerSavePrimaryGuardian_(context,id,input);
+      writeAcademicAudit_(context,'UPDATE_LEARNER','LEARNERS','LEARNER',id,'Updated learner profile '+id+'.');}
     catch(error){sheet.getRange(row,1,1,headers.length).setValues([before]);throw error;}
     var saved={};headers.forEach(function(h,j){saved[h]=learnerSerialise_(values[row-1][j]);});
     var completion=learnerCompletion_(saved,context.spreadsheet,context.schoolId);
@@ -203,8 +204,8 @@ function appendLearnerHistory_(context,id,yearId,classId,startDate,reason){learn
 function learnerFindClass_(context,id){return readAcademicRows_(context.spreadsheet,'Classes',context.schoolId).find(function(x){return String(x.Class_ID)===String(id)&&String(x.Class_Status).toUpperCase()==='ACTIVE';})||null;}
 function learnerCompletion_(learner,spreadsheet,schoolId){
   var missing=[];if(!learner.Date_of_Birth)missing.push('Date of birth');if(!learner.Gender)missing.push('Gender');if(!learner.Admission_Date)missing.push('Admission date');if(!learner.Current_Class_ID)missing.push('Class placement');
-  var guardians=readLearnerRowsFromSheet_(spreadsheet,'Learner_Guardians',schoolId).filter(function(x){return String(x.Learner_ID)===String(learner.Learner_ID)&&String(x.Relationship_Status||'ACTIVE').toUpperCase()==='ACTIVE';});
-  if(!guardians.length)missing.push('Guardian contact');
+  var guardian=learnerPrimaryGuardian_(spreadsheet,schoolId,learner.Learner_ID);
+  if(!guardian.Guardian_Name||!guardian.Guardian_Phone)missing.push('Guardian name and telephone');
   var status=missing.length===0?'COMPLETE':(learner.Date_of_Birth||learner.Gender||learner.Admission_Date||learner.Residential_Address?'IN_PROGRESS':'BASIC_RECORD');
   return {status:status,missing:missing};
 }
@@ -214,3 +215,24 @@ function learnerDate_(v){if(!v)return '';var s=String(v).trim();if(!/^\d{4}-\d{2
 function learnerNormalise_(v){return String(v||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();}
 function learnerNewId_(){return 'LRN-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase();}
 function learnerSerialise_(v){return v instanceof Date?Utilities.formatDate(v,'UTC','yyyy-MM-dd'):v;}
+
+function learnerPrimaryGuardian_(spreadsheet,schoolId,learnerId){
+  var links=readLearnerRowsFromSheet_(spreadsheet,'Learner_Guardians',schoolId).filter(function(x){return String(x.Learner_ID)===String(learnerId)&&String(x.Relationship_Status||'ACTIVE').toUpperCase()==='ACTIVE';});
+  var link=links.find(function(x){return x.Is_Primary_Contact===true||String(x.Is_Primary_Contact).toUpperCase()==='TRUE';})||links[0];
+  if(!link)return {Guardian_Name:'',Guardian_Phone:'',Guardian_Relationship:'',Guardian_Email:''};
+  var contact=readLearnerRowsFromSheet_(spreadsheet,'Guardian_Contacts',schoolId).find(function(x){return String(x.Guardian_ID)===String(link.Guardian_ID);});
+  return {Guardian_Name:contact?String(contact.First_Name||'')+' '+String(contact.Last_Name||''): '',Guardian_Phone:contact?String(contact.Phone_Number||''):'',Guardian_Relationship:String(link.Relationship||''),Guardian_Email:contact?String(contact.Email_Address||''):''};
+}
+function learnerSavePrimaryGuardian_(context,learnerId,input){
+  var name=learnerText_(input.guardianName,160),phone=learnerText_(input.guardianPhone,40);
+  if(!name||!phone)throw apiError_('GUARDIAN_DETAILS_REQUIRED','Enter both the primary guardian name and telephone number, or leave both blank.');
+  var links=readLearnerRowsFromSheet_(context.spreadsheet,'Learner_Guardians',context.schoolId).filter(function(x){return String(x.Learner_ID)===String(learnerId)&&String(x.Relationship_Status||'ACTIVE').toUpperCase()==='ACTIVE';});
+  var link=links.find(function(x){return x.Is_Primary_Contact===true||String(x.Is_Primary_Contact).toUpperCase()==='TRUE';})||links[0];
+  var now=new Date().toISOString(),guardianId=link?String(link.Guardian_ID):learnerNewId_().replace('LRN-','GDN-');
+  var contact={Guardian_ID:guardianId,School_ID:context.schoolId,First_Name:name,Last_Name:'',Phone_Number:phone,Alternate_Phone:'',Email_Address:learnerText_(input.guardianEmail,160),Residential_Address:'',Created_At:now,Updated_At:now};
+  if(link)learnerUpdateObject_(context.spreadsheet.getSheetByName('Guardian_Contacts'),'Guardian_ID',guardianId,context.schoolId,contact);
+  else{
+    learnerAppend_(context.spreadsheet.getSheetByName('Guardian_Contacts'),contact);
+    learnerAppend_(context.spreadsheet.getSheetByName('Learner_Guardians'),{Learner_Guardian_ID:learnerNewId_().replace('LRN-','LGN-'),School_ID:context.schoolId,Learner_ID:learnerId,Guardian_ID:guardianId,Relationship:learnerText_(input.guardianRelationship,60)||'Guardian',Is_Primary_Contact:true,Is_Emergency_Contact:true,Can_Collect_Learner:false,Relationship_Status:'ACTIVE',Approved_By:context.membership.userId||'',Created_At:now});
+  }
+}

@@ -1059,3 +1059,5 @@
 .learner-modal-backdrop{position:fixed;inset:0;z-index:1100;background:rgba(20,32,23,.45);display:grid;place-items:center;padding:18px}
 .learner-edit-modal{width:min(720px,100%);max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.2)}
 @media(max-width:620px){.learner-form-grid{grid-template-columns:1fr;padding:13px}.learner-wide,.learner-form-actions{grid-column:1}.learner-import-controls{align-items:stretch;flex-direction:column}.learner-import-controls label{min-width:0}}
+
+.learner-guardian-heading{display:grid;gap:4px;padding-top:7px;border-top:1px solid #e7ece5;color:#405545;font-size:11px}.learner-guardian-heading span{color:#7b887e;font-size:9px;font-weight:400}
