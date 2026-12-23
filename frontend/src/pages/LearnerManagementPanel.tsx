@@ -1,4 +1,5 @@
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import * as XLSX from 'xlsx';
 import '../styles/school-workspace.css';
 
@@ -60,7 +61,6 @@ export default function LearnerManagementPanel(){
     const completion=completionFilter==='ALL'||x.Record_Completion_Status===completionFilter;
     return matches&&status&&completion;
   }),[learners,search,statusFilter,completionFilter]);
-  const incomplete=learners.filter(x=>x.Record_Completion_Status!=='COMPLETE');
 
   async function registerLearner(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback({status:'processing',title:'Registering learner',message:'Generating a permanent Learner ID and saving the learner to this school workbook.'});
