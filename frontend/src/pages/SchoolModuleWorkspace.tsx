@@ -293,7 +293,7 @@ function AcademicSetupPanel() {
             if (saved) setYearForm({ name: '', startDate: '', endDate: '' });
           })();
         }}>
-          <label>Academic year name<input required maxLength={40} placeholder="2026/2027" value={yearForm.name} onChange={(event) => setYearForm({ ...yearForm, name: event.target.value })} /></label>
+          <label>Academic year<select required value={customYear ? "__custom__" : yearForm.name} onChange={(event) => { if (event.target.value === "__custom__") { setCustomYear(true); setYearForm({ ...yearForm, name: "" }); } else { setCustomYear(false); setYearForm({ ...yearForm, name: event.target.value }); } }}><option value="">Select year</option>{yearChoices.map((year) => <option key={year} value={year}>{year}</option>)}<option value="__custom__">Other / custom year</option></select>{customYear && <input required maxLength={40} placeholder="Enter academic year" value={yearForm.name} onChange={(event) => setYearForm({ ...yearForm, name: event.target.value })} />}</label>
           <label>Start date<input required type="date" value={yearForm.startDate} onChange={(event) => setYearForm({ ...yearForm, startDate: event.target.value })} /></label>
           <label>End date<input required type="date" min={yearForm.startDate || undefined} value={yearForm.endDate} onChange={(event) => setYearForm({ ...yearForm, endDate: event.target.value })} /></label>
           <button className="button button--primary" type="submit" disabled={saving}>Add academic year</button>
@@ -314,7 +314,7 @@ function AcademicSetupPanel() {
           })();
         }}>
           <label>Academic year<select required value={termForm.academicYearId} onChange={(event) => setTermForm({ ...termForm, academicYearId: event.target.value })}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
-          <label>Term name<input required maxLength={40} placeholder="First Term" value={termForm.name} onChange={(event) => setTermForm({ ...termForm, name: event.target.value })} /></label>
+          <label>Term name<select required value={customTerm ? "__custom__" : termForm.name} onChange={(event) => { const value = event.target.value; if (value === "__custom__") { setCustomTerm(true); setTermForm({ ...termForm, name: "" }); } else { setCustomTerm(false); setTermForm({ ...termForm, name: value, order: String(standardTerms.indexOf(value) + 1) }); } }}>{standardTerms.map((term) => <option key={term} value={term}>{term}</option>)}<option value="__custom__">Other / custom term</option></select>{customTerm && <input required maxLength={40} placeholder="Enter custom term" value={termForm.name} onChange={(event) => setTermForm({ ...termForm, name: event.target.value })} />}</label>
           <label>Term order<input required type="number" min="1" max="20" value={termForm.order} onChange={(event) => setTermForm({ ...termForm, order: event.target.value })} /></label>
           <label>Start date<input required type="date" value={termForm.startDate} onChange={(event) => setTermForm({ ...termForm, startDate: event.target.value })} /></label>
           <label>End date<input required type="date" min={termForm.startDate || undefined} value={termForm.endDate} onChange={(event) => setTermForm({ ...termForm, endDate: event.target.value })} /></label>
@@ -346,6 +346,7 @@ function AcademicSetupPanel() {
 
       <section className="school-panel">
         <div className="school-panel-heading"><div><h2>School classes</h2><p>Create class groups for learner placement and academic operations.</p></div><span className="school-module-count">{data.classes.length} records</span></div>
+        <div className="academic-bulk-action"><div><strong>All Classes and Levels</strong><small>Populate the standard Ghanaian progression from Creche to SHS 3. Existing classes are preserved.</small></div><button type="button" className="button button--outline" disabled={saving} onClick={() => void addAllClasses()}>Add all standard classes</button></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
           void (async () => {
@@ -353,11 +354,11 @@ function AcademicSetupPanel() {
             if (saved) setClassForm({ code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: '' });
           })();
         }}>
-          <label>Class code<input required maxLength={30} placeholder="BASIC-1" value={classForm.code} onChange={(event) => setClassForm({ ...classForm, code: event.target.value })} /></label>
-          <label>Class name<input required maxLength={60} placeholder="Basic 1" value={classForm.name} onChange={(event) => setClassForm({ ...classForm, name: event.target.value })} /></label>
-          <label>Education level<select value={classForm.educationLevel} onChange={(event) => setClassForm({ ...classForm, educationLevel: event.target.value })}>{['CRECHE', 'NURSERY', 'KINDERGARTEN', 'PRIMARY', 'JHS', 'SHS', 'OTHER'].map((level) => <option key={level} value={level}>{level}</option>)}</select></label>
+          <label>Education level<select value={classForm.educationLevel} onChange={(event) => { const level = event.target.value; const option = levels.find((item) => item.value === level)!; setCustomClass(false); setClassForm({ ...classForm, educationLevel: level, name: option.classes[0] || "", code: option.classes[0] ? classCode(option.classes[0]) : "", gradeOrder: option.classes.length ? String((levels.findIndex((item) => item.value === level) * 10) + 1) : "" }); }}>{levels.map((level) => <option key={level.value} value={level.value}>{level.label}</option>)}</select></label>
+          <label>Class name<select value={customClass ? "__custom__" : classForm.name} onChange={(event) => { if (event.target.value === "__custom__") { setCustomClass(true); setClassForm({ ...classForm, name: "", code: "" }); } else { setCustomClass(false); const name = event.target.value; const index = selectedLevel.classes.indexOf(name); setClassForm({ ...classForm, name, code: classCode(name), gradeOrder: String((levels.findIndex((item) => item.value === classForm.educationLevel) * 10) + index + 1) }); } }}>{selectedLevel.classes.map((name) => <option key={name} value={name}>{name}</option>)}<option value="__custom__">Custom class name…</option></select>{customClass && <input required maxLength={60} placeholder="Enter custom class" value={classForm.name} onChange={(event) => setClassForm({ ...classForm, name: event.target.value, code: classCode(event.target.value) })} />}</label>
+          <label>Class code<input required maxLength={30} value={classForm.code} onChange={(event) => setClassForm({ ...classForm, code: event.target.value.toUpperCase() })} /></label>
           <label>Grade order<input type="number" min="0" max="100" value={classForm.gradeOrder} onChange={(event) => setClassForm({ ...classForm, gradeOrder: event.target.value })} /></label>
-          <label>Section (optional)<input maxLength={30} placeholder="A" value={classForm.section} onChange={(event) => setClassForm({ ...classForm, section: event.target.value })} /></label>
+          <label>Section (optional)<select value={classForm.section} onChange={(event) => setClassForm({ ...classForm, section: event.target.value })}><option value="">No section</option>{["A", "B", "C", "D", "E", "F"].map((section) => <option key={section} value={section}>{section}</option>)}<option value="CUSTOM">Custom section…</option></select></label>
           <label>Capacity (optional)<input type="number" min="1" max="10000" value={classForm.capacity} onChange={(event) => setClassForm({ ...classForm, capacity: event.target.value })} /></label>
           <button className="button button--primary" type="submit" disabled={saving}>Add class</button>
         </form>
