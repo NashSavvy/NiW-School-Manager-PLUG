@@ -267,7 +267,9 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
   async function addSelectedClassGroups() {
     const selected = classGroups.filter((group) => selectedClassGroups.includes(group.id));
-    const standard = selected.flatMap((group) => group.classes.flatMap((levelGroup) => levelGroup.names.map((name, index) => ({ code: classCode(name), name, educationLevel: levelGroup.level, gradeOrder: (levels.findIndex((level) => level.value === levelGroup.level) * 10) + index + 1, section: '', capacity: '' }))));
+    const standardByCode = new Map<string, { code: string; name: string; educationLevel: string; gradeOrder: number; section: string; capacity: string }>();
+    selected.forEach((group) => group.classes.forEach((levelGroup) => levelGroup.names.forEach((name, index) => { const code = classCode(name); if (!standardByCode.has(code)) standardByCode.set(code, { code, name, educationLevel: levelGroup.level, gradeOrder: (levels.findIndex((level) => level.value === levelGroup.level) * 10) + index + 1, section: '', capacity: '' }); })));
+    const standard = [...standardByCode.values()];
     const existingCodes = new Set(data.classes.map((item) => String(item.Class_Code).trim().toUpperCase()));
     const missing = standard.filter((item) => !existingCodes.has(item.code.toUpperCase()));
     if (!selected.length) { setError('Select at least one class group to continue.'); return; }
