@@ -206,8 +206,8 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const yearChoices = Array.from({length: 5}, (_, index) => { const y = new Date().getFullYear() - 1 + index; return y + '/' + (y + 1); });
   const classCode = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
 
-  async function refresh() {
-    if (!data.academicYears.length && !data.academicTerms.length && !data.classes.length) setLoading(true);
+  async function refresh(showInitialLoading = false) {
+    if (showInitialLoading && !data.academicYears.length && !data.academicTerms.length && !data.classes.length) setLoading(true);
     try {
       const result = await academicRequest('/api/school-admin/academics') as AcademicWorkspaceData;
       setData(result);
@@ -237,7 +237,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   }
 
   useEffect(() => {
-    void refresh();
+    void refresh(true);
   }, [schoolCode]);
 
   async function refreshRecords() {
