@@ -283,6 +283,7 @@ function academicHarness(seed = {}) {
     getCentralRegistryContext_: () => ({
       spreadsheet: { getSheetByName: () => ({}) }
     }),
+    ensureSchoolWorkbookSchema_: () => ({ missingTabs: [] }),
     findCentralRecord_: () => ({
       Provisioning_Status: 'SUCCEEDED',
       Workbook_ID: 'school-workbook'
