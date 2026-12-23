@@ -11,100 +11,274 @@ const NIW_APP = Object.freeze({
   ENVIRONMENT: 'central-review',
 });
 
+/**
+ * Lightweight endpoint check and list of supported API actions.
+ */
 function doGet() {
   return jsonResponse_({
-    ok: true, service: NIW_APP.NAME, version: NIW_APP.VERSION, status: 'online',
+    ok: true,
+    service: NIW_APP.NAME,
+    version: NIW_APP.VERSION,
+    status: 'online',
     implementedActions: [
-      'health','submitSchoolApplication','listSchoolApplications','getSchoolApplication',
-      'startSchoolApplicationReview','requestApplicationClarification','approveSchoolApplication',
-      'rejectSchoolApplication','startSchoolWorkspaceProvisioningJob',
-      'getSchoolWorkspaceProvisioningJobStatus','startSchoolAdminInvitation',
-      'inspectSchoolAdminInvitation','completeSchoolAdminInvitation','getSchoolAdminMembership','revokeSchoolAdminInvitation'
-    ]
+      'health',
+      'submitSchoolApplication',
+      'listSchoolApplications',
+      'getSchoolApplication',
+      'startSchoolApplicationReview',
+      'requestApplicationClarification',
+      'approveSchoolApplication',
+      'rejectSchoolApplication',
+      'startSchoolWorkspaceProvisioningJob',
+      'getSchoolWorkspaceProvisioningJobStatus',
+      'startSchoolAdminInvitation',
+      'inspectSchoolAdminInvitation',
+      'completeSchoolAdminInvitation',
+      'getSchoolAdminMembership',
+      'revokeSchoolAdminInvitation',
+    ],
   });
 }
 
+/**
+ * Main API dispatcher. All non-health actions require a valid Vercel signature.
+ */
 function doPost(event) {
   try {
-    const rawBody = event && event.postData && event.postData.contents ? event.postData.contents : '{}';
+    const rawBody =
+      event && event.postData && event.postData.contents
+        ? event.postData.contents
+        : '{}';
     const body = JSON.parse(rawBody);
     const action = String(body.action || '').trim();
     const params = body.params || {};
     let data;
+
     if (action === 'health') {
-      data = { service: NIW_APP.NAME, version: NIW_APP.VERSION, status: 'online' };
+      data = {
+        service: NIW_APP.NAME,
+        version: NIW_APP.VERSION,
+        status: 'online',
+      };
     } else {
-      verifyVercelProxySignature_(action, params, body.proxyTimestamp, body.proxySignature);
+      verifyVercelProxySignature_(
+        action,
+        params,
+        body.proxyTimestamp,
+        body.proxySignature
+      );
+
       switch (action) {
-        case 'submitSchoolApplication': data = submitSchoolApplication_(params); break;
-        case 'listSchoolApplications': data = listSchoolApplications_(params); break;
-        case 'getSchoolApplication': data = getSchoolApplication_(params); break;
-        case 'startSchoolApplicationReview': data = startSchoolApplicationReview_(params); break;
-        case 'requestApplicationClarification': data = requestApplicationClarification_(params); break;
-        case 'approveSchoolApplication': data = decideSchoolApplication_(params, 'APPROVED'); break;
-        case 'rejectSchoolApplication': data = decideSchoolApplication_(params, 'REJECTED'); break;
-        case 'startSchoolWorkspaceProvisioningJob': data = startSchoolWorkspaceProvisioningJob_(params); break;
-        case 'getSchoolWorkspaceProvisioningJobStatus': data = getSchoolWorkspaceProvisioningJobStatus_(params); break;
-        case 'startSchoolAdminInvitation': data = startSchoolAdminInvitation_(params); break;
-        case 'inspectSchoolAdminInvitation': data = inspectSchoolAdminInvitation_(params); break;
-        case 'completeSchoolAdminInvitation': data = completeSchoolAdminInvitation_(params); break;
-        case 'getSchoolAdminMembership': data = getSchoolAdminMembership_(params); break;
-        case 'revokeSchoolAdminInvitation': data = revokeSchoolAdminInvitation_(params); break;
-        default: throw apiError_('ACTION_NOT_IMPLEMENTED', 'This API action is not implemented.');
+        case 'submitSchoolApplication':
+          data = submitSchoolApplication_(params);
+          break;
+        case 'listSchoolApplications':
+          data = listSchoolApplications_(params);
+          break;
+        case 'getSchoolApplication':
+          data = getSchoolApplication_(params);
+          break;
+        case 'startSchoolApplicationReview':
+          data = startSchoolApplicationReview_(params);
+          break;
+        case 'requestApplicationClarification':
+          data = requestApplicationClarification_(params);
+          break;
+        case 'approveSchoolApplication':
+          data = decideSchoolApplication_(params, 'APPROVED');
+          break;
+        case 'rejectSchoolApplication':
+          data = decideSchoolApplication_(params, 'REJECTED');
+          break;
+        case 'startSchoolWorkspaceProvisioningJob':
+          data = startSchoolWorkspaceProvisioningJob_(params);
+          break;
+        case 'getSchoolWorkspaceProvisioningJobStatus':
+          data = getSchoolWorkspaceProvisioningJobStatus_(params);
+          break;
+        case 'startSchoolAdminInvitation':
+          data = startSchoolAdminInvitation_(params);
+          break;
+        case 'inspectSchoolAdminInvitation':
+          data = inspectSchoolAdminInvitation_(params);
+          break;
+        case 'completeSchoolAdminInvitation':
+          data = completeSchoolAdminInvitation_(params);
+          break;
+        case 'getSchoolAdminMembership':
+          data = getSchoolAdminMembership_(params);
+          break;
+        case 'revokeSchoolAdminInvitation':
+          data = revokeSchoolAdminInvitation_(params);
+          break;
+        default:
+          throw apiError_(
+            'ACTION_NOT_IMPLEMENTED',
+            'This API action is not implemented.'
+          );
       }
     }
+
     return jsonResponse_({ ok: true, data: data });
   } catch (error) {
     const code = error && error.code ? error.code : 'REQUEST_FAILED';
-    const message = error && error.publicMessage ? error.publicMessage : 'The request could not be completed.';
-    return jsonResponse_({ ok: false, code: code, error: message });
+    const message =
+      error && error.publicMessage
+        ? error.publicMessage
+        : 'The request could not be completed.';
+
+    return jsonResponse_({
+      ok: false,
+      code: code,
+      error: message,
+    });
   }
 }
 
+/**
+ * Converts an API payload into a JSON response.
+ */
 function jsonResponse_(payload) {
-  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(ContentService.MimeType.JSON);
+  return ContentService.createTextOutput(JSON.stringify(payload)).setMimeType(
+    ContentService.MimeType.JSON
+  );
 }
-function verifyVercelProxySignature_(action, params, timestampValue, signatureValue) {
+
+/**
+ * Verifies the timestamped HMAC signature from the Vercel server.
+ * A short-lived cache entry prevents the same signed request being replayed.
+ */
+function verifyVercelProxySignature_(
+  action,
+  params,
+  timestampValue,
+  signatureValue
+) {
   const properties = PropertiesService.getScriptProperties();
-  const secret = action === 'submitSchoolApplication'
-    ? properties.getProperty('NIW_VERCEL_SHARED_SECRET')
-    : (properties.getProperty('NIW_CENTRAL_API_SHARED_SECRET') || properties.getProperty('NIW_VERCEL_SHARED_SECRET'));
-  if (!secret) throw apiError_('SERVER_CONFIGURATION_ERROR', 'The central API is not configured.', 'REGISTRY_NOT_CONFIGURED');
-  if (!params || params.proxyAction !== action) throw apiError_('INVALID_PROXY_REQUEST', 'The request could not be verified.');
+  const secret =
+    action === 'submitSchoolApplication'
+      ? properties.getProperty('NIW_VERCEL_SHARED_SECRET')
+      : properties.getProperty('NIW_CENTRAL_API_SHARED_SECRET') ||
+        properties.getProperty('NIW_VERCEL_SHARED_SECRET');
+
+  if (!secret) {
+    throw apiError_(
+      'SERVER_CONFIGURATION_ERROR',
+      'The central API is not configured.',
+      'REGISTRY_NOT_CONFIGURED'
+    );
+  }
+
+  if (!params || params.proxyAction !== action) {
+    throw apiError_(
+      'INVALID_PROXY_REQUEST',
+      'The request could not be verified.'
+    );
+  }
+
   const timestamp = Number(timestampValue);
-  if (!Number.isFinite(timestamp) || Math.abs(Date.now() - timestamp) > 5 * 60 * 1000) {
-    throw apiError_('INVALID_PROXY_REQUEST', 'The request could not be verified. Please try again.');
+  if (
+    !Number.isFinite(timestamp) ||
+    Math.abs(Date.now() - timestamp) > 5 * 60 * 1000
+  ) {
+    throw apiError_(
+      'INVALID_PROXY_REQUEST',
+      'The request could not be verified. Please try again.'
+    );
   }
+
   const message = String(timestampValue) + '.' + canonicalJson_(params);
-  const digest = Utilities.computeHmacSha256Signature(message, secret, Utilities.Charset.UTF_8);
+  const digest = Utilities.computeHmacSha256Signature(
+    message,
+    secret,
+    Utilities.Charset.UTF_8
+  );
   const expected = bytesToHex_(digest);
+
   if (!constantTimeEquals_(expected, String(signatureValue || '').toLowerCase())) {
-    throw apiError_('INVALID_PROXY_REQUEST', 'The request could not be verified. Please try again.');
+    throw apiError_(
+      'INVALID_PROXY_REQUEST',
+      'The request could not be verified. Please try again.'
+    );
   }
-  const replayLock = LockService.getScriptLock(); replayLock.waitLock(10000);
+
+  const replayLock = LockService.getScriptLock();
+  replayLock.waitLock(10000);
+
   try {
     const cache = CacheService.getScriptCache();
     const key = 'NIW_PROXY_REPLAY_' + sha256Hex_(String(signatureValue));
-    if (cache.get(key)) throw apiError_('REPLAYED_PROXY_REQUEST', 'The request could not be verified. Please submit again.');
+
+    if (cache.get(key)) {
+      throw apiError_(
+        'REPLAYED_PROXY_REQUEST',
+        'The request could not be verified. Please submit again.'
+      );
+    }
+
     cache.put(key, '1', 300);
-  } finally { replayLock.releaseLock(); }
+  } finally {
+    replayLock.releaseLock();
+  }
 }
+
+/**
+ * Produces deterministic JSON by sorting object keys recursively.
+ */
 function canonicalJson_(value) {
-  if (Array.isArray(value)) return '[' + value.map(canonicalJson_).join(',') + ']';
-  if (value && typeof value === 'object') return '{' + Object.keys(value).sort().map(function(key) {
-    return JSON.stringify(key) + ':' + canonicalJson_(value[key]);
-  }).join(',') + '}';
+  if (Array.isArray(value)) {
+    return '[' + value.map(canonicalJson_).join(',') + ']';
+  }
+
+  if (value && typeof value === 'object') {
+    return (
+      '{' +
+      Object.keys(value)
+        .sort()
+        .map(function (key) {
+          return JSON.stringify(key) + ':' + canonicalJson_(value[key]);
+        })
+        .join(',') +
+      '}'
+    );
+  }
+
   return JSON.stringify(value);
 }
+
+/**
+ * Converts a byte array into its hexadecimal representation.
+ */
 function bytesToHex_(bytes) {
-  return bytes.map(function(value) { return ('0' + ((value + 256) % 256).toString(16)).slice(-2); }).join('');
+  return bytes
+    .map(function (value) {
+      return ('0' + ((value + 256) % 256).toString(16)).slice(-2);
+    })
+    .join('');
 }
+
+/**
+ * Compares two strings without returning early on a character mismatch.
+ */
 function constantTimeEquals_(left, right) {
-  if (left.length !== right.length) return false;
+  if (left.length !== right.length) {
+    return false;
+  }
+
   let mismatch = 0;
-  for (let i=0;i<left.length;i++) mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  for (let i = 0; i < left.length; i++) {
+    mismatch |= left.charCodeAt(i) ^ right.charCodeAt(i);
+  }
+
   return mismatch === 0;
 }
+
+/**
+ * Creates an API error with a safe public message and optional internal code.
+ */
 function apiError_(code, publicMessage, internalCode) {
-  const error = new Error(code); error.code = internalCode || code; error.publicMessage = publicMessage; return error;
+  const error = new Error(code);
+  error.code = internalCode || code;
+  error.publicMessage = publicMessage;
+  return error;
 }
