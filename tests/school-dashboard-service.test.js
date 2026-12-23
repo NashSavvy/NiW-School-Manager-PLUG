@@ -311,14 +311,14 @@ test('academic year creation validates dates, prevents overlap and writes an aud
     ]
   });
   assert.throws(
-    () => vm.runInContext(\`createSchoolAcademicYear_({academicYear:{
+    () => vm.runInContext(`createSchoolAcademicYear_({academicYear:{
       name:'2027/2028',startDate:'2027-06-01',endDate:'2028-05-31'
-    }})\`, context),
+    }})`, context),
     (error) => error.code === 'ACADEMIC_YEAR_OVERLAP'
   );
-  const result = vm.runInContext(\`createSchoolAcademicYear_({academicYear:{
+  const result = vm.runInContext(`createSchoolAcademicYear_({academicYear:{
     name:'2028/2029',startDate:'2028-09-01',endDate:'2029-07-31'
-  }})\`, context);
+  }})`, context);
   assert.equal(result.School_ID, 'SCH-000001');
   assert.equal(sheets.Academic_Years.values.length, 3);
   assert.equal(sheets.School_Audit_Logs.values[1][3], 'CREATE_ACADEMIC_YEAR');
@@ -330,17 +330,17 @@ test('term creation requires an active parent year and prevents duplicate term o
       ['AY-1', 'SCH-000001', '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']
     ]
   });
-  const term = vm.runInContext(\`createSchoolAcademicTerm_({term:{
+  const term = vm.runInContext(`createSchoolAcademicTerm_({term:{
     academicYearId:'AY-1',name:'First Term',order:1,
     startDate:'2026-09-01',endDate:'2026-12-18'
-  }})\`, context);
+  }})`, context);
   assert.equal(term.Academic_Year_ID, 'AY-1');
   assert.equal(sheets.Academic_Terms.values.length, 2);
   assert.throws(
-    () => vm.runInContext(\`createSchoolAcademicTerm_({term:{
+    () => vm.runInContext(`createSchoolAcademicTerm_({term:{
       academicYearId:'AY-1',name:'Second Term',order:1,
       startDate:'2027-01-05',endDate:'2027-04-10'
-    }})\`, context),
+    }})`, context),
     (error) => error.code === 'DUPLICATE_ACADEMIC_TERM'
   );
 });
@@ -358,9 +358,9 @@ test('current academic period selection clears prior flags without touching anot
       ['TERM-X', 'SCH-000002', 'AY-X', 'First Term', 1, '2026-09-01', '2026-12-18', 'ACTIVE', true, 'CLOSED', '', '']
     ]
   });
-  vm.runInContext(\`setSchoolCurrentAcademicPeriod_({
+  vm.runInContext(`setSchoolCurrentAcademicPeriod_({
     academicYearId:'AY-2',termId:'TERM-2'
-  })\`, context);
+  })`, context);
   assert.equal(sheets.Academic_Years.values[1][6], false);
   assert.equal(sheets.Academic_Years.values[2][6], true);
   assert.equal(sheets.Academic_Years.values[3][6], true);
@@ -371,17 +371,17 @@ test('current academic period selection clears prior flags without touching anot
 
 test('class creation normalizes class codes and rejects duplicates', () => {
   const { context, sheets } = academicHarness();
-  const created = vm.runInContext(\`createSchoolClass_({schoolClass:{
+  const created = vm.runInContext(`createSchoolClass_({schoolClass:{
     code:'basic-1',name:'Basic 1',educationLevel:'PRIMARY',
     gradeOrder:1,section:'A',capacity:40
-  }})\`, context);
+  }})`, context);
   assert.equal(created.Class_Code, 'BASIC-1');
   assert.equal(created.School_ID, 'SCH-000001');
   assert.equal(sheets.Classes.values.length, 2);
   assert.throws(
-    () => vm.runInContext(\`createSchoolClass_({schoolClass:{
+    () => vm.runInContext(`createSchoolClass_({schoolClass:{
       code:'BASIC-1',name:'Basic One',educationLevel:'PRIMARY'
-    }})\`, context),
+    }})`, context),
     (error) => error.code === 'DUPLICATE_CLASS'
   );
 });
