@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import Brand from '../components/Brand';
 import { signInSchoolAdministrator } from '../services/firebase-client';
 
@@ -9,7 +9,7 @@ export default function Login() {
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
 
-  async function submit(event:React.FormEvent<HTMLFormElement>){
+  async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault();setBusy(true);setError('');
     try{
       await signInSchoolAdministrator(email,password,schoolCode);
