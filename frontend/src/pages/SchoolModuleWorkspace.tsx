@@ -164,7 +164,7 @@ async function academicRequest(url: string, method = 'GET', body?: Record<string
   return payload.data;
 }
 
-function AcademicSetupPanel() {
+function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -176,6 +176,8 @@ function AcademicSetupPanel() {
   const [customClass, setCustomClass] = useState(false);
   const [customYear, setCustomYear] = useState(false);
   const [customSection, setCustomSection] = useState(false);
+  const [selectedClassGroups, setSelectedClassGroups] = useState<string[]>([]);
+  const [hiddenClassIds, setHiddenClassIds] = useState<string[]>([]);
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
@@ -224,7 +226,10 @@ function AcademicSetupPanel() {
     }
   }
 
-  useEffect(() => { void refresh(); }, []);
+  useEffect(() => {
+    try { const saved = window.localStorage.getItem('niw-hidden-academic-classes:' + schoolCode); if (saved) setHiddenClassIds(JSON.parse(saved)); } catch { /* Ignore unavailable local preferences. */ }
+    void refresh();
+  }, [schoolCode]);
 
   async function submit(url: string, method: string, body: Record<string, unknown>, success: string): Promise<boolean> {
     setSaving(true);
@@ -246,17 +251,34 @@ function AcademicSetupPanel() {
     }
   }
 
-  async function addAllClasses() {
-    const standard = levels.filter((level) => level.value !== 'OTHER').flatMap((level, levelIndex) => level.classes.map((name, index) => ({ code: classCode(name), name, educationLevel: level.value, gradeOrder: levelIndex * 10 + index + 1, section: '', capacity: '' })));
+  const classGroups = [
+    { id: 'preschool-a', label: 'Preschool - A', description: 'Creche, Nursery 1 and Nursery 2', classes: [{ level: 'CRECHE', names: ['Creche'] }, { level: 'NURSERY', names: ['Nursery 1', 'Nursery 2'] }] },
+    { id: 'kindergarten-b', label: 'Kindergarten - B', description: 'KG 1 and KG 2', classes: [{ level: 'KINDERGARTEN', names: ['KG 1', 'KG 2'] }] },
+    { id: 'basic-all', label: 'Basic - All Levels', description: 'Basic 1 through Basic 6', classes: [{ level: 'PRIMARY', names: ['Basic 1', 'Basic 2', 'Basic 3', 'Basic 4', 'Basic 5', 'Basic 6'] }] },
+    { id: 'basic-excluding-a', label: 'Basic - Excluding A', description: 'Basic 2 through Basic 6 (Basic 1 excluded)', classes: [{ level: 'PRIMARY', names: ['Basic 2', 'Basic 3', 'Basic 4', 'Basic 5', 'Basic 6'] }] },
+    { id: 'shs', label: 'SHS', description: 'SHS 1 through SHS 3', classes: [{ level: 'SHS', names: ['SHS 1', 'SHS 2', 'SHS 3'] }] }
+  ];
+
+  function removeClassFromView(classId: string) {
+    const next = [...new Set([...hiddenClassIds, classId])];
+    setHiddenClassIds(next);
+    try { window.localStorage.setItem('niw-hidden-academic-classes:' + schoolCode, JSON.stringify(next)); } catch { /* The class remains hidden for this page session. */ }
+  }
+
+  async function addSelectedClassGroups() {
+    const selected = classGroups.filter((group) => selectedClassGroups.includes(group.id));
+    const standard = selected.flatMap((group) => group.classes.flatMap((levelGroup) => levelGroup.names.map((name, index) => ({ code: classCode(name), name, educationLevel: levelGroup.level, gradeOrder: (levels.findIndex((level) => level.value === levelGroup.level) * 10) + index + 1, section: '', capacity: '' }))));
     const existingCodes = new Set(data.classes.map((item) => String(item.Class_Code).trim().toUpperCase()));
     const missing = standard.filter((item) => !existingCodes.has(item.code.toUpperCase()));
-    if (!missing.length) { setNotice('All standard classes are already present. No duplicates were created.'); return; }
-    if (!window.confirm('Add ' + missing.length + ' missing standard classes from Creche through SHS 3? Existing classes will be retained.')) return;
-    setSaving(true); setError(''); setNotice(''); setOperation('Creating standard classes'); setBulkProgress(0);
+    if (!selected.length) { setError('Select at least one class group to continue.'); return; }
+    if (!missing.length) { setNotice('All classes in the selected groups are already present. No duplicates were created.'); return; }
+    if (!window.confirm('Add ' + missing.length + ' missing classes from ' + selected.map((group) => group.label).join(', ') + '? Existing classes will be retained.')) return;
+    setSaving(true); setError(''); setNotice(''); setOperation('Creating selected class groups'); setBulkProgress(0);
     let completed = 0;
     try {
       for (const schoolClass of missing) { await academicRequest('/api/school-admin/classes', 'POST', { schoolClass }); completed += 1; setBulkProgress(Math.round(completed / missing.length * 100)); }
-      setNotice('Successfully created ' + completed + ' standard classes.');
+      setNotice('Successfully created ' + completed + ' classes from the selected groups.');
+      setSelectedClassGroups([]);
       await refresh();
     } catch (cause) {
       setError((cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes were confirmed. Refresh before retrying; existing classes will be skipped.');
@@ -347,7 +369,7 @@ function AcademicSetupPanel() {
 
       <section className="school-panel">
         <div className="school-panel-heading"><div><h2>School classes</h2><p>Create class groups for learner placement and academic operations.</p></div><span className="school-module-count">{data.classes.length} records</span></div>
-        <div className="academic-bulk-action"><div><strong>All Classes and Levels</strong><small>Populate the standard Ghanaian progression from Creche to SHS 3. Existing classes are preserved.</small></div><button type="button" className="button button--outline" disabled={saving} onClick={() => void addAllClasses()}>Add all standard classes</button></div>
+        <div className="academic-bulk-action academic-group-picker"><div><strong>Select class groups to add</strong><small>Choose one or more standard groups. Existing classes are retained and duplicates are skipped.</small></div><div className="academic-group-options">{classGroups.map((group) => <label key={group.id} className="academic-group-option"><input type="checkbox" checked={selectedClassGroups.includes(group.id)} disabled={saving} onChange={(event) => setSelectedClassGroups((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))} /><span><strong>{group.label}</strong><small>{group.description}</small></span></label>)}</div><button type="button" className="button button--outline" disabled={saving || selectedClassGroups.length === 0} onClick={() => void addSelectedClassGroups()}>Add selected groups</button></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
           void (async () => {
@@ -365,7 +387,7 @@ function AcademicSetupPanel() {
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table">
           <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.length ? data.classes.map((item) => <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td>{item.Class_Status}</td></tr>) : <tr><td colSpan={6}>No classes configured yet.</td></tr>}</tbody>
+          <tbody>{data.classes.filter((item) => !hiddenClassIds.includes(item.Class_ID)).length ? data.classes.filter((item) => !hiddenClassIds.includes(item.Class_ID)).map((item) => <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Remove ' + item.Class_Name + ' from this view'} aria-label={'Remove ' + item.Class_Name + ' from this view'} onClick={() => { if (window.confirm('Remove ' + item.Class_Name + ' from this setup list on this device? This will not delete the class or alter backend records.')) removeClassFromView(item.Class_ID); }}>×</button></td></tr>) : <tr><td colSpan={6}>No visible classes. Hidden classes remain safely stored in the school records.</td></tr>}</tbody>
         </table></div>
       </section>
     </div>
@@ -492,7 +514,7 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
           ) : (
             <>
               {moduleKey === 'academics' ? (
-                <AcademicSetupPanel />
+                <AcademicSetupPanel schoolCode={schoolCode} />
               ) : (
                 <>
               <div className="school-module-breadcrumb">
