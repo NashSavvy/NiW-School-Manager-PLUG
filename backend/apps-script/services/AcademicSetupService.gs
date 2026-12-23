@@ -299,7 +299,7 @@ function academicText_(value, maxLength, message) {
 
 function academicDate_(value, message) {
   var text = String(value || '').trim();
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) throw apiError_('INVALID_ACADEMIC_DATE', message);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw apiError_('INVALID_ACADEMIC_DATE', message);
   var date = new Date(text + 'T00:00:00Z');
   if (isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) {
     throw apiError_('INVALID_ACADEMIC_DATE', message);
