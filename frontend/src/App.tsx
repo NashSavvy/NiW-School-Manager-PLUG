@@ -3,6 +3,7 @@ import Register from './pages/Register';
 import Login from './pages/Login';
 import CentralLogin from './pages/CentralLogin';
 import ControlCentre from './pages/ControlCentre';
+import ActivateSchoolAdmin from './pages/ActivateSchoolAdmin';
 import ApplicationQueue from './pages/ApplicationQueue';
 import ApplicationReview from './pages/ApplicationReview';
 import { CentralAuthProvider } from './context/CentralAuthContext';
@@ -27,6 +28,7 @@ export default function App() {
   if (path.startsWith('/control-centre')) {
     return <CentralAuthProvider><CentralRoutes path={path} /></CentralAuthProvider>;
   }
+  if (path === '/activate-school-admin') return <ActivateSchoolAdmin />;
   if (path === '/register') return <Register />;
   if (path === '/login') return <Login />;
   return <PublicHome />;
