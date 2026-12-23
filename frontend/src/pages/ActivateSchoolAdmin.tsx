@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import Brand from '../components/Brand';
 
 type InviteInfo = { valid: boolean; email: string; expiresAt: string };
 type ApiPayload = { ok?: boolean; data?: InviteInfo; message?: string };
@@ -44,9 +45,10 @@ export default function ActivateSchoolAdmin() {
   }
 
   return (
-    <main className="auth-page">
-      <section className="auth-card" aria-labelledby="activation-title">
-        <div className="auth-brand"><span className="auth-brand-mark">NiW</span><span>School Manager</span></div>
+    <main className="entry-page entry-page--login">
+      <header className="entry-header"><Brand /><a href="/">← Back to home</a></header>
+      <section className="entry-card entry-card--narrow" aria-labelledby="activation-title">
+        <div className="entry-step-label">SCHOOL PORTAL</div>
         {busy ? <p role="status">Verifying your invitation…</p> : complete ? (
           <div className="form-notice form-notice--success">
             <h1 id="activation-title">Account activated</h1>
@@ -58,19 +60,17 @@ export default function ActivateSchoolAdmin() {
         ) : invite ? (
           <>
             <h1 id="activation-title">Activate your school account</h1>
-            <p className="auth-description">This invitation is for <strong>{invite.email}</strong>. Create a password to activate your school administrator account.</p>
+            <p className="entry-intro">This invitation is for <strong>{invite.email}</strong>. Create a password to activate your school administrator account.</p>
             {error && <div className="form-notice form-notice--error" role="alert">{error}</div>}
-            <form onSubmit={activate} className="auth-form">
-              <label htmlFor="new-password">Create password</label>
-              <input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} required />
-              <small>Use at least 12 characters.</small>
-              <label htmlFor="confirm-password">Confirm password</label>
-              <input id="confirm-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={confirm} onChange={e=>setConfirm(e.target.value)} required />
-              <button className="button button--primary" type="submit" disabled={submitting}>{submitting?'Activating account…':'Activate account'}</button>
+            <form onSubmit={activate}>
+              <div className="field-preview"><label htmlFor="new-password">Create password</label><input id="new-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} required /><small>Use at least 12 characters.</small></div>
+              <div className="field-preview"><label htmlFor="confirm-password">Confirm password</label><input id="confirm-password" type="password" autoComplete="new-password" minLength={12} maxLength={128} value={confirm} onChange={e=>setConfirm(e.target.value)} required /></div>
+              <button className="button button--primary button--full" type="submit" disabled={submitting}>{submitting?'Activating account…':'Activate account'}</button>
             </form>
           </>
         ) : null}
       </section>
+      <footer className="entry-footer">NiW School Manager PLUG · Your school, your private workspace</footer>
     </main>
   );
 }
