@@ -41,6 +41,7 @@ function doGet() {
       'createSchoolAcademicTerm',
       'setSchoolCurrentAcademicPeriod',
       'createSchoolClass',
+      'deactivateSchoolClass',
       'revokeSchoolAdminInvitation',
     ],
   });
@@ -126,6 +127,9 @@ function doPost(event) {
           break;
         case 'createSchoolClass':
           data = createSchoolClass_(params);
+          break;
+        case 'deactivateSchoolClass':
+          data = deactivateSchoolClass_(params);
           break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
