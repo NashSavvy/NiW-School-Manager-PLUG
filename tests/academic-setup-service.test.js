@@ -234,4 +234,70 @@ test('rejects a client-supplied different School_ID and isolates listed rows', (
   const workspace = vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'" + schoolId + "'})", context);
   assert.equal(workspace.classes.length, 1);
   assert.equal(workspace.classes[0].School_ID, schoolId);
+  assert.equal(workspace.activeClasses.length, 1);
+});
+
+
+test('deactivates a class in its school workbook and records the status change', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-2',name:'Basic 2',educationLevel:'PRIMARY',gradeOrder:2}})",
+    context
+  );
+  const result = vm.runInContext(
+    "deactivateSchoolClass_({classId:'" + created.Class_ID + "',schoolId:'" + schoolId + "'})",
+    context
+  );
+  assert.equal(result.classStatus, 'INACTIVE');
+  assert.equal(result.previousStatus, 'ACTIVE');
+  assert.equal(sheets.Classes.values[1][8], 'INACTIVE');
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'DEACTIVATE_CLASS');
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[6], created.Class_ID);
+  assert.match(sheets.School_Audit_Logs.values.at(-1)[8], /ACTIVE to INACTIVE/);
+  const workspace = vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'" + schoolId + "'})", context);
+  assert.equal(workspace.classes.length, 1);
+  assert.equal(workspace.activeClasses.length, 0);
+  assert.equal(workspace.classes[0].Class_Status, 'INACTIVE');
+});
+
+test('class deactivation is idempotent and does not create duplicate audit entries', () => {
+  const { context, sheets } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-3',name:'Basic 3',educationLevel:'PRIMARY'}})",
+    context
+  );
+  vm.runInContext("deactivateSchoolClass_({classId:'" + created.Class_ID + "'})", context);
+  const auditCount = sheets.School_Audit_Logs.values.length;
+  const repeated = vm.runInContext("deactivateSchoolClass_({classId:'" + created.Class_ID + "'})", context);
+  assert.equal(repeated.alreadyInactive, true);
+  assert.equal(sheets.School_Audit_Logs.values.length, auditCount);
+});
+
+test('class deactivation cannot modify a class belonging to another school', () => {
+  const { context, sheets } = makeContext();
+  sheets.Classes.values.push(
+    ['CLASS-OTHER', 'SCH-000002', 'BASIC-4', 'Basic 4', 'PRIMARY', 4, '', 30, 'ACTIVE', '', '']
+  );
+  assert.throws(
+    () => vm.runInContext("deactivateSchoolClass_({classId:'CLASS-OTHER'})", context),
+    /could not be found/i
+  );
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
+  assert.equal(sheets.School_Audit_Logs.values.length, 1);
+});
+
+test('class status rolls back when the audit log cannot be written', () => {
+  const { context, sheets } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-5',name:'Basic 5',educationLevel:'PRIMARY'}})",
+    context
+  );
+  const originalUpdatedAt = sheets.Classes.values[1][10];
+  sheets.School_Audit_Logs.appendRow = () => { throw new Error('Audit store unavailable'); };
+  assert.throws(
+    () => vm.runInContext("deactivateSchoolClass_({classId:'" + created.Class_ID + "'})", context),
+    /Audit store unavailable/
+  );
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
+  assert.equal(sheets.Classes.values[1][10], originalUpdatedAt);
 });
