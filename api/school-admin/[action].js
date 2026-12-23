@@ -56,6 +56,15 @@ module.exports = async function schoolAdminAction(req,res){
   res.setHeader('X-Content-Type-Options','nosniff');
   const action=String(req.query?.action||'').toLowerCase();
   try{
+    if(action==='dashboard'){
+      if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({ok:false,message:'Method not allowed.'});}
+      const user=await verifySchoolSession(req);
+      const data=await callCentralAppsScript('getSchoolDashboardSummary',{
+        firebaseUid:user.uid,
+        schoolId:user.schoolId
+      },systemActor());
+      return res.status(200).json({ok:true,data});
+    }
     if(action==='inspect'||action==='activate'){
       if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
       const token=String(req.body?.token||'');
