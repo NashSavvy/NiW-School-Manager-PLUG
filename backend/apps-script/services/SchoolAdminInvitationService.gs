@@ -57,7 +57,7 @@ function startSchoolAdminInvitation_(params) {
       String(userRecord.Account_Status) === 'ACTIVE') {
     throw apiError_('PRIMARY_ADMIN_NOT_INVITABLE','The prepared school administrator is not eligible for invitation.');
   }
-  var assignment = findWorkbookRecord_(assignments,roleHeaders,'User_ID',String(userRecord.User_ID));
+  var assignment = findWorkbookRoleAssignment_(assignments,roleHeaders,String(userRecord.User_ID),String(school.School_ID));
   if (!assignment || String(assignment.School_ID)!==String(school.School_ID) ||
       String(assignment.Role_ID)!=='ROLE-SCHOOL-ADMIN' ||
       String(assignment.Assignment_Status)!=='PENDING_ACTIVATION') {
@@ -109,7 +109,7 @@ function inspectSchoolAdminInvitation_(params) {
       new Date(String(record.Expires_At)).getTime()<=Date.now()) {
     throw apiError_('INVITATION_INVALID','This invitation link is invalid or has expired.');
   }
-  return {valid:true,email:String(record.Email_Address),expiresAt:String(record.Expires_At)};
+  return {valid:true,email:String(record.Email_Address),schoolId:String(record.School_ID),expiresAt:String(record.Expires_At)};
 }
 
 function completeSchoolAdminInvitation_(params) {
@@ -133,7 +133,7 @@ function completeSchoolAdminInvitation_(params) {
     var users=ss.getSheetByName('School_Users'), assignments=ss.getSheetByName('User_Role_Assignments');
     var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users, rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
     var user=findWorkbookRecord_(users,uh,'User_ID',String(record.User_ID));
-    var role=findWorkbookRecord_(assignments,rh,'User_ID',String(record.User_ID));
+    var role=findWorkbookRoleAssignment_(assignments,rh,String(record.User_ID),String(record.School_ID));
     if (!user || String(user.School_ID)!==String(record.School_ID) ||
         String(user.Email_Address).toLowerCase()!==String(record.Email_Address).toLowerCase() ||
         !role || String(role.School_ID)!==String(record.School_ID) ||
@@ -182,4 +182,17 @@ function findInvitationByUser_(sheet,schoolId,userId) {
 }
 function escapeEmailHtml_(value) {
   return String(value).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});
+}
+
+function findWorkbookRoleAssignment_(sheet,headers,userId,schoolId) {
+  if (!sheet || sheet.getLastRow()<2) return null;
+  var rows=sheet.getRange(2,1,sheet.getLastRow()-1,headers.length).getValues();
+  for(var i=0;i<rows.length;i++) {
+    if(String(rows[i][headers.indexOf('User_ID')])===userId &&
+       String(rows[i][headers.indexOf('School_ID')])===schoolId &&
+       String(rows[i][headers.indexOf('Role_ID')])==='ROLE-SCHOOL-ADMIN') {
+      var out={};headers.forEach(function(h,j){out[h]=rows[i][j];});out.__rowNumber=i+2;return out;
+    }
+  }
+  return null;
 }
