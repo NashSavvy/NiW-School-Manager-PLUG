@@ -71,13 +71,20 @@ function makeContext() {
       getUuid: () => '00000000-0000-4000-8000-' + String(++id).padStart(12, '0'),
       formatDate: (date) => date.toISOString().slice(0, 10)
     },
-    getSchoolAdminMembership_: () => ({
+    getSchoolAdminMembership_: (params) => {
+      if (params && params.schoolId && params.schoolId !== schoolId) {
+        const error = new Error('School membership mismatch.');
+        error.code = 'FORBIDDEN';
+        throw error;
+      }
+      return {
       schoolId,
       schoolCode: 'NIW-000001',
       schoolName: 'Test School',
       email: 'admin@example.com',
       userId: 'USR-000001'
-    }),
+      };
+    },
     getCentralRegistryContext_: () => ({ spreadsheet: central }),
     findCentralRecord_: () => ({
       School_ID: schoolId,
@@ -209,4 +216,22 @@ test('rejects invalid dates and unsupported education levels', () => {
     ),
     /valid education level/i
   );
+});
+
+
+test('rejects a client-supplied different School_ID and isolates listed rows', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Classes.values.push(
+    ['CLASS-OWN', schoolId, 'BASIC-1', 'Basic 1', 'PRIMARY', 1, '', 30, 'ACTIVE', '', ''],
+    ['CLASS-OTHER', 'SCH-000002', 'BASIC-1', 'Basic 1', 'PRIMARY', 1, '', 30, 'ACTIVE', '', '']
+  );
+
+  assert.throws(
+    () => vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'SCH-000002'})", context),
+    /membership mismatch/i
+  );
+
+  const workspace = vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'" + schoolId + "'})", context);
+  assert.equal(workspace.classes.length, 1);
+  assert.equal(workspace.classes[0].School_ID, schoolId);
 });
