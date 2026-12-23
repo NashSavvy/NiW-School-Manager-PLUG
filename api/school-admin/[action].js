@@ -98,6 +98,62 @@ module.exports = async function schoolAdminAction(req,res){
       },systemActor());
       return res.status(200).json({ok:true,data});
     }
+    const academicRoutes = {
+      academics: {
+        method: 'GET',
+        scriptAction: 'getSchoolAcademicWorkspace',
+        params: () => ({})
+      },
+      'academic-year': {
+        method: 'POST',
+        scriptAction: 'createSchoolAcademicYear',
+        params: (body) => ({ academicYear: body.academicYear || {} })
+      },
+      'academic-term': {
+        method: 'POST',
+        scriptAction: 'createSchoolAcademicTerm',
+        params: (body) => ({ term: body.term || {} })
+      },
+      'current-period': {
+        method: 'POST',
+        scriptAction: 'setSchoolCurrentAcademicPeriod',
+        params: (body) => ({
+          academicYearId: body.academicYearId,
+          termId: body.termId
+        })
+      },
+      'school-class': {
+        method: 'POST',
+        scriptAction: 'createSchoolClass',
+        params: (body) => ({ schoolClass: body.schoolClass || {} })
+      }
+    };
+
+    const academicRoute = academicRoutes[action];
+    if (academicRoute) {
+      if (req.method !== academicRoute.method) {
+        res.setHeader('Allow', academicRoute.method);
+        return res.status(405).json({ ok: false, message: 'Method not allowed.' });
+      }
+
+      if (academicRoute.method === 'POST') {
+        assertSchoolCsrf(req);
+      }
+
+      const user = await verifySchoolSession(req);
+      const input = academicRoute.params(req.body || {});
+      const data = await callCentralAppsScript(
+        academicRoute.scriptAction,
+        Object.assign({}, input, {
+          firebaseUid: user.uid,
+          schoolId: user.schoolId
+        }),
+        systemActor()
+      );
+
+      return res.status(200).json({ ok: true, data });
+    }
+
     if(action==='inspect'||action==='activate'){
       if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
       const token=String(req.body?.token||'');
