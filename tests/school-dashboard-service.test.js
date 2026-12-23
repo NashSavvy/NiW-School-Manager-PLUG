@@ -96,6 +96,7 @@ function makeDashboardContext(overrides) {
       email: 'admin@example.com'
     }),
     getCentralRegistryContext_: () => ({ spreadsheet: central }),
+    ensureSchoolWorkbookSchema_: () => ({ missingTabs: [] }),
     findCentralRecord_: () => ({
       School_ID: schoolId,
       Provisioning_Status: 'SUCCEEDED',
