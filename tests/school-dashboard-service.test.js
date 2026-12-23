@@ -224,6 +224,11 @@ function academicSheet(headers, rows = []) {
     getDisplayValues: () => values.slice(row - 1, row - 1 + rowCount)
       .map((entry) => entry.slice(column - 1, column - 1 + columnCount)
         .map((value) => String(value ?? ''))),
+    setValues(nextRows) {
+      nextRows.forEach((entry, offset) => {
+        values[row - 1 + offset] = entry.slice();
+      });
+    },
     setValue(value) {
       while (values.length < row) values.push([]);
       while (values[row - 1].length < column) values[row - 1].push('');
