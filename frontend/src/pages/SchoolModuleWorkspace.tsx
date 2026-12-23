@@ -208,7 +208,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
   async function refresh() {
     if (!data.academicYears.length && !data.academicTerms.length && !data.classes.length) setLoading(true);
-    setError('');
     try {
       const result = await academicRequest('/api/school-admin/academics') as AcademicWorkspaceData;
       setData(result);
