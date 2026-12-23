@@ -197,7 +197,7 @@ function AcademicSetupPanel() {
   const classCode = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
 
   async function refresh() {
-    setLoading(true);
+    if (!data.academicYears.length && !data.academicTerms.length && !data.classes.length) setLoading(true);
     setError('');
     try {
       const result = await academicRequest('/api/school-admin/academics') as AcademicWorkspaceData;
@@ -248,8 +248,8 @@ function AcademicSetupPanel() {
 
   async function addAllClasses() {
     const standard = levels.filter((level) => level.value !== 'OTHER').flatMap((level, levelIndex) => level.classes.map((name, index) => ({ code: classCode(name), name, educationLevel: level.value, gradeOrder: levelIndex * 10 + index + 1, section: '', capacity: '' })));
-    const existing = new Set(data.classes.map((item) => [item.Class_Code, item.Class_Name, item.Section || ''].map((v) => String(v).trim().toUpperCase()).join('|')));
-    const missing = standard.filter((item) => !existing.has([item.code, item.name, ''].map((v) => v.toUpperCase()).join('|')));
+    const existingCodes = new Set(data.classes.map((item) => String(item.Class_Code).trim().toUpperCase()));
+    const missing = standard.filter((item) => !existingCodes.has(item.code.toUpperCase()));
     if (!missing.length) { setNotice('All standard classes are already present. No duplicates were created.'); return; }
     if (!window.confirm('Add ' + missing.length + ' missing standard classes from Creche through SHS 3? Existing classes will be retained.')) return;
     setSaving(true); setError(''); setNotice(''); setOperation('Creating standard classes'); setBulkProgress(0);
