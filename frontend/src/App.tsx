@@ -5,6 +5,7 @@ import CentralLogin from './pages/CentralLogin';
 import ControlCentre from './pages/ControlCentre';
 import ActivateSchoolAdmin from './pages/ActivateSchoolAdmin';
 import SchoolWorkspaceHome from './pages/SchoolWorkspaceHome';
+import SchoolModuleWorkspace from './pages/SchoolModuleWorkspace';
 import ApplicationQueue from './pages/ApplicationQueue';
 import ApplicationReview from './pages/ApplicationReview';
 import { CentralAuthProvider } from './context/CentralAuthContext';
@@ -31,6 +32,8 @@ export default function App() {
   }
   if (path === '/activate-school-admin') return <ActivateSchoolAdmin />;
   if (path === '/school') return <SchoolWorkspaceHome />;
+  const schoolModuleMatch = path.match(/^\\/school\\/([^/]+)$/);
+  if (schoolModuleMatch) return <SchoolModuleWorkspace moduleKey={schoolModuleMatch[1]} />;
   if (path === '/register') return <Register />;
   if (path === '/login') return <Login />;
   return <PublicHome />;
