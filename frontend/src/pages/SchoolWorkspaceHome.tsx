@@ -248,9 +248,9 @@ export default function SchoolWorkspaceHome() {
                 </article>
                 <article className="school-metric-card">
                   <span className="school-metric-icon">♙</span>
-                  <small>ACTIVE STAFF</small>
+                  <small>ACTIVE TEACHERS</small>
                   <strong>{dashboard.metrics.activeTeachers.toLocaleString('en-GH')}</strong>
-                  <span>Registered active teachers</span>
+                  <span>Currently active teachers</span>
                 </article>
                 <article className="school-metric-card">
                   <span className="school-metric-icon">▤</span>
@@ -301,7 +301,7 @@ export default function SchoolWorkspaceHome() {
                     </div>
                   </div>
                   <div className="school-finance-line">
-                    <span>Outstanding fee balance</span>
+                    <span>Total arrears</span>
                     <strong>{formatCurrency(dashboard.metrics.outstandingFeesGhs)}</strong>
                   </div>
                   <div className="school-finance-line">
