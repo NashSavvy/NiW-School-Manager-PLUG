@@ -96,6 +96,7 @@ function startSchoolAdminInvitation_(params) {
       sheet.getRange(sheet.getLastRow(),15).setValue(String(mailError && mailError.code || 'EMAIL_DELIVERY_FAILED').substring(0,100));
       throw apiError_('INVITATION_EMAIL_FAILED','The invitation could not be delivered. The account remains inactive and can be safely retried.');
     }
+    recordPlatformReviewActivity_(params,'SCHOOL_ADMIN_INVITATION_SENT',getSchoolApplicationRepository_().findById(applicationId),{schoolId:String(school.School_ID),recipient:email,invitationId:invitationId});
     return {invitationId:invitationId,schoolId:String(school.School_ID),recipient:email,status:'SENT',expiresAt:expiry};
   } finally { lock.releaseLock(); }
 }
@@ -242,4 +243,31 @@ function getSchoolAdminMembership_(params) {
   return {uid:uid,userId:String(user.User_ID),schoolId:schoolId,
     schoolCode:String(school.School_Code||''),schoolName:String(school.School_Full_Name||''),
     email:String(user.Email_Address||''),roleId:'ROLE-SCHOOL-ADMIN'};
+}
+
+function revokeSchoolAdminInvitation_(params) {
+  var actor=assertCentralActor_(params,['NIW_SUPER_ADMIN']);
+  var applicationId=cleanText_(params.applicationId,100);
+  if(!applicationId)throw apiError_('INVALID_REQUEST','A valid school application reference is required.');
+  var sheet=getSchoolAdminInvitationsSheet_();
+  var lock=LockService.getScriptLock();lock.waitLock(20000);
+  try {
+    var record=findLatestInvitationByApplication_(sheet,applicationId);
+    if(!record||['SENT','PENDING'].indexOf(String(record.Status))===-1)
+      throw apiError_('INVITATION_NOT_ACTIVE','There is no active invitation to revoke.');
+    sheet.getRange(record.__rowNumber,8).setValue('REVOKED');
+    var application=getSchoolApplicationRepository_().findById(applicationId);
+    recordPlatformReviewActivity_(params,'SCHOOL_ADMIN_INVITATION_REVOKED',application,{
+      schoolId:String(record.School_ID),recipient:String(record.Email_Address),invitationId:String(record.Invitation_ID)
+    });
+    return {invitationId:String(record.Invitation_ID),schoolId:String(record.School_ID),status:'REVOKED'};
+  } finally {lock.releaseLock();}
+}
+function findLatestInvitationByApplication_(sheet,applicationId) {
+  if(sheet.getLastRow()<2)return null;
+  var rows=sheet.getRange(2,1,sheet.getLastRow()-1,NIW_ADMIN_INVITATION_HEADERS_.length).getValues();
+  for(var i=rows.length-1;i>=0;i--)if(String(rows[i][2])===applicationId) {
+    var out={};NIW_ADMIN_INVITATION_HEADERS_.forEach(function(h,j){out[h]=rows[i][j];});out.__rowNumber=i+2;return out;
+  }
+  return null;
 }
