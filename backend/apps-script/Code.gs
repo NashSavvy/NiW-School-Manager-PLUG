@@ -19,7 +19,7 @@ function doGet() {
       'startSchoolApplicationReview','requestApplicationClarification','approveSchoolApplication',
       'rejectSchoolApplication','startSchoolWorkspaceProvisioningJob',
       'getSchoolWorkspaceProvisioningJobStatus','startSchoolAdminInvitation',
-      'inspectSchoolAdminInvitation','completeSchoolAdminInvitation'
+      'inspectSchoolAdminInvitation','completeSchoolAdminInvitation','getSchoolAdminMembership'
     ]
   });
 }
@@ -48,6 +48,7 @@ function doPost(event) {
         case 'startSchoolAdminInvitation': data = startSchoolAdminInvitation_(params); break;
         case 'inspectSchoolAdminInvitation': data = inspectSchoolAdminInvitation_(params); break;
         case 'completeSchoolAdminInvitation': data = completeSchoolAdminInvitation_(params); break;
+        case 'getSchoolAdminMembership': data = getSchoolAdminMembership_(params); break;
         default: throw apiError_('ACTION_NOT_IMPLEMENTED', 'This API action is not implemented.');
       }
     }
