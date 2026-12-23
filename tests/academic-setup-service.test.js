@@ -31,7 +31,9 @@ function makeSheet(headers, rows = []) {
     getLastColumn: () => headers.length,
     getDataRange: () => range(1, 1, values.length, headers.length),
     getRange: range,
-    appendRow: (row) => values.push(row.slice())
+    appendRow: (row) => values.push(row.slice()),
+    deleteRow: (row) => { values.splice(row - 1, 1); },
+    insertRowBefore: (row) => { values.splice(row - 1, 0, Array(headers.length).fill('')); }
   };
 }
 
