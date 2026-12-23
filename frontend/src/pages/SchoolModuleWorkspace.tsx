@@ -170,12 +170,30 @@ function AcademicSetupPanel() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [operation, setOperation] = useState('');
+  const [bulkProgress, setBulkProgress] = useState<number | null>(null);
+  const [customTerm, setCustomTerm] = useState(false);
+  const [customClass, setCustomClass] = useState(false);
+  const [customYear, setCustomYear] = useState(false);
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
   const [classForm, setClassForm] = useState({
-    code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: ''
+    code: 'BASIC-1', name: 'Basic 1', educationLevel: 'PRIMARY', gradeOrder: '1', section: '', capacity: ''
   });
+  const levels = [
+    { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
+    { value: 'NURSERY', label: 'Nursery', classes: ['Nursery 1', 'Nursery 2'] },
+    { value: 'KINDERGARTEN', label: 'Kindergarten (KG)', classes: ['KG 1', 'KG 2'] },
+    { value: 'PRIMARY', label: 'Primary', classes: ['Basic 1', 'Basic 2', 'Basic 3', 'Basic 4', 'Basic 5', 'Basic 6'] },
+    { value: 'JHS', label: 'Junior High School (JHS)', classes: ['JHS 1', 'JHS 2', 'JHS 3'] },
+    { value: 'SHS', label: 'Senior High School (SHS)', classes: ['SHS 1', 'SHS 2', 'SHS 3'] },
+    { value: 'OTHER', label: 'Other / Custom', classes: [] }
+  ];
+  const selectedLevel = levels.find((level) => level.value === classForm.educationLevel) || levels[3];
+  const standardTerms = ['First Term', 'Second Term', 'Third Term'];
+  const yearChoices = Array.from({length: 5}, (_, index) => { const y = new Date().getFullYear() - 1 + index; return y + '/' + (y + 1); });
+  const classCode = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
 
   async function refresh() {
     setLoading(true);
@@ -211,6 +229,8 @@ function AcademicSetupPanel() {
     setSaving(true);
     setError('');
     setNotice('');
+    setOperation(success);
+    setBulkProgress(null);
     try {
       await academicRequest(url, method, body);
       setNotice(success);
@@ -221,7 +241,26 @@ function AcademicSetupPanel() {
       return false;
     } finally {
       setSaving(false);
+      setOperation('');
     }
+  }
+
+  async function addAllClasses() {
+    const standard = levels.filter((level) => level.value !== 'OTHER').flatMap((level, levelIndex) => level.classes.map((name, index) => ({ code: classCode(name), name, educationLevel: level.value, gradeOrder: levelIndex * 10 + index + 1, section: '', capacity: '' })));
+    const existing = new Set(data.classes.map((item) => [item.Class_Code, item.Class_Name, item.Section || ''].map((v) => String(v).trim().toUpperCase()).join('|')));
+    const missing = standard.filter((item) => !existing.has([item.code, item.name, ''].map((v) => v.toUpperCase()).join('|')));
+    if (!missing.length) { setNotice('All standard classes are already present. No duplicates were created.'); return; }
+    if (!window.confirm('Add ' + missing.length + ' missing standard classes from Creche through SHS 3? Existing classes will be retained.')) return;
+    setSaving(true); setError(''); setNotice(''); setOperation('Creating standard classes'); setBulkProgress(0);
+    let completed = 0;
+    try {
+      for (const schoolClass of missing) { await academicRequest('/api/school-admin/classes', 'POST', { schoolClass }); completed += 1; setBulkProgress(Math.round(completed / missing.length * 100)); }
+      setNotice('Successfully created ' + completed + ' standard classes.');
+      await refresh();
+    } catch (cause) {
+      setError((cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes were confirmed. Refresh before retrying; existing classes will be skipped.');
+      await refresh();
+    } finally { setSaving(false); setOperation(''); setBulkProgress(null); }
   }
 
   const selectedYear = data.academicYears.find((item) => item.Academic_Year_ID === currentForm.academicYearId);
@@ -241,8 +280,9 @@ function AcademicSetupPanel() {
         <button type="button" className="button button--outline" onClick={() => void refresh()} disabled={saving}>Refresh records</button>
       </section>
 
+      {saving && <div className="academic-operation" role="status" aria-live="polite"><span className="school-loading-spinner" /><div><strong>{operation || 'Processing…'}</strong>{bulkProgress !== null ? <><div className="academic-progress-track"><span style={{ width: bulkProgress + '%' }} /></div><small>{bulkProgress}% completed — server confirmations received.</small></> : <small>Processing securely. Please wait.</small>}</div></div>}
       {error && <div className="school-error-panel" role="alert"><strong>Action could not be completed</strong><p>{error}</p></div>}
-      {notice && <div className="school-module-notice" role="status"><strong>Saved successfully</strong><span>{notice}</span></div>}
+      {notice && <div className="school-module-notice academic-success" role="status"><strong>✓ Successfully Completed!</strong><span>{notice}</span></div>}
 
       <section className="school-panel">
         <div className="school-panel-heading"><div><h2>Academic years</h2><p>Create each school year once. Date ranges cannot overlap.</p></div><span className="school-module-count">{data.academicYears.length} records</span></div>
