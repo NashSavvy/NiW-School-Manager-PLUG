@@ -1,8 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { normalizeProviderResponse, validGhanaCoordinates } = require('../server/location/ghanapostgps-adapter');
-const resolveHandler = require('../api/location/resolve');
-const reverseHandler = require('../api/location/reverse');
+const locationHandler = require('../api/location/[action]');
 const submitHandler = require('../api/registration/submit');
 
 function makeResponse() {
@@ -45,14 +44,14 @@ test('rejects coordinates outside Ghana bounds', () => {
 
 test('resolver validates GhanaPostGPS address shape before provider access', async () => {
   const res = makeResponse();
-  await resolveHandler(makeRequest('POST', { address: 'NOT-A-GPS-CODE' }), res);
+  await locationHandler({ ...makeRequest('POST', { address: 'NOT-A-GPS-CODE' }), query: { action: 'resolve' } }, res);
   assert.equal(res.statusCode, 400);
   assert.equal(res.body.ok, false);
 });
 
 test('reverse resolver validates coordinate bounds before provider access', async () => {
   const res = makeResponse();
-  await reverseHandler(makeRequest('POST', { latitude: 40.7, longitude: -74.0 }), res);
+  await locationHandler({ ...makeRequest('POST', { latitude: 40.7, longitude: -74.0 }), query: { action: 'reverse' } }, res);
   assert.equal(res.statusCode, 400);
   assert.equal(res.body.ok, false);
 });
