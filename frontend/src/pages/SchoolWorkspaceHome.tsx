@@ -32,6 +32,7 @@ type SchoolDashboard = {
     activeLearners: number;
     activeTeachers: number;
     activeClasses: number;
+    feesAssessedGhs: number;
     feesCollectedGhs: number;
     outstandingFeesGhs: number;
   };
@@ -293,6 +294,10 @@ export default function SchoolWorkspaceHome() {
                       <h2>Financial snapshot</h2>
                       <p>Based on posted entries in the learner fee ledger.</p>
                     </div>
+                  </div>
+                  <div className="school-finance-line">
+                    <span>Fees assessed</span>
+                    <strong>{formatCurrency(dashboard.metrics.feesAssessedGhs)}</strong>
                   </div>
                   <div className="school-finance-line">
                     <span>Total arrears</span>
