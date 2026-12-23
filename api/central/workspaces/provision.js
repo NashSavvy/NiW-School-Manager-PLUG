@@ -28,6 +28,10 @@ module.exports = async function provisionOrInviteSchool(req, res) {
       }, actor);
       return res.status(202).json({ ok: true, data });
     }
+    if (action === 'REVOKE_ADMIN_INVITE') {
+      const data = await callCentralAppsScript('revokeSchoolAdminInvitation', { applicationId }, actor);
+      return res.status(200).json({ ok: true, data });
+    }
     if (action !== 'PROVISION') {
       return res.status(400).json({ ok: false, message: 'Select a valid workspace action.' });
     }
