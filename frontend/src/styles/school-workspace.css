@@ -968,7 +968,7 @@
 @media(max-width:620px){.academic-bulk-action{align-items:stretch;flex-direction:column}.academic-bulk-action .button{width:100%}}
 
 
-/* Selectable academic class groups and frontend-only class list dismissal. */
+/* Selectable academic class groups and workbook-backed class deactivation. */
 .academic-group-picker{display:grid;gap:12px;align-items:stretch}
 .academic-group-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:9px}
 .academic-group-option{display:flex!important;align-items:flex-start;gap:9px;padding:11px 12px;border:1px solid #e2e9df;border-radius:8px;background:#fff;cursor:pointer}
@@ -978,6 +978,7 @@
 .academic-group-option small{font-size:9px;color:#849187;line-height:1.4}
 .academic-remove-class{margin-left:9px;width:25px;height:25px;border:1px solid #efd7d7;border-radius:50%;background:#fff;color:#b44747;font-size:18px;line-height:1;cursor:pointer}
 .academic-remove-class:hover{background:#fff2f2;border-color:#d99a9a}
+.academic-remove-class:disabled{opacity:.55;cursor:wait}
 .academic-class-status{display:inline-block}
 .academic-group-option.is-inactive{background:#f7f8f6;border-style:dashed;cursor:not-allowed;opacity:.72}
 .academic-group-option.is-inactive input{cursor:not-allowed}
