@@ -1,0 +1,157 @@
+/**
+ * Read-only school dashboard summary.
+ *
+ * The Firebase UID and School ID are revalidated against the central registry
+ * before the school workbook is opened. The browser never supplies a workbook
+ * ID or Drive resource ID.
+ */
+function getSchoolDashboardSummary_(params) {
+  var membership = getSchoolAdminMembership_(params);
+  var central = getCentralRegistryContext_().spreadsheet;
+  var workspaceSheet = central.getSheetByName('Workspace_Registry');
+  var workspace = findCentralRecord_(workspaceSheet, 'School_ID', membership.schoolId);
+
+  if (!workspace ||
+      String(workspace.Provisioning_Status) !== 'SUCCEEDED' ||
+      !String(workspace.Workbook_ID || '')) {
+    throw apiError_(
+      'SCHOOL_WORKSPACE_UNAVAILABLE',
+      'The school workspace is not currently available.'
+    );
+  }
+
+  var spreadsheet = SpreadsheetApp.openById(String(workspace.Workbook_ID));
+  var academicYears = readSchoolDashboardRecords_(spreadsheet, 'Academic_Years');
+  var academicTerms = readSchoolDashboardRecords_(spreadsheet, 'Academic_Terms');
+  var learners = readSchoolDashboardRecords_(spreadsheet, 'Learners');
+  var teachers = readSchoolDashboardRecords_(spreadsheet, 'Teachers');
+  var classes = readSchoolDashboardRecords_(spreadsheet, 'Classes');
+  var feeLedger = readSchoolDashboardRecords_(spreadsheet, 'Learner_Fee_Ledger');
+  var auditLogs = readSchoolDashboardRecords_(spreadsheet, 'School_Audit_Logs');
+
+  var currentYear = academicYears.find(function (row) {
+    return isSchoolDashboardTrue_(row.Is_Current) &&
+      String(row.Academic_Year_Status || '').toUpperCase() !== 'INACTIVE';
+  }) || null;
+
+  var currentTerm = academicTerms.find(function (row) {
+    return isSchoolDashboardTrue_(row.Is_Current) &&
+      (!currentYear || String(row.Academic_Year_ID) === String(currentYear.Academic_Year_ID)) &&
+      String(row.Term_Status || '').toUpperCase() !== 'INACTIVE';
+  }) || null;
+
+  var selectedLedger = feeLedger.filter(function (row) {
+    if (String(row.Posting_Status || '').toUpperCase() !== 'POSTED') return false;
+    if (currentYear && String(row.Academic_Year_ID) !== String(currentYear.Academic_Year_ID)) return false;
+    if (currentTerm && String(row.Term_ID) !== String(currentTerm.Term_ID)) return false;
+    return true;
+  });
+
+  var totalChargesPesewas = selectedLedger.reduce(function (total, row) {
+    return total + schoolDashboardAmount_(row.Debit_Amount_Pesewas);
+  }, 0);
+
+  var totalCollectedPesewas = selectedLedger.reduce(function (total, row) {
+    return total + schoolDashboardAmount_(row.Credit_Amount_Pesewas);
+  }, 0);
+
+  var recentActivity = auditLogs
+    .filter(function (row) { return String(row.Timestamp || '').trim() !== ''; })
+    .sort(function (left, right) {
+      return new Date(String(right.Timestamp)).getTime() -
+        new Date(String(left.Timestamp)).getTime();
+    })
+    .slice(0, 5)
+    .map(function (row) {
+      return {
+        action: String(row.Action || 'School activity'),
+        module: String(row.Module || 'GENERAL'),
+        summary: String(row.Change_Summary || ''),
+        timestamp: String(row.Timestamp || ''),
+        outcome: String(row.Outcome || '')
+      };
+    });
+
+  var activeLearners = learners.filter(function (row) {
+    return String(row.Learner_Status || '').toUpperCase() === 'ACTIVE';
+  }).length;
+
+  var activeTeachers = teachers.filter(function (row) {
+    return String(row.Teacher_Status || '').toUpperCase() === 'ACTIVE';
+  }).length;
+
+  var activeClasses = classes.filter(function (row) {
+    return String(row.Class_Status || '').toUpperCase() === 'ACTIVE';
+  }).length;
+
+  var feesConfigured = readSchoolDashboardRecords_(spreadsheet, 'Fee_Schedules')
+    .some(function (row) {
+      return String(row.Schedule_Status || '').toUpperCase() === 'ACTIVE';
+    });
+
+  return {
+    school: {
+      schoolId: membership.schoolId,
+      schoolCode: membership.schoolCode,
+      schoolName: membership.schoolName,
+      administratorEmail: membership.email
+    },
+    period: {
+      academicYear: currentYear ? String(currentYear.Academic_Year_Name || '') : '',
+      term: currentTerm ? String(currentTerm.Term_Name || '') : '',
+      label: currentTerm
+        ? String(currentYear.Academic_Year_Name || '') + ' · ' + String(currentTerm.Term_Name || '')
+        : currentYear
+          ? String(currentYear.Academic_Year_Name || '')
+          : 'All recorded periods'
+    },
+    metrics: {
+      activeLearners: activeLearners,
+      activeTeachers: activeTeachers,
+      activeClasses: activeClasses,
+      feesCollectedGhs: totalCollectedPesewas / 100,
+      outstandingFeesGhs: (totalChargesPesewas - totalCollectedPesewas) / 100
+    },
+    setup: [
+      { key: 'academic-year', label: 'Set up the academic year and terms', complete: Boolean(currentYear) },
+      { key: 'classes', label: 'Create the school classes', complete: activeClasses > 0 },
+      { key: 'teachers', label: 'Register teachers and staff', complete: activeTeachers > 0 },
+      { key: 'learners', label: 'Register learners', complete: activeLearners > 0 },
+      { key: 'fees', label: 'Configure fee schedules', complete: feesConfigured }
+    ],
+    recentActivity: recentActivity
+  };
+}
+
+/**
+ * Reads a workbook tab into header-keyed records and ignores rows belonging
+ * to another school. A missing optional tab returns an empty collection.
+ */
+function readSchoolDashboardRecords_(spreadsheet, sheetName) {
+  var sheet = spreadsheet.getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 2 || sheet.getLastColumn() < 1) return [];
+
+  var values = sheet.getDataRange().getValues();
+  var headers = values[0].map(function (value) { return String(value || '').trim(); });
+  var schoolIdIndex = headers.indexOf('School_ID');
+
+  return values.slice(1).filter(function (row) {
+    if (schoolIdIndex < 0) return true;
+    return String(row[schoolIdIndex] || '') !== '';
+  }).map(function (row) {
+    var record = {};
+    headers.forEach(function (header, index) {
+      if (header) record[header] = row[index];
+    });
+    return record;
+  });
+}
+
+function isSchoolDashboardTrue_(value) {
+  return value === true || String(value || '').trim().toUpperCase() === 'TRUE';
+}
+
+function schoolDashboardAmount_(value) {
+  var amount = Number(value || 0);
+  return Number.isFinite(amount) ? amount : 0;
+}
