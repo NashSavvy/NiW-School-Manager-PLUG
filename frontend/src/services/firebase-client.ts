@@ -71,3 +71,35 @@ export async function sendCentralPasswordReset(email: string) {
 export function authConfigurationReady() {
   return Boolean(config.apiKey && config.authDomain && config.projectId && config.appId);
 }
+
+export async function signInSchoolAdministrator(email: string, password: string, schoolCode: string) {
+  const auth = getFirebaseAuth();
+  await setPersistence(auth, inMemoryPersistence);
+  try {
+    const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+    if (!credential.user.emailVerified) {
+      await signOut(auth);
+      throw new Error('Your email address must be verified before accessing the school workspace.');
+    }
+    const idToken = await credential.user.getIdToken(true);
+    const response = await fetch('/api/school-admin/login', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken, schoolCode: schoolCode.trim().toUpperCase() }),
+    });
+    const result = await response.json().catch(() => ({})) as {
+      ok?: boolean; message?: string;
+      user?: { uid: string; email: string; schoolId: string; schoolCode: string; schoolName: string; userId: string; roleId: string };
+    };
+    if (!response.ok || result.ok !== true || !result.user) {
+      await signOut(auth);
+      throw new Error(result.message || 'This account is not authorised for the selected school.');
+    }
+    await signOut(auth);
+    return result.user;
+  } catch (error) {
+    if (auth.currentUser) await signOut(auth).catch(() => undefined);
+    if (error instanceof Error) throw error;
+    throw new Error('Unable to sign in. Check your details and try again.');
+  }
+}
