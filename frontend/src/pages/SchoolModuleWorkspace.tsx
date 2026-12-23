@@ -183,8 +183,13 @@ function AcademicSetupPanel() {
     try {
       const result = await academicRequest('/api/school-admin/academics') as AcademicWorkspaceData;
       setData(result);
-      const currentYear = result.academicYears.find((item) => item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE');
-      const currentTerm = result.academicTerms.find((item) => item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE');
+      const currentYear = result.academicYears.find((item) =>
+        item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE'
+      );
+      const currentTerm = result.academicTerms.find((item) =>
+        (item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE') &&
+        (!currentYear || item.Academic_Year_ID === currentYear.Academic_Year_ID)
+      );
       setCurrentForm({
         academicYearId: currentYear?.Academic_Year_ID || '',
         termId: currentTerm?.Term_ID || ''
@@ -289,7 +294,9 @@ function AcademicSetupPanel() {
         }}>
           <label>Academic year<select required value={currentForm.academicYearId} onChange={(event) => {
             const nextYear = event.target.value;
-            const firstTerm = data.academicTerms.find((item) => item.Academic_Year_ID === nextYear);
+            const firstTerm = data.academicTerms.find((item) =>
+              item.Academic_Year_ID === nextYear && item.Term_Status === 'ACTIVE'
+            );
             setCurrentForm({ academicYearId: nextYear, termId: firstTerm?.Term_ID || '' });
           }}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
           <label>Current term<select required value={currentForm.termId} onChange={(event) => setCurrentForm({ ...currentForm, termId: event.target.value })}><option value="">Select term</option>{termsForSelectedYear.filter((item) => item.Term_Status === 'ACTIVE').map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
