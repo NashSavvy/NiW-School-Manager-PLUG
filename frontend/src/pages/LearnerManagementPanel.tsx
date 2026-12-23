@@ -1,4 +1,4 @@
-import { ChangeEvent, useEffect, useMemo, useState } from 'react';
+import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from 'react';
 import * as XLSX from 'xlsx';
 import '../styles/school-workspace.css';
 
@@ -62,7 +62,7 @@ export default function LearnerManagementPanel(){
   }),[learners,search,statusFilter,completionFilter]);
   const incomplete=learners.filter(x=>x.Record_Completion_Status!=='COMPLETE');
 
-  async function registerLearner(event:React.FormEvent){
+  async function registerLearner(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback({status:'processing',title:'Registering learner',message:'Generating a permanent Learner ID and saving the learner to this school workbook.'});
     try{await learnerApi('/api/school-admin/learner-register','POST',{learner:register});setFeedback({status:'success',title:'Successfully Completed!',message:'Learner registered and saved. The permanent Learner ID has been assigned.'});setRegister({fullName:'',classId:'',academicYearId:'',dateOfBirth:'',gender:'',admissionDate:'',nationality:'',residentialAddress:'',previousSchool:''});setShowRegister(false);await load();}
     catch(error){setFeedback({status:'error',title:'Learner registration failed',message:error instanceof Error?error.message:'Please correct the details and retry.'});}
@@ -130,7 +130,7 @@ export default function LearnerManagementPanel(){
     {showRegister&&<section className="school-panel"><div className="school-panel-heading"><div><h2>Register a new learner</h2><p>Name is required. Other profile information can be completed later.</p></div></div><form className="learner-form-grid" onSubmit={registerLearner}>
       <label className="learner-wide">Full learner name<input required maxLength={160} value={register.fullName} onChange={e=>setRegister({...register,fullName:e.target.value})}/></label>
       <label>Class placement<select value={register.classId} onChange={e=>setRegister({...register,classId:e.target.value})}><option value="">Pending placement</option>{classes.map(x=><option key={x.Class_ID} value={x.Class_ID}>{x.Class_Name}</option>)}</select></label>
-      <label>Academic year{register.classId&&<span className="learner-required">Required for class placement</span>}<select value={register.academicYearId} onChange={e=>setRegister({...register,academicYearId:e.target.value})}><option value="">Select academic year</option>{years.map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label>
+      <label>Academic year{register.classId&&<span className="learner-required">Required for class placement</span>}<select required={Boolean(register.classId)} value={register.academicYearId} onChange={e=>setRegister({...register,academicYearId:e.target.value})}><option value="">Select academic year</option>{years.map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label>
       <label>Date of birth<input type="date" value={register.dateOfBirth} onChange={e=>setRegister({...register,dateOfBirth:e.target.value})}/></label>
       <label>Gender<select value={register.gender} onChange={e=>setRegister({...register,gender:e.target.value})}><option value="">Not provided</option><option>Female</option><option>Male</option><option>Other</option></select></label>
       <label>Admission date<input type="date" value={register.admissionDate} onChange={e=>setRegister({...register,admissionDate:e.target.value})}/></label>
