@@ -240,6 +240,14 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     void refresh();
   }, [schoolCode]);
 
+  async function refreshRecords() {
+    setFeedback({ status: 'processing', title: 'Refreshing academic records', message: 'Loading the latest records from the school workbook…' });
+    const refreshed = await refresh();
+    if (refreshed) {
+      setFeedback({ status: 'success', title: 'Refresh completed', message: 'The latest academic records have been loaded.' });
+    }
+  }
+
   async function submit(url: string, method: string, body: Record<string, unknown>, success: string): Promise<boolean> {
     setSaving(true);
     setOperation(success);
@@ -349,7 +357,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           <h1>Academic Setup and Classes</h1>
           <p>Configure the school calendar and class structure. These records will be used by learner placement, attendance, assessments and fees.</p>
         </div>
-        <button type="button" className="button button--outline" onClick={() => void refresh()} disabled={saving}>Refresh records</button>
+        <button type="button" className="button button--outline" onClick={() => void refreshRecords()} disabled={saving}>Refresh records</button>
       </section>
 
 
