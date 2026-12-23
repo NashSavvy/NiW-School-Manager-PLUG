@@ -948,3 +948,21 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* Academic setup processing, bulk creation and responsive controls. */
+.school-loading-spinner{width:27px;height:27px;display:inline-block;flex:0 0 27px;border:3px solid #e5ece3;border-top-color:#477d4d;border-radius:50%;animation:niw-spin .8s linear infinite}
+@keyframes niw-spin{to{transform:rotate(360deg)}}
+.academic-operation{display:flex;align-items:center;gap:13px;padding:14px 16px;border:1px solid #dfe8db;border-radius:9px;background:#fff}
+.academic-operation>div{min-width:0;flex:1;display:grid;gap:5px}
+.academic-operation strong{color:#405545;font-size:11px}
+.academic-operation small{color:#849187;font-size:9px}
+.academic-progress-track{height:6px;overflow:hidden;border-radius:8px;background:#edf1eb}
+.academic-progress-track span{height:100%;display:block;border-radius:inherit;background:#477d4d;transition:width .2s ease}
+.academic-success{border-color:#d8e8d5;border-left-color:#477d4d;background:#f5faf3}
+.academic-success strong{color:#365b3a}
+.academic-bulk-action{display:flex;align-items:center;justify-content:space-between;gap:15px;margin:14px 0;padding:14px 15px;border:1px solid #e2e9df;border-radius:8px;background:#fafcf9}
+.academic-bulk-action>div{display:grid;gap:4px}
+.academic-bulk-action strong{color:#405545;font-size:11px}
+.academic-bulk-action small{color:#849187;font-size:9px;line-height:1.5}
+@media(max-width:620px){.academic-bulk-action{align-items:stretch;flex-direction:column}.academic-bulk-action .button{width:100%}}
