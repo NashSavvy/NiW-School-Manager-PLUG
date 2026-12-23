@@ -216,6 +216,66 @@ function createSchoolClass_(params) {
   }
 }
 
+function deactivateSchoolClass_(params) {
+  var classId = academicText_(params.classId, 80, 'Select a valid class.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Classes');
+    if (!sheet || sheet.getLastRow() < 1) {
+      throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE', 'The Classes worksheet is unavailable.');
+    }
+    var values = sheet.getDataRange().getValues();
+    var headers = values[0].map(function (value) { return String(value || '').trim(); });
+    validateAcademicHeaders_(headers, 'Classes');
+    var schoolIndex = headers.indexOf('School_ID');
+    var idIndex = headers.indexOf('Class_ID');
+    var statusIndex = headers.indexOf('Class_Status');
+    var updatedIndex = headers.indexOf('Updated_At');
+    var rowNumber = -1;
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][schoolIndex] || '') === context.schoolId &&
+          String(values[i][idIndex] || '') === classId) {
+        if (rowNumber !== -1) {
+          throw apiError_('DUPLICATE_CLASS_ID', 'The class identifier is duplicated in this school workbook. No changes were made.');
+        }
+        rowNumber = i + 1;
+      }
+    }
+    if (rowNumber < 0) {
+      throw apiError_('CLASS_NOT_FOUND', 'The selected class could not be found in this school workspace.');
+    }
+
+    var previousStatus = String(values[rowNumber - 1][statusIndex] || '').trim().toUpperCase();
+    if (previousStatus === 'INACTIVE') {
+      return { classId: classId, classStatus: 'INACTIVE', alreadyInactive: true };
+    }
+    if (previousStatus !== 'ACTIVE') {
+      throw apiError_('INVALID_CLASS_STATUS', 'Only an active class can be deactivated.');
+    }
+
+    var previousUpdatedAt = updatedIndex >= 0 ? values[rowNumber - 1][updatedIndex] : null;
+    var now = new Date().toISOString();
+    sheet.getRange(rowNumber, statusIndex + 1).setValue('INACTIVE');
+    if (updatedIndex >= 0) sheet.getRange(rowNumber, updatedIndex + 1).setValue(now);
+    try {
+      var className = String(values[rowNumber - 1][headers.indexOf('Class_Name')] || classId);
+      var classCode = String(values[rowNumber - 1][headers.indexOf('Class_Code')] || '');
+      writeAcademicAudit_(context, 'DEACTIVATE_CLASS', 'ACADEMICS', 'CLASS', classId,
+        'Class ' + className + (classCode ? ' (' + classCode + ')' : '') +
+        ' status changed from ' + previousStatus + ' to INACTIVE.');
+    } catch (auditError) {
+      sheet.getRange(rowNumber, statusIndex + 1).setValue(values[rowNumber - 1][statusIndex]);
+      if (updatedIndex >= 0) sheet.getRange(rowNumber, updatedIndex + 1).setValue(previousUpdatedAt);
+      throw auditError;
+    }
+    return { classId: classId, classStatus: 'INACTIVE', previousStatus: previousStatus, deactivatedAt: now };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function getSchoolAcademicContext_(params) {
   var membership = getSchoolAdminMembership_(params);
   var central = getCentralRegistryContext_().spreadsheet;
