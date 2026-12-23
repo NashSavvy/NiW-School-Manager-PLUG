@@ -6,11 +6,23 @@
 
 function getSchoolAcademicWorkspace_(params) {
   var context = getSchoolAcademicContext_(params);
-  return {
-    academicYears: readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId),
-    academicTerms: readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId),
-    classes: readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId)
-  };
+  var academicYears = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+  var academicTerms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
+  var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
+
+  academicYears.sort(function (left, right) {
+    return String(left.Start_Date).localeCompare(String(right.Start_Date));
+  });
+  academicTerms.sort(function (left, right) {
+    var yearOrder = String(left.Academic_Year_ID).localeCompare(String(right.Academic_Year_ID));
+    return yearOrder || Number(left.Term_Order || 0) - Number(right.Term_Order || 0);
+  });
+  classes.sort(function (left, right) {
+    return Number(left.Grade_Order || 0) - Number(right.Grade_Order || 0) ||
+      String(left.Class_Name).localeCompare(String(right.Class_Name));
+  });
+
+  return { academicYears: academicYears, academicTerms: academicTerms, classes: classes };
 }
 
 function createSchoolAcademicYear_(params) {
