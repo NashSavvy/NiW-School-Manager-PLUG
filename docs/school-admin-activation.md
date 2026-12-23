@@ -36,7 +36,9 @@ Implementation is being developed on `feature/school-admin-activation-gmail`. Th
 
 ## Initial Gmail sender setup
 
-The Apps Script project must be run/authorised by `niwtechnologies@gmail.com` for the sender identity to be correct. The first authorised execution of `MailApp.sendEmail` requires the account owner to grant the requested mail-sending permission. Verify the sender identity and recipient delivery in TEST before enabling invitations for live schools.
+The Apps Script project must be authorised by `niwtechnologies@gmail.com` for the sender identity to be correct. The manifest now requests the `script.send_mail` OAuth scope. In the TEST Apps Script project, set Script Property `NIW_GMAIL_SENDER_EMAIL` to `niwtechnologies@gmail.com`. Then sign into the Apps Script editor as that account and run `runNiWEmailSenderAuthorizationTest`. Approve the Google mail-sending permission when prompted. The test sends only to `niwtechnologies@gmail.com`; it does not invite a school administrator. Confirm receipt and a `PASS` result before enabling invitation delivery.
+
+The adapter validates the configured sender against the effective Apps Script execution account, checks the daily recipient quota, validates message fields, and sends both plain-text and HTML bodies. The sender account is not a Vercel environment secret; it is the Google account that authorises and owns execution of the TEST Apps Script project. Do not add OAuth tokens or Gmail passwords to Script Properties, Vercel or GitHub.
 
 ## Future Resend migration
 
