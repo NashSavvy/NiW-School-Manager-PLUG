@@ -76,7 +76,7 @@ The invitation record is stored in the Central Registry. Only the SHA-256 token 
 
 ### TEST deployment configuration
 
-Set `NIW_APP_BASE_URL` in the Vercel **Preview** environment to the exact HTTPS Preview origin for this branch. Do not set it to a Production URL. Existing Firebase Admin credentials and the Apps Script URL/shared secret must already be present in the Preview environment.
+The Vercel **Preview-only**, branch-scoped variables `NIW_APP_BASE_URL` and `NIW_APPS_SCRIPT_URL` have been configured for `feature/school-admin-activation-gmail`. The former uses this branch's stable HTTPS Vercel Preview alias; the latter points to the existing NiW TEST Apps Script web app. No Production environment variables were changed. Existing Preview Firebase Admin credentials, Firebase client configuration and the central HMAC secret are retained.
 
 ### Apps Script TEST project synchronization
 
