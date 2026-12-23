@@ -92,7 +92,7 @@ module.exports = async function schoolAdminAction(req,res){
          decoded.niwSchoolAdmin!==true||!decoded.niwSchoolId){
         return res.status(403).json({ok:false,message:'This account is not authorised for school administrator access.'});
       }
-      const membership=await trustedMembership(decoded.uid||decoded.sub);
+      const membership=await trustedMembership(decoded.uid||decoded.sub,decoded.niwSchoolId);
       if(membership.schoolId!==String(decoded.niwSchoolId)||membership.schoolCode.toUpperCase()!==schoolCode||
          membership.email.toLowerCase()!==String(decoded.email||'').toLowerCase()){
         return res.status(403).json({ok:false,message:'The School Code does not match this administrator account.'});
