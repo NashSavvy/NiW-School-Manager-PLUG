@@ -215,6 +215,21 @@ function getSchoolAcademicContext_(params) {
   return { membership: membership, schoolId: String(membership.schoolId), spreadsheet: spreadsheet };
 }
 
+const ACADEMIC_REQUIRED_HEADERS_ = {
+  Academic_Years: ['Academic_Year_ID', 'School_ID', 'Academic_Year_Name', 'Start_Date', 'End_Date', 'Academic_Year_Status', 'Is_Current', 'Created_At', 'Updated_At'],
+  Academic_Terms: ['Term_ID', 'School_ID', 'Academic_Year_ID', 'Term_Name', 'Term_Order', 'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status', 'Created_At', 'Updated_At'],
+  Classes: ['Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level', 'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'],
+  School_Audit_Logs: ['Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type', 'Entity_ID', 'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID']
+};
+
+function validateAcademicHeaders_(headers, sheetName) {
+  var required = ACADEMIC_REQUIRED_HEADERS_[sheetName] || [];
+  var missing = required.filter(function (header) { return headers.indexOf(header) < 0; });
+  if (missing.length) {
+    throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The ' + sheetName + ' worksheet does not match the approved school workbook schema.');
+  }
+}
+
 function readAcademicRows_(spreadsheet, sheetName, schoolId) {
   var sheet = spreadsheet.getSheetByName(sheetName);
   if (!sheet || sheet.getLastRow() < 1) {
@@ -222,6 +237,7 @@ function readAcademicRows_(spreadsheet, sheetName, schoolId) {
   }
   var values = sheet.getDataRange().getValues();
   var headers = values[0].map(function (value) { return String(value || '').trim(); });
+  validateAcademicHeaders_(headers, sheetName);
   var schoolIndex = headers.indexOf('School_ID');
   if (schoolIndex < 0) {
     throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'A required academic worksheet has an invalid structure.');
@@ -239,6 +255,7 @@ function appendAcademicRecord_(spreadsheet, sheetName, record) {
   var sheet = spreadsheet.getSheetByName(sheetName);
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
     .map(function (value) { return String(value || '').trim(); });
+  validateAcademicHeaders_(headers, sheetName);
   var row = headers.map(function (header) {
     var value = Object.prototype.hasOwnProperty.call(record, header) ? record[header] : '';
     return typeof value === 'string' && value.charAt(0) === '=' ? "'" + value : value;
@@ -274,6 +291,7 @@ function writeAcademicAudit_(context, action, moduleName, entityType, entityId, 
   }
   var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
     .map(function (value) { return String(value || '').trim(); });
+  validateAcademicHeaders_(headers, 'School_Audit_Logs');
   var now = new Date().toISOString();
   var record = {
     Log_ID: academicId_('LOG'),
