@@ -67,12 +67,7 @@ function doPost(event) {
         status: 'online',
       };
     } else {
-      verifyVercelProxySignature_(
-        action,
-        params,
-        body.proxyTimestamp,
-        body.proxySignature
-      );
+      verifyVercelProxySignature_(action, params, body.proxyTimestamp, body.proxySignature);
 
       switch (action) {
         case 'submitSchoolApplication':
