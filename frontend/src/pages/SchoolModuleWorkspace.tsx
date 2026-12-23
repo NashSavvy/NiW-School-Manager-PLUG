@@ -169,8 +169,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [operation, setOperation] = useState('');
   const [bulkProgress, setBulkProgress] = useState<number | null>(null);
   const [bulkCompleted, setBulkCompleted] = useState(0);
@@ -231,7 +229,8 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       }));
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to load academic records.');
+      const message = cause instanceof Error ? cause.message : 'Unable to load academic records.';
+      setFeedback({ status: 'error', title: 'Unable to load academic records', message });
       return false;
     } finally {
       setLoading(false);
@@ -244,8 +243,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
   async function submit(url: string, method: string, body: Record<string, unknown>, success: string): Promise<boolean> {
     setSaving(true);
-    setError('');
-    setNotice('');
     setOperation(success);
     setBulkProgress(null);
     setFeedback({ status: 'processing', title: success, message: 'Saving your changes…' });
@@ -257,7 +254,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       return true;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The change could not be saved.';
-      setError(message);
       setFeedback({ status: 'error', title: 'Action not completed', message });
       return false;
     } finally {
@@ -282,8 +278,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     if (!window.confirm('Permanently delete ' + className + ' from this school workbook? This removes its class setup row and cannot be undone. Any existing records that refer to this class may no longer display its class details.')) return;
     setSaving(true);
     setDeletingClassId(classId);
-    setError('');
-    setNotice('');
     setOperation('Deleting ' + className);
     setFeedback({ status: 'processing', title: 'Deleting ' + className, message: 'Removing the class from the school workbook…' });
     try {
@@ -294,7 +288,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       setFeedback({ status: 'success', title: 'Successfully completed', message: className + ' has been permanently removed and the updated class list is confirmed.' });
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'The class could not be deleted. The workbook was not confirmed as updated.';
-      setError(message);
       setFeedback({ status: 'error', title: 'Deletion not confirmed', message });
     } finally {
       setSaving(false);
@@ -310,10 +303,16 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     const standard = [...standardByCode.values()];
     const existingCodes = new Set(data.classes.map((item) => String(item.Class_Code).trim().toUpperCase()));
     const missing = standard.filter((item) => !existingCodes.has(item.code.toUpperCase()));
-    if (!selected.length) { setError('Select at least one class group to continue.'); return; }
-    if (!missing.length) { setNotice('All classes in the selected groups are already present. No duplicates were created.'); return; }
+    if (!selected.length) {
+      setFeedback({ status: 'error', title: 'No class group selected', message: 'Select at least one active class group before continuing.' });
+      return;
+    }
+    if (!missing.length) {
+      setFeedback({ status: 'success', title: 'No changes needed', message: 'All classes in the selected groups are already present. No duplicates were created.' });
+      return;
+    }
     if (!window.confirm('Add ' + missing.length + ' missing classes from ' + selected.map((group) => group.label).join(', ') + '? Existing classes will be retained.')) return;
-    setSaving(true); setError(''); setNotice(''); setOperation('Adding selected class groups'); setBulkProgress(0); setBulkCompleted(0); setBulkTotal(missing.length); setFeedback({ status: 'processing', title: 'Adding selected class groups', message: 'Preparing ' + missing.length + ' classes…' });
+    setSaving(true); setOperation('Adding selected class groups'); setBulkProgress(0); setBulkCompleted(0); setBulkTotal(missing.length); setFeedback({ status: 'processing', title: 'Adding selected class groups', message: 'Preparing ' + missing.length + ' classes…' });
     let completed = 0;
     try {
       for (const schoolClass of missing) {
@@ -332,7 +331,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       setSelectedClassGroups([]);
     } catch (cause) {
       const message = (cause instanceof Error ? cause.message : 'Bulk class creation stopped.') + ' ' + completed + ' of ' + missing.length + ' new classes received successful server responses. Refresh and verify before retrying; existing classes will be skipped.';
-      setError(message);
       setFeedback({ status: 'error', title: 'Bulk addition not fully completed', message });
       await refresh();
     } finally { setSaving(false); setOperation(''); setBulkProgress(null); setBulkCompleted(0); setBulkTotal(0); }
