@@ -1,0 +1,200 @@
+# Teaching Assignment and Teacher Access Architecture
+
+**Status:** Approved engineering specification for PR #7 refinement  
+**Scope:** School workspace, teaching allocations and future teacher portal  
+**Target schema:** School workbook v1.4.0 (additive)  
+**Deployment boundary:** TEST/Preview only; no Apps Script deployment or production change is authorised by this specification.
+
+## 1. Purpose
+
+Teaching allocation must represent both a teacher's class responsibility and their subject responsibilities. One staff member may be a class teacher for one class and teach one or more subjects in several classes. A rotational teacher is represented by several explicit class-subject allocations, not by a separate staff identity or an unrestricted role.
+
+The assignment model is also the future source of academic scope for the teacher portal. It must be compatible with Learners, Staff, Academics, Attendance, Fees and Finance, Reports, and future Timetable and School User Management workflows.
+
+## 2. Product boundaries and current implementation
+
+The school workspace navigation contains six management areas:
+
+- Learners: operational learner register and import.
+- Staff: staff register and initial teacher allocation workflow.
+- Academics: academic years, terms and classes are currently managed; subject catalogue and class-subject offering management are required additions.
+- Attendance: planned learner and staff attendance workflows; current repository contains the attendance data contract and pure attendance-summary logic, not a complete operational UI.
+- Fees and Finance: planned fee schedules, learner charges, receipts, allocations, adjustments and ledger.
+- Reports: planned academic, attendance and financial reports and immutable report publications.
+
+The workbook already contains the required identity and relationship tables: `Staff`, `Teachers`, `Teacher_Assignments`, `Classes`, `Subjects`, `Class_Subjects`, `Academic_Years`, `Academic_Terms`, `Learners`, `Learner_Class_History`, `Assessment_Entries`, `Attendance_Records`, `School_Attendance_Days`, fee ledger tables, report publication tables, `School_Users`, `Roles`, `Permissions`, `Role_Permissions`, `User_Role_Assignments`, and audit records.
+
+The current assignment implementation has one row per teacher/class/year and an optional subject. It infers `CLASS_TEACHER` when subject is blank and `SUBJECT_TEACHER` when a subject is selected. It does not currently validate that a subject is actually offered to the selected class in `Class_Subjects`, does not support term-specific allocation, and the Academic Setup UI does not yet maintain the subject catalogue or class-subject offerings. These are integration gaps to close.
+
+## 3. Core domain model
+
+### 3.1 One staff identity
+
+- A person has one permanent `Staff_ID`.
+- For teaching staff, `Teacher_ID` remains equal to `Staff_ID`; legacy Teacher_ID values are preserved during migration.
+- The `Staff` master remains the canonical employment/person record.
+- The existing `Teachers` worksheet remains as a compatibility projection for academic workflows until all consumers are migrated. It must not become a second identity source.
+- A staff member may have many class and subject assignments over time. Never create a second staff record to represent another class or subject.
+
+### 3.2 Assignment meanings
+
+The existing `Teacher_Assignments` table remains the canonical teaching allocation ledger.
+
+- `CLASS_TEACHER`: class-level responsibility for one class. Subject_ID is blank. There may be only one active primary class teacher for a class within an overlapping academic period.
+- `SUBJECT_TEACHER`: authority to teach/assess one subject in one class. Subject_ID is required.
+- A class teacher who also teaches subjects receives one CLASS_TEACHER row plus separate SUBJECT_TEACHER rows.
+- A rotational teacher is simply a teacher with SUBJECT_TEACHER rows for multiple classes. No separate identity or wildcard permission is created.
+- Generalist teachers (common in preschool through Basic 3) receive explicit SUBJECT_TEACHER rows for each subject offered in their class. The UI may offer “Select all subjects offered to this class” as a bulk convenience, but it must create one explicit row per subject.
+- Multiple teachers may be allocated to the same class-subject where the school intentionally uses shared teaching. Duplicate overlapping allocations for the same teacher/class/subject/period are rejected.
+
+### 3.3 Academic period
+
+Append optional `Term_ID` to the end of `Teacher_Assignments` (do not reorder or rename existing headers).
+
+- Blank Term_ID means the assignment applies across the whole Academic_Year_ID.
+- A populated Term_ID means the assignment applies only to that term and must belong to the selected academic year.
+- Start_Date and End_Date further constrain the assignment. End_Date is inclusive for historical display and access evaluation.
+- Assignment periods must fall within the academic year and, when Term_ID is populated, within the term's dates.
+- A year-wide assignment conflicts with an overlapping term-specific assignment for the same teacher/class/subject; reject the overlap rather than guessing precedence.
+
+### 3.4 Class-subject offering is a prerequisite
+
+`Subjects` is the school subject catalogue. `Class_Subjects` is the authoritative mapping of which subjects are offered in which class and academic year.
+
+- A subject teacher may only be assigned to an active Class_Subject offering for the same school, class and academic year.
+- The class and subject must be active and belong to the authenticated school.
+- If a subject has an Education_Level, it must match the class Education_Level or be explicitly designated as a general subject. Explicit class offering remains required.
+- Subject allocation is not inferred from a matching name or education level alone.
+- The Academics module must therefore provide subject catalogue and class-subject offering management before staff allocation can be considered complete.
+
+## 4. Assignment UI and controlled inputs
+
+All entity selections must use dropdowns populated from the authenticated school's current workspace data. Do not ask users to type class names, subject names, academic years, terms, or assignment types.
+
+The allocation editor must provide:
+
+1. Staff member (when allocating from the central allocation workspace); otherwise the selected staff profile is fixed and displayed.
+2. Academic year dropdown (active years only).
+3. Term dropdown filtered by selected academic year, with an explicit “Entire academic year” option.
+4. Class dropdown (active classes only).
+5. Assignment type dropdown: Class teacher or Subject teacher.
+6. Subject dropdown filtered by the selected class and academic year's active Class_Subject offerings. It is required only for Subject teacher.
+7. Start date and optional end date.
+8. A reviewable allocation list before saving.
+
+Changing academic year resets the term and re-filters offerings. Changing class resets the subject and loads only offerings for that class/year. Class teacher selection clears and disables Subject. Subject teacher selection requires a subject. Stale/inactive options must not remain selectable.
+
+Support multiple allocation rows in one editing session. The administrator can add/remove draft rows and save the batch. The server validates every row before writing any row. If any row fails validation or conflicts, no rows in that batch are written; return row-specific diagnostics. This avoids partially allocating a teacher across several classes.
+
+“Select all subjects offered to this class” is a convenience that expands into explicit subject rows in the draft; it is never stored as a wildcard.
+
+## 5. Backend validation and lifecycle
+
+All checks are server-side, under the school tenant resolved from the authenticated session. Ignore/reject client-supplied School_ID, workbook IDs, names, class labels and subject labels as authority; accept stable IDs and re-resolve records in the trusted workbook.
+
+Before an assignment batch is written, validate:
+
+- Staff exists in this school, is TEACHING and ACTIVE.
+- Class exists, is ACTIVE and belongs to the school.
+- Academic year exists and is ACTIVE.
+- Optional term exists, is ACTIVE and belongs to the selected academic year.
+- Subject teacher assignment includes a subject that is ACTIVE and has an ACTIVE Class_Subject offering for the same class/year.
+- Class teacher assignment has no subject.
+- Dates are valid, ordered and contained in the selected academic period.
+- No duplicate or overlapping assignment exists for the same teacher/class/subject/period.
+- No overlapping primary class-teacher assignment exists for the same class/period.
+- Assignment status transitions are valid.
+
+Use one script lock for batch validation and writes. Validate the complete batch before the first write. If a write or audit append fails, roll back every row written by that batch. Audit the actor, action, school, staff, assignment IDs, period, before/after state and timestamp. Never delete historical assignment rows; ending an assignment sets status and end date.
+
+Staff lifecycle:
+- ON_LEAVE suspends currently active assignments.
+- Returning from ON_LEAVE restores only assignments suspended by that leave transition, subject to their dates and academic period still being valid.
+- INACTIVE ends active or suspended assignments.
+- Reactivating an INACTIVE staff member does not revive ended assignments automatically; an administrator must create new allocations.
+- Account suspension/deactivation (when School User Management is implemented) blocks sign-in independently of staff status and assignments.
+
+## 6. Effective teacher access model
+
+Teacher portal authentication is a future phase. Staff_ID is an identifier, not a password. Passwords, password hashes, session tokens and raw credentials must never be stored in Google Sheets or school workbooks. A future authenticated `School_Users` record links to the staff member using `Linked_Person_Type=STAFF` and `Linked_Person_ID=Staff_ID`.
+
+Effective access is the intersection of:
+
+1. Valid authenticated school user and active school account.
+2. Active linked staff record.
+3. Active User_Role_Assignments and the relevant Role_Permissions capability.
+4. An active teaching assignment that scopes the requested class, subject, academic year, optional term and date.
+5. The target learner's current/historical class placement for the requested period.
+
+Role permissions answer “what operation may this user perform?” Teaching assignments answer “which class/subject records may they perform it on?” Neither replaces the other. Do not duplicate every subject allocation as a separate role grant.
+
+### Operation scopes
+
+- Score entry/correction: requires the relevant assessment permission plus an active SUBJECT_TEACHER assignment for the exact class, subject, academic year, term and date. CLASS_TEACHER alone does not grant score-entry permission.
+- Learner attendance: requires ATTENDANCE_RECORD plus an active CLASS_TEACHER assignment for the class/period, or a separately authorised attendance-officer role with an explicit class/school scope. A subject assignment alone does not grant class attendance access.
+- Class roster and class-level learner view: requires learner-view capability plus an active CLASS_TEACHER assignment or an explicit broader school administrative scope.
+- Reports: class teachers may receive class-scoped academic summaries; subject teachers may receive subject/class-scoped assessment views. Report publication remains a separately authorised operation.
+- Fees and finance: no teacher access is implied by a teaching assignment. Fee viewing/collection/adjustment requires explicit finance permissions and appropriate role/scope.
+- Staff attendance: separate from learner attendance and teaching allocations. It is governed by staff-attendance permissions and the future staff-attendance workflow.
+- Timetable (future): consumes the same active class-subject-teacher allocations; it must reject overlapping teacher or room slots without changing the source assignments.
+
+Every API action must repeat these checks. Hiding menu items or dropdown options is usability, not security.
+
+## 7. Cross-module data flow
+
+- Learners: use permanent Learner_ID and Learner_Class_History to confirm class membership for the assessment/attendance period; do not use learner names as keys.
+- Academics: Academic_Years, Academic_Terms, Classes, Subjects and Class_Subjects are authoritative catalogues and period definitions.
+- Staff: Staff and Teacher_ID provide the stable person identity; Teacher_Assignments provides teaching scope.
+- Assessments: Assessment_Entries already stores Learner_ID, Class_ID, Subject_ID, Academic_Year_ID, Term_ID and Teacher_ID. Score writes must verify the exact assignment.
+- Attendance: Attendance_Records stores learner/class/year/term/date; class teacher allocation can scope class attendance, while staff attendance is a distinct workflow.
+- Fees: learner accounts and the fee ledger remain keyed by Learner_ID and academic period. Teaching allocations must not grant financial access.
+- Reports: report generation joins learner, assessment, attendance and finance data by permanent IDs and period. Teacher-visible report data is filtered by teacher scope; fee balances remain hidden unless an explicit finance/report permission permits them.
+- Audit: staff allocation, changes and lifecycle events are auditable and attributable to the authenticated school user.
+- Future timetable: uses allocation IDs and class/subject/teacher IDs, with its own schedule and room-conflict validation.
+
+## 8. Loading, progress and completion feedback
+
+Every asynchronous action must provide feedback at or adjacent to the action that initiated it.
+
+- Initial workspace load: visible loading indicator; do not flash an empty state while data is still loading.
+- Save/register/update/end/assign actions: disable the initiating control while pending and show a spinner plus an action-specific label (for example, “Saving allocations…”).
+- Batch allocation: show completed/total progress; increment only after a successful server response.
+- Success: show a check indicator and a message only after the server response succeeds and a fresh workspace read confirms the expected records/state.
+- Failure: show a clear error indicator and actionable message; preserve draft input for correction.
+- Never show success merely because the button was clicked or a request was sent.
+- Use consistent status styling and aria-live semantics across Staff and Academics.
+
+## 9. Compatibility and migration
+
+- Keep all existing Teacher_ID values and existing Teacher_Assignments rows.
+- Keep the first 12 Teacher_Assignments columns in their current order; append Term_ID.
+- Keep `Class_Subjects` and `Subjects` as existing tabs; do not create parallel tables.
+- Workbook schema change is additive and versioned as 1.4.0. Missing trailing headers may be appended. Existing records, tabs and unknown columns must not be deleted or rewritten.
+- Existing assignments with blank Term_ID remain year-wide.
+- Legacy assignment types are normalised conservatively: blank Subject_ID = CLASS_TEACHER; populated Subject_ID = SUBJECT_TEACHER. Invalid or orphaned legacy rows are surfaced for review and do not grant access.
+- No automatic wildcard assignment is introduced.
+
+## 10. Acceptance and regression tests
+
+At minimum, test:
+
+1. One staff member can be both class teacher for Basic 4 and subject teacher for Science/History in Basic 4, Basic 5 and Basic 6.
+2. A rotational teacher receives only the explicitly allocated class-subject combinations.
+3. A generalist teacher's “all offered subjects” convenience expands to individual explicit assignments.
+4. A subject cannot be allocated to a class without an active Class_Subject offering.
+5. A subject/class education-level mismatch is rejected unless explicitly designated general.
+6. Term-specific allocation cannot be used in another term; year-wide allocation works across terms in its year.
+7. Year/term mismatch, inactive class/subject/year/term and out-of-period dates are rejected.
+8. Duplicate and overlapping allocations are rejected; multiple different teachers may share one class-subject where allowed.
+9. Only one overlapping primary class teacher exists for a class/period.
+10. Batch validation failure writes no assignments; mid-write/audit failure rolls back the entire batch.
+11. ON_LEAVE suspends assignments, return restores only the eligible suspended rows, and INACTIVE ends them.
+12. Existing teacher IDs, old assignments and workbook records survive schema migration.
+13. Teacher access is denied without both a capability permission and the matching assignment scope.
+14. Class teachers cannot enter scores solely by virtue of being class teachers; subject teachers cannot record class attendance solely by virtue of subject allocation.
+15. Cross-tenant IDs, forged class/subject IDs, expired assignments and learner class mismatches are denied.
+16. Loading, processing, success-check and failure feedback are observable at the initiating controls; success follows a verified refresh.
+
+## 11. Explicit exclusions for this PR
+
+This PR refines Staff Management and the prerequisite academic subject-offering controls only. It does not activate teacher login, password management, teacher portal, score-entry, learner attendance, staff attendance, fees, report publication or timetable. Those future modules must call the shared effective-access policy when implemented. No production deployment, data import or PR merge is part of this work.
