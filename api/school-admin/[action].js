@@ -99,7 +99,7 @@ module.exports = async function schoolAdminAction(req,res){
         scriptAction: 'deleteSchoolClass',
         params: (body) => ({ classId: body.classId })
       },
-      subjects: {
+      'subjects': {
         method: 'POST',
         scriptAction: 'createSchoolSubject',
         params: (body) => ({ subject: body.subject || {} })
