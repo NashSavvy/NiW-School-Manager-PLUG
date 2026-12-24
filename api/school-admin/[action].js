@@ -101,6 +101,24 @@ module.exports = async function schoolAdminAction(req,res){
       }
     };
 
+    const staffRoutes = {
+      staff: { method: 'GET', scriptAction: 'getSchoolStaffWorkspace', params: () => ({}) },
+      'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
+      'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
+      'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
+      'staff-assignment': { method: 'POST', scriptAction: 'createSchoolStaffAssignment', params: (body) => ({ staffId: body.staffId, classId: body.classId, subjectId: body.subjectId, academicYearId: body.academicYearId, startDate: body.startDate }) },
+      'staff-assignment-status': { method: 'PATCH', scriptAction: 'endSchoolStaffAssignment', params: (body) => ({ assignmentId: body.assignmentId, endDate: body.endDate }) }
+    };
+    const staffRoute = staffRoutes[action];
+    if (staffRoute) {
+      if (req.method !== staffRoute.method) { res.setHeader('Allow', staffRoute.method); return res.status(405).json({ ok:false, message:'Method not allowed.' }); }
+      if (staffRoute.method !== 'GET') assertSchoolCsrf(req);
+      const user = await verifySchoolSession(req);
+      const input = staffRoute.params(req.body || {});
+      const data = await callCentralAppsScript(staffRoute.scriptAction, Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId }), systemActor());
+      return res.status(staffRoute.method === 'POST' ? 201 : 200).json({ok:true,data});
+    }
+
     const learnerRoutes = {
       learners: { method: 'GET', scriptAction: 'getSchoolLearnerWorkspace', params: () => ({}) },
       'learner-register': { method: 'POST', scriptAction: 'createSchoolLearner', params: (body) => ({ learner: body.learner || {} }) },
