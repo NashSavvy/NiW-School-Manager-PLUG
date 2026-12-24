@@ -367,6 +367,71 @@ function staffAssignmentConflicts_(candidate, other, year, term) {
   return candidateStart <= otherEnd && otherStart <= candidateEnd;
 }
 
+/**
+ * Resolve a teacher's effective assignment before a teacher-facing academic action.
+ * The caller must supply a context created from the authenticated teacher session;
+ * never accept School_ID or workbook IDs directly from the browser.
+ */
+function assertTeacherAssignmentAccess_(context, params) {
+  function deny(message) {
+    var error = apiError_('TEACHER_ASSIGNMENT_ACCESS_DENIED', message);
+    error.statusCode = 403;
+    throw error;
+  }
+  if (!context || !context.spreadsheet || !context.schoolId) deny('The teacher workspace could not be verified.');
+  var teacherId = staffText_(params.teacherId, 100, 'A valid teacher identity is required.');
+  var classId = staffText_(params.classId, 100, 'A class is required.');
+  var yearId = staffText_(params.academicYearId, 100, 'An academic year is required.');
+  var termId = String(params.termId || '').trim();
+  var subjectId = String(params.subjectId || '').trim();
+  var accessDate = staffDate_(params.accessDate || new Date().toISOString().slice(0, 10), 'A valid access date is required.');
+  var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID').find(function (record) {
+    return String(record.Staff_ID) === teacherId || String(record.Teacher_ID || '') === teacherId;
+  });
+  if (!staff || String(staff.Staff_Category).toUpperCase() !== 'TEACHING' || String(staff.Staff_Status).toUpperCase() !== 'ACTIVE') {
+    deny('This teacher account is not active for academic access.');
+  }
+  var year = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (record) {
+    return String(record.Academic_Year_ID) === yearId && String(record.Academic_Year_Status).toUpperCase() === 'ACTIVE';
+  });
+  if (!year) deny('The selected academic year is not active for teacher access.');
+  var term = null;
+  if (termId) {
+    term = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (record) {
+      return String(record.Term_ID) === termId && String(record.Academic_Year_ID) === yearId && String(record.Term_Status).toUpperCase() === 'ACTIVE';
+    });
+    if (!term) deny('The selected term is not active within this academic year.');
+  }
+  var schoolClass = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId).find(function (record) {
+    return String(record.Class_ID) === classId && String(record.Class_Status).toUpperCase() === 'ACTIVE';
+  });
+  if (!schoolClass) deny('The selected class is not active in this school.');
+  if (subjectId) {
+    var subject = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId).find(function (record) {
+      return String(record.Subject_ID) === subjectId && String(record.Subject_Status).toUpperCase() === 'ACTIVE';
+    });
+    var offered = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId).some(function (record) {
+      return String(record.Class_ID) === classId && String(record.Subject_ID) === subjectId &&
+        String(record.Academic_Year_ID) === yearId && String(record.Status).toUpperCase() === 'ACTIVE';
+    });
+    if (!subject || !offered) deny('The selected subject is not currently offered to this class.');
+  }
+  var assignment = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).find(function (record) {
+    var type = String(record.Assignment_Type || (record.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
+    var correctType = subjectId ? type === 'SUBJECT_TEACHER' && String(record.Subject_ID) === subjectId : type === 'CLASS_TEACHER';
+    var start = String(record.Start_Date || year.Start_Date || '');
+    var end = String(record.End_Date || (record.Term_ID && term ? term.End_Date : year.End_Date) || '');
+    return String(record.Teacher_ID) === String(staff.Teacher_ID || staff.Staff_ID) &&
+      String(record.Class_ID) === classId && String(record.Academic_Year_ID) === yearId &&
+      (!record.Term_ID || String(record.Term_ID) === termId) &&
+      String(record.Assignment_Status).toUpperCase() === 'ACTIVE' && correctType &&
+      accessDate >= start && (!end || accessDate <= end);
+  });
+  if (!assignment) deny(subjectId ? 'This teacher is not assigned to the selected class and subject for the requested period.' : 'This teacher is not the approved class teacher for the requested period.');
+  return { staff: staff, assignment: assignment, schoolId: String(context.schoolId), classId: classId,
+    subjectId: subjectId, academicYearId: yearId, termId: termId, accessDate: accessDate };
+}
+
 function endSchoolStaffAssignment_(params) {
   var id = staffText_(params.assignmentId, 100, 'Select a valid assignment.');
   var endDate = staffDate_(params.endDate || new Date().toISOString().slice(0, 10), 'Enter a valid assignment end date.');
