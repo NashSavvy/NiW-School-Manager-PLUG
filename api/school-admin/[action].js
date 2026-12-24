@@ -106,7 +106,7 @@ module.exports = async function schoolAdminAction(req,res){
       'learner-register': { method: 'POST', scriptAction: 'createSchoolLearner', params: (body) => ({ learner: body.learner || {} }) },
       'learner-profile': { method: 'PATCH', scriptAction: 'updateSchoolLearner', params: (body) => ({ learnerId: body.learnerId, learner: body.learner || {} }) },
       'learner-import-preview': { method: 'POST', scriptAction: 'previewSchoolLearnerImport', params: (body) => ({ importBatchId: body.importBatchId, fileDiagnostics: body.fileDiagnostics || [], academicYearId: body.academicYearId, rows: body.rows || [] }) },
-      'learner-import-commit': { method: 'POST', scriptAction: 'commitSchoolLearnerImport', params: (body) => ({ importBatchId: body.importBatchId, importKey: body.importKey, academicYearId: body.academicYearId, confirmPossibleDuplicates: body.confirmPossibleDuplicates === true, totalRows: body.totalRows, rows: body.rows || [] }) }
+      'learner-import-commit': { method: 'POST', scriptAction: 'commitSchoolLearnerImport', params: (body) => ({ importBatchId: body.importBatchId, importKey: body.importKey, academicYearId: body.academicYearId, confirmPossibleDuplicates: body.confirmPossibleDuplicates === true, skipInvalidOptionalFields: body.skipInvalidOptionalFields === true, totalRows: body.totalRows, rows: body.rows || [] }) }
     };
     const learnerRoute = learnerRoutes[action];
     if (learnerRoute) {
