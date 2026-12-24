@@ -21,7 +21,8 @@ async function learnerApi(url:string,method='GET',body?:Record<string,unknown>){
   return payload.data;
 }
 function normaliseHeading(value:unknown){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
-function formatGhanaDate(value:unknown){if(value===null||value===undefined||value==='')return '';if(value instanceof Date&&!Number.isNaN(value.getTime())){const iso=value.toISOString().slice(0,10);const [y,m,d]=iso.split('-');return d+'/'+m+'/'+y;}const s=String(value).trim();const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(iso)return iso[3]+'/'+iso[2]+'/'+iso[1];return s;}\nfunction valueFor(row:Record<string,unknown>,aliases:string[]){const keys=Object.keys(row);const key=keys.find(k=>aliases.includes(normaliseHeading(k)));if(key===undefined||row[key]===null||row[key]===undefined)return '';const value=row[key];return aliases.some(a=>['dateofbirth','dob','birthdate','admissiondate','dateofadmission'].includes(a))?formatGhanaDate(value):String(value).trim();}
+function formatGhanaDate(value:unknown){if(value===null||value===undefined||value==='')return '';if(value instanceof Date&&!Number.isNaN(value.getTime())){const iso=value.toISOString().slice(0,10);const [y,m,d]=iso.split('-');return d+'/'+m+'/'+y;}const s=String(value).trim();const iso=s.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(iso)return iso[3]+'/'+iso[2]+'/'+iso[1];return s;}
+function valueFor(row:Record<string,unknown>,aliases:string[]){const keys=Object.keys(row);const key=keys.find(k=>aliases.includes(normaliseHeading(k)));if(key===undefined||row[key]===null||row[key]===undefined)return '';const value=row[key];return aliases.some(a=>['dateofbirth','dob','birthdate','admissiondate','dateofadmission'].includes(a))?formatGhanaDate(value):String(value).trim();}
 
 export default function LearnerManagementPanel(){
   const [learners,setLearners]=useState<Learner[]>([]);
