@@ -279,9 +279,9 @@ function getSchoolAcademicContext_(params) {
     throw apiError_('SCHOOL_WORKSPACE_UNAVAILABLE', 'The school workspace is not currently available.');
   }
   var spreadsheet = SpreadsheetApp.openById(String(workspace.Workbook_ID));
-  // Additive, idempotent schema migration: existing school workbooks gain new columns/tabs without deleting data.
-  var schema = ensureSchoolWorkbookSchema_(spreadsheet, null);
-  if (schema.missingTabs.length) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE', 'The school workbook could not be upgraded to the current schema.');
+  // Migrate only when the workbook version is stale or required tabs are missing.
+  // Normal workspace reads use the fast path and do not reseed every worksheet.
+  ensureSchoolWorkbookSchemaForRequest_(spreadsheet, String(membership.schoolId));
   return { membership: membership, schoolId: String(membership.schoolId), spreadsheet: spreadsheet };
 }
 
