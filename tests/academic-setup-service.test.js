@@ -1,0 +1,292 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(
+  path.join(__dirname, '..', 'backend', 'apps-script', 'services', 'AcademicSetupService.gs'),
+  'utf8'
+);
+
+function makeSheet(headers, rows = []) {
+  const values = [headers.slice(), ...rows.map((row) => row.slice())];
+  function range(row, column, rowCount = 1, columnCount = 1) {
+    return {
+      getValues: () => values.slice(row - 1, row - 1 + rowCount)
+        .map((entry) => entry.slice(column - 1, column - 1 + columnCount)),
+      getDisplayValues: () => values.slice(row - 1, row - 1 + rowCount)
+        .map((entry) => entry.slice(column - 1, column - 1 + columnCount).map(String)),
+      setValues: (incoming) => incoming.forEach((entry, r) => {
+        values[row - 1 + r] = entry.slice();
+      }),
+      setValue: (value) => { values[row - 1][column - 1] = value; }
+    };
+  }
+  return {
+    values,
+    getLastRow: () => values.length,
+    getLastColumn: () => headers.length,
+    getDataRange: () => range(1, 1, values.length, headers.length),
+    getRange: range,
+    appendRow: (row) => values.push(row.slice()),
+    deleteRow: (row) => { values.splice(row - 1, 1); },
+    insertRowBefore: (row) => { values.splice(row - 1, 0, Array(headers.length).fill('')); }
+  };
+}
+
+function makeContext() {
+  const schoolId = 'SCH-000001';
+  const sheets = {
+    Academic_Years: makeSheet([
+      'Academic_Year_ID', 'School_ID', 'Academic_Year_Name', 'Start_Date',
+      'End_Date', 'Academic_Year_Status', 'Is_Current', 'Created_At', 'Updated_At'
+    ]),
+    Academic_Terms: makeSheet([
+      'Term_ID', 'School_ID', 'Academic_Year_ID', 'Term_Name', 'Term_Order',
+      'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status',
+      'Created_At', 'Updated_At'
+    ]),
+    Classes: makeSheet([
+      'Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level',
+      'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'
+    ]),
+    School_Audit_Logs: makeSheet([
+      'Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type',
+      'Entity_ID', 'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID'
+    ])
+  };
+  const workbook = { getSheetByName: (name) => sheets[name] || null };
+  const central = { getSheetByName: () => ({}) };
+  let id = 0;
+  const context = vm.createContext({
+    SpreadsheetApp: { openById: () => workbook },
+    LockService: {
+      getScriptLock: () => ({
+        waitLock: () => {},
+        releaseLock: () => {}
+      })
+    },
+    Utilities: {
+      getUuid: () => '00000000-0000-4000-8000-' + String(++id).padStart(12, '0'),
+      formatDate: (date) => date.toISOString().slice(0, 10)
+    },
+    getSchoolAdminMembership_: (params) => {
+      if (params && params.schoolId && params.schoolId !== schoolId) {
+        const error = new Error('School membership mismatch.');
+        error.code = 'FORBIDDEN';
+        throw error;
+      }
+      return {
+      schoolId,
+      schoolCode: 'NIW-000001',
+      schoolName: 'Test School',
+      email: 'admin@example.com',
+      userId: 'USR-000001'
+      };
+    },
+    getCentralRegistryContext_: () => ({ spreadsheet: central }),
+    ensureSchoolWorkbookSchema_: () => ({ missingTabs: [] }),
+    ensureSchoolWorkbookSchemaForRequest_: () => ({ migrated: false, missingTabs: [] }),
+    findCentralRecord_: () => ({
+      School_ID: schoolId,
+      Provisioning_Status: 'SUCCEEDED',
+      Workbook_ID: 'test-workbook'
+    }),
+    apiError_: (code, message) => {
+      const error = new Error(message);
+      error.code = code;
+      error.publicMessage = message;
+      return error;
+    }
+  });
+  new vm.Script(source).runInContext(context);
+  return { context, sheets, schoolId };
+}
+
+test('creates an academic year and prevents duplicate names and overlapping dates', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const first = vm.runInContext(
+    "createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})",
+    context
+  );
+  assert.equal(first.School_ID, schoolId);
+  assert.equal(first.Academic_Year_Name, '2026/2027');
+  assert.equal(first.Is_Current, false);
+  assert.equal(sheets.Academic_Years.values.length, 2);
+  assert.equal(sheets.School_Audit_Logs.values.length, 2);
+
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2027-08-01',endDate:'2028-07-31'}})",
+      context
+    ),
+    /academic year/i
+  );
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolAcademicYear_({academicYear:{name:'2027/2028',startDate:'2027-06-01',endDate:'2028-05-31'}})",
+      context
+    ),
+    /overlaps/i
+  );
+});
+
+test('creates terms only inside their year and prevents overlap or duplicate order', () => {
+  const { context, sheets } = makeContext();
+  vm.runInContext(
+    "createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})",
+    context
+  );
+  const yearId = sheets.Academic_Years.values[1][0];
+  const first = vm.runInContext(
+    "createSchoolAcademicTerm_({term:{academicYearId:'" + yearId + "',name:'First Term',order:1,startDate:'2026-09-01',endDate:'2026-12-20'}})",
+    context
+  );
+  assert.equal(first.Term_Name, 'First Term');
+
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolAcademicTerm_({term:{academicYearId:'" + yearId + "',name:'Second Term',order:2,startDate:'2026-12-15',endDate:'2027-03-20'}})",
+      context
+    ),
+    /overlap/i
+  );
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolAcademicTerm_({term:{academicYearId:'" + yearId + "',name:'Second Term',order:1,startDate:'2027-01-01',endDate:'2027-03-20'}})",
+      context
+    ),
+    /already used/i
+  );
+});
+
+test('sets exactly one current year and term and audits the change', () => {
+  const { context, sheets } = makeContext();
+  vm.runInContext(
+    "createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})",
+    context
+  );
+  const yearId = sheets.Academic_Years.values[1][0];
+  vm.runInContext(
+    "createSchoolAcademicTerm_({term:{academicYearId:'" + yearId + "',name:'First Term',order:1,startDate:'2026-09-01',endDate:'2026-12-20'}})",
+    context
+  );
+  const termId = sheets.Academic_Terms.values[1][0];
+  const result = vm.runInContext(
+    "setSchoolCurrentAcademicPeriod_({academicYearId:'" + yearId + "',termId:'" + termId + "'})",
+    context
+  );
+  assert.equal(result.termName, 'First Term');
+  assert.equal(sheets.Academic_Years.values[1][6], true);
+  assert.equal(sheets.Academic_Terms.values[1][8], true);
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'SET_CURRENT_ACADEMIC_PERIOD');
+});
+
+test('creates school-scoped classes and rejects duplicate class codes', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-1',name:'Basic 1',educationLevel:'PRIMARY',gradeOrder:1,section:'A',capacity:35}})",
+    context
+  );
+  assert.equal(created.School_ID, schoolId);
+  assert.equal(created.Class_Status, 'ACTIVE');
+  assert.equal(sheets.Classes.values.length, 2);
+
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolClass_({schoolClass:{code:'basic-1',name:'Basic One',educationLevel:'PRIMARY'}})",
+      context
+    ),
+    /already exists/i
+  );
+});
+
+test('rejects invalid dates and unsupported education levels', () => {
+  const { context } = makeContext();
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolAcademicYear_({academicYear:{name:'Bad year',startDate:'2026-02-30',endDate:'2027-01-01'}})",
+      context
+    ),
+    /valid academic year/i
+  );
+  assert.throws(
+    () => vm.runInContext(
+      "createSchoolClass_({schoolClass:{code:'X',name:'Example',educationLevel:'UNLISTED'}})",
+      context
+    ),
+    /valid education level/i
+  );
+});
+
+
+test('rejects a client-supplied different School_ID and isolates listed rows', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Classes.values.push(
+    ['CLASS-OWN', schoolId, 'BASIC-1', 'Basic 1', 'PRIMARY', 1, '', 30, 'ACTIVE', '', ''],
+    ['CLASS-OTHER', 'SCH-000002', 'BASIC-1', 'Basic 1', 'PRIMARY', 1, '', 30, 'ACTIVE', '', '']
+  );
+
+  assert.throws(
+    () => vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'SCH-000002'})", context),
+    /membership mismatch/i
+  );
+
+  const workspace = vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'" + schoolId + "'})", context);
+  assert.equal(workspace.classes.length, 1);
+  assert.equal(workspace.classes[0].School_ID, schoolId);
+  assert.equal(workspace.activeClasses.length, 1);
+});
+
+
+test('permanently deletes the class row from its school workbook and records the deletion', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-2',name:'Basic 2',educationLevel:'PRIMARY',gradeOrder:2}})",
+    context
+  );
+  const result = vm.runInContext(
+    "deleteSchoolClass_({classId:'" + created.Class_ID + "',schoolId:'" + schoolId + "'})",
+    context
+  );
+  assert.equal(result.deleted, true);
+  assert.equal(sheets.Classes.values.length, 1);
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'DELETE_CLASS');
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[6], created.Class_ID);
+  assert.match(sheets.School_Audit_Logs.values.at(-1)[8], /permanently removed/);
+  const workspace = vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'" + schoolId + "'})", context);
+  assert.equal(workspace.classes.length, 0);
+  assert.equal(workspace.activeClasses.length, 0);
+});
+
+test('class deletion cannot remove a class belonging to another school', () => {
+  const { context, sheets } = makeContext();
+  sheets.Classes.values.push(
+    ['CLASS-OTHER', 'SCH-000002', 'BASIC-4', 'Basic 4', 'PRIMARY', 4, '', 30, 'ACTIVE', '', '']
+  );
+  assert.throws(
+    () => vm.runInContext("deleteSchoolClass_({classId:'CLASS-OTHER'})", context),
+    /could not be found/i
+  );
+  assert.equal(sheets.Classes.values.length, 2);
+  assert.equal(sheets.Classes.values[1][0], 'CLASS-OTHER');
+  assert.equal(sheets.School_Audit_Logs.values.length, 1);
+});
+
+test('class row is restored when its deletion audit entry cannot be written', () => {
+  const { context, sheets } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-5',name:'Basic 5',educationLevel:'PRIMARY'}})",
+    context
+  );
+  sheets.School_Audit_Logs.appendRow = () => { throw new Error('Audit store unavailable'); };
+  assert.throws(
+    () => vm.runInContext("deleteSchoolClass_({classId:'" + created.Class_ID + "'})", context),
+    /Audit store unavailable/
+  );
+  assert.equal(sheets.Classes.values.length, 2);
+  assert.equal(sheets.Classes.values[1][0], created.Class_ID);
+});

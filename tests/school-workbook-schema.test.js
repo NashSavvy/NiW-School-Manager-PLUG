@@ -1,0 +1,75 @@
+'use strict';
+const test=require('node:test'); const assert=require('node:assert/strict');
+const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
+const root=path.join(__dirname,'..');
+const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
+test('school workbook schema contains the approved 48 tabs',()=>{
+  assert.equal(contract.tabCount,48); assert.equal(Object.keys(contract.tabs).length,48);
+  assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
+});
+test('school-day register supplies terminal report attendance denominator',()=>{
+  const fields=contract.tabs.School_Attendance_Days.headers;
+  for(const f of ['School_ID','Academic_Year_ID','Term_ID','Attendance_Date','Day_Status','Is_Countable_Day']) assert.ok(fields.includes(f));
+  for(const f of ['Number_Attended','Total_School_Attendance_Days','Attendance_Percentage','Unrecorded_Attendance_Days']) assert.ok(contract.tabs.Report_Publications.headers.includes(f));
+  assert.match(contract.attendanceSummary.missingRecordRule,/unrecorded/i);
+});
+test('all worksheet headers are unique',()=>{
+  for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
+});
+test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs']) {
+    const source=fs.readFileSync(path.join(root,file),'utf8');
+    assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
+  }
+  const context=vm.createContext({});
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  new vm.Script(schemaSource).runInContext(context);
+  const scriptTabs=vm.runInContext('NIW_SCHOOL_WORKBOOK_TABS_',context);
+  assert.equal(Object.keys(scriptTabs).length,contract.tabCount);
+  for(const [name,table] of Object.entries(contract.tabs)) assert.deepEqual(Array.from(scriptTabs[name] || []),table.headers,name+' headers must match the Apps Script template');
+});
+
+test('learner workbook supports progressive profiles and idempotent import rows',()=>{
+  const learner=contract.tabs.Learners.headers;
+  for(const field of ['Learner_ID','School_ID','Full_Name','Current_Class_ID','Learner_Status','Nationality','Residential_Address','Previous_School']) assert.ok(learner.includes(field));
+  for(const field of ['Import_Key','Records_Succeeded','Records_Pending']) assert.ok(contract.tabs.Data_Import_Batches.headers.includes(field));
+  for(const field of ['Import_Key','Source_Row_Number','Row_Fingerprint','Learner_ID','Row_Status']) assert.ok(contract.tabs.Data_Import_Rows.headers.includes(field));
+});
+
+test('authenticated school workspace uses the version-gated additive migration',()=>{
+  const source=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(source,/ensureSchoolWorkbookSchemaForRequest_\(spreadsheet, String\(membership\.schoolId\)\)/);
+  assert.doesNotMatch(source,/ensureSchoolWorkbookSchema_\(spreadsheet, null\)/);
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  assert.match(schemaSource,/updateSchoolProfileSchemaVersion_\(spreadsheet\)/);
+  assert.match(schemaSource,/String\(values\[versionIndex\] \|\| ''\) === NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_/);
+  assert.match(schemaSource,/lock\.waitLock\(20000\)/);
+});
+
+test('current workbook schema fast path skips migration; stale version migrates once',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({
+    apiError_:(code,message)=>Object.assign(new Error(message),{code}),
+    LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})}
+  });
+  new vm.Script(schemaSource).runInContext(context);
+  const headers=['School_ID','Schema_Version'];
+  let version='1.2.0';
+  const profile={
+    getLastRow:()=>2,getLastColumn:()=>headers.length,
+    getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
+  };
+  const names=vm.runInContext('Object.keys(NIW_SCHOOL_WORKBOOK_TABS_)',context);
+  const sheets={School_Profile:profile};
+  names.forEach(name=>{if(name!=='School_Profile')sheets[name]={};});
+  const spreadsheet={getSheetByName:name=>sheets[name]||null};
+  let migrations=0;
+  context.ensureSchoolWorkbookSchema_=()=>{migrations++;return {missingTabs:[]};};
+  const current=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
+  assert.equal(current.migrated,false);
+  assert.equal(migrations,0);
+  version='1.1.0';
+  const stale=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
+  assert.equal(stale.migrated,true);
+  assert.equal(migrations,1);
+});

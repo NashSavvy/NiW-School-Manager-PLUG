@@ -4,26 +4,36 @@ A multi-school management and academic administration platform by NiW. This is a
 
 ## Current implementation status
 
-**Foundation stage (0.1.2).** This initial codebase establishes the project structure, public-facing frontend shell, central API health endpoint, architectural records and initial data contracts. Registration, authentication, approval workflows, Drive/Sheets provisioning and tenant operations are not yet connected to live services.
+**Current foundation: Stages 2–3 implemented; Phases A–B in implementation.** Public registration, Firebase-based NiW central sign-in, server-validated HTTP-only administrator sessions, the private application queue and review actions are implemented on review branches. The current implementation branch adds the versioned 47-tab per-school workbook contract, the school instructional-day register, attendance-summary calculation, and Super Administrator-only workspace provisioning with retry tracking.
 
-## Architecture at a glance
+The A/B branch is not merged or deployed. Live operation still requires Vercel/Firebase configuration, a NiW central registry spreadsheet, a NiW-owned Drive root folder, HMAC Script Properties, and installation/deployment of all Apps Script files. Initial school administrator records are prepared in the workbook; email dispatch and account activation are a subsequent integration.
+
+## Architecture
 
 - `frontend/` — React + TypeScript web application built with Vite.
-- `backend/apps-script/` — Google Apps Script API foundation.
+- `api/` — Same-origin Vercel Functions for public registration, central authentication, central application review and location lookups.
+- `server/` — Firebase Admin session verification, central Apps Script proxy and location provider adapters.
+- `backend/apps-script/` — Apps Script API, application domain services and Google Sheets repository adapters.
 - `backend/schemas/` — Central registry and per-school workbook contracts.
-- `docs/` — Architecture, security boundaries and staged implementation plan.
+- `docs/` — Architecture, design system, security boundaries, implementation and deployment guidance.
+- `scripts/` — Trusted administrator role-grant utility.
+- `tests/` — Node.js tests for API input checks, central access control, workbook schema, provisioning contracts and attendance calculations.
 
-The central registry owns school identity, application state, account status and workspace references. Each approved school receives its own Drive folder and workbook. The server resolves a school workspace from the authenticated user context; the browser must never choose a workbook ID.
+Business logic uses repository interfaces. Google Sheets is the initial application-data adapter. Firebase Authentication is the separate identity provider. This keeps identity and application data independent so the database can later move to PostgreSQL/Supabase without rebuilding the core application.
 
-## Visual design system
+## Approved visual identity
 
-The approved interface direction is academic and professional, using dark, grey, summer green, off-white and gold. The primary typeface is Source Sans 3 throughout, with a clear hierarchy and no decorative display font. See [`docs/design-system.md`](docs/design-system.md) for the palette, typography and usage rules.
+The academic palette is dark (`#18231C`), grey (`#69736D`), summer green (`#8BCF75`), off-white (`#F7F7F2`) and gold (`#C6A15A`). Source Sans 3 is used throughout, with restrained headings and readable text. See [`docs/design-system.md`](docs/design-system.md).
 
 ## Requirements
 
-- Node.js 22.12 or newer (22.16+ recommended for the current Vite toolchain).
+- Node.js 24.x (24.12 or newer).
 - npm 10 or newer.
-- A Google Apps Script project for backend deployment (not configured in this foundation package).
+- Vercel project connected to this repository.
+- Firebase project with Email/Password Authentication enabled.
+- Firebase Admin service-account JSON for server-side session verification.
+- Google Apps Script Web App and private central registry spreadsheet.
+- Verified GhanaPostGPS-compatible provider endpoints for automatic address resolution and reverse lookup.
 
 ## Local development
 
@@ -32,35 +42,63 @@ npm install
 npm run dev
 ```
 
-The frontend development server runs on the Vite local URL shown in the terminal.
+The Vite frontend runs at the URL shown by Vite. Use `vercel dev` for local end-to-end testing of Vercel Functions.
 
-## Production build
+## Validation
 
 ```bash
+npm test
 npm run typecheck
 npm run build
 ```
 
-## Backend foundation
+The test suite covers input validation, location normalisation, central role claims, CSRF and unauthorised central API access. Run these commands in a network-enabled environment before deployment. A full Vite production build must be confirmed by Vercel after dependencies are installed.
 
-The Apps Script source is in `backend/apps-script/`. Configure Script Properties and deployment access only when the central backend implementation phase begins. Do not paste secrets into source files or frontend environment variables.
+## Vercel configuration
 
-## Product rules captured in this repository
+The repository root is the Vercel project root. The `vercel.json` configures the Vite build, `frontend/dist` output and direct navigation to application routes. Vercel Functions live in the root `api/` directory. See [`docs/vercel-deployment.md`](docs/vercel-deployment.md).
 
-1. Registration is public; application review is private to authorised NiW central administrators.
+## Firebase central authentication
+
+The Control Centre uses Firebase Authentication email/password sign-in and server-side Firebase session cookies. There is no public central administrator sign-up. Central accounts are created by an authorised NiW Firebase project owner and assigned a role using `npm run admin:grant-role`. See [`docs/central-authentication.md`](docs/central-authentication.md).
+
+## Google Apps Script configuration
+
+Apps Script is deployed separately from Vercel. Configure its central spreadsheet ID, HMAC shared secret and data-store provider in Script Properties. Install all Apps Script files in `backend/apps-script/`. See [`docs/backend-setup.md`](docs/backend-setup.md).
+
+## Product rules
+
+1. School registration is public; application review is private to authorised NiW central administrators.
 2. Initial launch supports basic schools: Creche, Nursery, Kindergarten, Primary and Junior High School.
-3. Ownership categories: Private, Public/Government, Mission/Faith-based and Community.
+3. Ownership choices: Private, Public/Government, Mission/Faith-based and Community.
 4. One campus per school account in the initial release.
-5. No school identity document upload is requested during registration or later in the normal approval workflow.
-6. School location uses GhanaPostGPS address resolution and manual map-pin placement as alternatives / fallbacks.
-7. A school is provisioned only after NiW approval.
-8. Each school receives its own folder and workbook.
-9. Public School Code format: `NIW-000001`, sequentially allocated by the backend.
-10. Permanent internal School ID format: `SCH-000001`.
+5. No school identity documents are requested or uploaded during the normal registration and approval workflow.
+6. School location is captured using GhanaPostGPS address resolution and/or manual map-pin placement.
+7. Workspace provisioning begins only after NiW approves the application.
+8. Each school receives its own Drive folder and workbook.
+9. Public School Code: sequential `NIW-000001` format.
+10. Permanent internal School ID: `SCH-000001` format.
 11. One initial primary school administrator.
-12. Subscription architecture is prepared, with payment collection deferred.
-13. One school must not be able to discover or access another school's applications, identity or records.
+12. Subscription architecture is prepared now; payment collection is deferred.
+13. One school must never discover or access another school's application, identity or records.
+14. NiW Super Administrators can approve/reject; Operations Administrators can only access assigned applications and request clarification.
+15. Firebase identity remains separate from Google Sheets application data.
 
-## Repository note
+## Current implementation boundaries
 
-The project folder was prepared independently from Planet Academy. No Planet Academy repository, deployment or source file has been modified.
+- Applicant status lookup, email notification and applicant clarification response are still pending.
+- School ID / School Code allocation and Drive/workbook provisioning are the next implementation stage.
+- Primary school administrator invitation and school portal authentication are not yet implemented.
+- School directory, account suspension and role management screens are planned future central modules.
+- GhanaPostGPS resolver endpoints must be configured with a verified provider before automatic resolution works.
+
+Planet Academy remains operationally separate and has not been modified.
+
+
+## Approved school workbook and attendance model
+
+Each approved school receives one private Google Drive folder and one independent Google Sheets workbook. The workbook contract is versioned at **1.1.0** and defines **47 tabs**. The same tabs are retained across academic years; new academic years are rows in `Academic_Years` and `Academic_Terms`, not new annual workbooks.
+
+The `School_Attendance_Days` tab is the authoritative register of countable instructional days for each school, academic year and term. Terminal reports display the learner's **Number Attended / Total School Attendance Days**, using the permanent Learner ID. Present and Late count as attended; multiple sessions count once per date; missing attendance entries are flagged as unrecorded, not silently treated as absences. See [docs/attendance-register.md](docs/attendance-register.md).
+
+See [docs/phase-a-b.md](docs/phase-a-b.md) for workbook foundation, provisioning steps, required Apps Script properties and retry behavior.

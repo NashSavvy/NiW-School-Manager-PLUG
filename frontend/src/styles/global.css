@@ -154,3 +154,27 @@ button, input { font: inherit; }
   .entry-page { padding: 20px 16px 15px; }.entry-header { gap: 10px; }.entry-card { margin: 35px auto 25px; padding: 24px 20px; }.entry-card h1 { font-size: 27px; }.entry-actions { flex-direction: column; }.entry-actions .button { width: 100%; }
   .control-preview { grid-template-columns: 1fr; }.control-sidebar { min-height: auto; padding: 16px; }.control-sidebar .brand { padding-bottom: 10px; }.control-sidebar-label,.sidebar-item,.sidebar-active,.sidebar-bottom { display: none; }.control-topbar { padding: 0 16px; }.control-content { padding: 24px 16px; }.control-heading { align-items: flex-start; flex-direction: column; }.module-grid { grid-template-columns: 1fr; }
 }
+
+
+/* Shared notices used by school administrator activation and portal entry. */
+.form-notice {
+  border: 1px solid #dce5dc;
+  border-radius: 9px;
+  padding: 12px 14px;
+  margin: 16px 0;
+  color: #46554a;
+  background: #f5f8f3;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.form-notice--success {
+  color: #315c36;
+  background: #f0f6ed;
+  border-color: #d6e6d1;
+}
+.form-notice--error {
+  color: #8c3e34;
+  background: #fbefec;
+  border-color: #efd3ce;
+}
+.form-notice h1 { margin-top: 0; }

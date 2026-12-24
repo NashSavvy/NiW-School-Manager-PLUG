@@ -1,28 +1,854 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
-  "title": "NiW School Manager PLUG Per-School Workbook Contract",
-  "version": "0.1.2",
-  "tenantBoundary": "One workbook belongs to exactly one School ID and must never be shared with another school.",
+  "title": "NiW School Manager PLUG per-school workbook contract",
+  "version": "1.2.0",
+  "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
+  "dateFormat": "YYYY-MM-DD",
+  "timestampFormat": "ISO-8601 UTC",
+  "moneyStorage": "Amounts are stored as integer Ghana pesewas; user-facing views format to GHS.",
+  "tabCount": 48,
   "tabs": {
-    "School_Profile": ["School_ID", "School_Code", "School_Full_Name", "School_Short_Name", "Ownership_Type", "School_Category", "Crest_File_Reference", "Region", "District", "Community", "GhanaPostGPS_Address", "Latitude", "Longitude", "Location_Capture_Method", "Academic_Year", "Created_At", "Updated_At"],
-    "Learners": ["Learner_ID", "Admission_Number", "First_Name", "Middle_Name", "Last_Name", "Date_Of_Birth", "Gender", "Class_ID", "Guardian_Name", "Guardian_Phone", "Status", "Created_At", "Updated_At"],
-    "Teachers": ["Teacher_ID", "First_Name", "Last_Name", "Email", "Phone", "Status", "Created_At", "Updated_At"],
-    "Classes": ["Class_ID", "Class_Name", "Level", "Academic_Year_ID", "Class_Teacher_ID", "Status"],
-    "Subjects": ["Subject_ID", "Subject_Name", "Level", "Status"],
-    "Teacher_Assignments": ["Assignment_ID", "Teacher_ID", "Class_ID", "Subject_ID", "Role", "Academic_Year_ID", "Status"],
-    "Score_Entries": ["Entry_ID", "Learner_ID", "Class_ID", "Subject_ID", "Term_ID", "Assessment_Type", "Score", "Entered_By", "Entered_At", "Updated_At"],
-    "Attendance": ["Attendance_ID", "Learner_ID", "Class_ID", "Date", "Status", "Recorded_By", "Recorded_At"],
-    "Fees": ["Fee_Record_ID", "Learner_ID", "Academic_Year_ID", "Term_ID", "Fee_Item", "Amount_Due", "Amount_Paid", "Balance", "Recorded_By", "Recorded_At"],
-    "Academic_Terms": ["Term_ID", "Academic_Year", "Term_Name", "Start_Date", "End_Date", "Status"],
-    "Activity_Logs": ["Activity_ID", "Actor_ID", "Actor_Role", "Action", "Entity_Type", "Entity_ID", "Timestamp", "Details"]
+    "School_Profile": {
+      "headers": [
+        "School_ID",
+        "School_Code",
+        "School_Name",
+        "School_Category",
+        "Ownership_Type",
+        "Offers_Creche",
+        "Offers_Nursery",
+        "Offers_Kindergarten",
+        "Offers_Primary",
+        "Offers_JHS",
+        "Region",
+        "District",
+        "Community",
+        "Street_Address",
+        "GhanaPostGPS",
+        "GPS_Latitude",
+        "GPS_Longitude",
+        "School_Phone",
+        "Alternate_Phone",
+        "Official_Email",
+        "Headteacher_Name",
+        "Headteacher_Phone",
+        "Crest_Drive_File_ID",
+        "Crest_Updated_At",
+        "Registration_Application_ID",
+        "School_Status",
+        "Created_At",
+        "Updated_At",
+        "Schema_Version"
+      ],
+      "primaryKey": "School_ID"
+    },
+    "School_Settings": {
+      "headers": [
+        "Setting_Key",
+        "Setting_Value",
+        "Value_Type",
+        "Updated_At",
+        "Updated_By"
+      ],
+      "primaryKey": "Setting_Key"
+    },
+    "Learners": {
+      "headers": [
+        "Learner_ID",
+        "School_ID",
+        "Admission_Number",
+        "First_Name",
+        "Middle_Name",
+        "Last_Name",
+        "Date_of_Birth",
+        "Gender",
+        "Admission_Date",
+        "Current_Class_ID",
+        "Learner_Status",
+        "Created_At",
+        "Updated_At",
+        "Full_Name",
+        "Nationality",
+        "Residential_Address",
+        "Previous_School"
+      ],
+      "primaryKey": "Learner_ID"
+    },
+    "Teachers": {
+      "headers": [
+        "Teacher_ID",
+        "School_ID",
+        "Staff_Number",
+        "First_Name",
+        "Middle_Name",
+        "Last_Name",
+        "Phone_Number",
+        "Email_Address",
+        "Date_Joined",
+        "Teacher_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Teacher_ID"
+    },
+    "Learner_Class_History": {
+      "headers": [
+        "History_ID",
+        "School_ID",
+        "Learner_ID",
+        "Academic_Year_ID",
+        "Class_ID",
+        "Start_Date",
+        "End_Date",
+        "Status",
+        "Change_Reason",
+        "Changed_By",
+        "Created_At"
+      ],
+      "primaryKey": "History_ID"
+    },
+    "Classes": {
+      "headers": [
+        "Class_ID",
+        "School_ID",
+        "Class_Code",
+        "Class_Name",
+        "Education_Level",
+        "Grade_Order",
+        "Section",
+        "Capacity",
+        "Class_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Class_ID"
+    },
+    "Subjects": {
+      "headers": [
+        "Subject_ID",
+        "School_ID",
+        "Subject_Code",
+        "Subject_Name",
+        "Education_Level",
+        "Subject_Category",
+        "Display_Order",
+        "Subject_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Subject_ID"
+    },
+    "Class_Subjects": {
+      "headers": [
+        "Class_Subject_ID",
+        "School_ID",
+        "Class_ID",
+        "Subject_ID",
+        "Academic_Year_ID",
+        "Is_Compulsory",
+        "Status"
+      ],
+      "primaryKey": "Class_Subject_ID"
+    },
+    "Teacher_Assignments": {
+      "headers": [
+        "Assignment_ID",
+        "School_ID",
+        "Teacher_ID",
+        "Class_ID",
+        "Subject_ID",
+        "Assignment_Type",
+        "Academic_Year_ID",
+        "Start_Date",
+        "End_Date",
+        "Assignment_Status",
+        "Assigned_By",
+        "Created_At"
+      ],
+      "primaryKey": "Assignment_ID"
+    },
+    "Academic_Years": {
+      "headers": [
+        "Academic_Year_ID",
+        "School_ID",
+        "Academic_Year_Name",
+        "Start_Date",
+        "End_Date",
+        "Academic_Year_Status",
+        "Is_Current",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Academic_Year_ID"
+    },
+    "Academic_Terms": {
+      "headers": [
+        "Term_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Term_Name",
+        "Term_Order",
+        "Start_Date",
+        "End_Date",
+        "Term_Status",
+        "Is_Current",
+        "Score_Entry_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Term_ID"
+    },
+    "School_Calendar": {
+      "headers": [
+        "Calendar_Event_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Event_Title",
+        "Event_Type",
+        "Start_Date",
+        "End_Date",
+        "Applies_To",
+        "Description",
+        "Event_Status",
+        "Created_By",
+        "Created_At"
+      ],
+      "primaryKey": "Calendar_Event_ID"
+    },
+    "Assessment_Schemes": {
+      "headers": [
+        "Scheme_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Education_Level",
+        "Class_ID",
+        "Subject_ID",
+        "Scheme_Name",
+        "Maximum_Total",
+        "Calculation_Method",
+        "Scheme_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Scheme_ID"
+    },
+    "Assessment_Components": {
+      "headers": [
+        "Component_ID",
+        "School_ID",
+        "Scheme_ID",
+        "Component_Name",
+        "Component_Type",
+        "Maximum_Mark",
+        "Weight_Percentage",
+        "Display_Order",
+        "Is_Required",
+        "Component_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Component_ID"
+    },
+    "Assessment_Entries": {
+      "headers": [
+        "Entry_ID",
+        "School_ID",
+        "Learner_ID",
+        "Class_ID",
+        "Subject_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Component_ID",
+        "Score",
+        "Maximum_Mark",
+        "Teacher_ID",
+        "Entry_Date",
+        "Last_Updated",
+        "Entry_Status",
+        "Entry_Revision",
+        "Supersedes_Entry_ID",
+        "Approved_By",
+        "Approved_At"
+      ],
+      "primaryKey": "Entry_ID"
+    },
+    "Grading_Scales": {
+      "headers": [
+        "Grade_Scale_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Education_Level",
+        "Class_ID",
+        "Subject_ID",
+        "Minimum_Score",
+        "Maximum_Score",
+        "Grade",
+        "Remark",
+        "Scale_Status"
+      ],
+      "primaryKey": "Grade_Scale_ID"
+    },
+    "Report_Settings": {
+      "headers": [
+        "Report_Setting_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Education_Level",
+        "Setting_Key",
+        "Setting_Value",
+        "Updated_By",
+        "Updated_At"
+      ],
+      "primaryKey": "Report_Setting_ID"
+    },
+    "Report_Publications": {
+      "headers": [
+        "Publication_ID",
+        "Batch_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Class_ID",
+        "Learner_ID",
+        "Report_Version",
+        "Drive_File_ID",
+        "Batch_Drive_File_ID",
+        "Snapshot_Reference",
+        "Fee_Balance_At_Publication_Pesewas",
+        "Fee_Balance_Type",
+        "Number_Attended",
+        "Total_School_Attendance_Days",
+        "Absent_Days",
+        "Excused_Days",
+        "Unrecorded_Attendance_Days",
+        "Attendance_Percentage",
+        "Published_At",
+        "Published_By",
+        "Publication_Status",
+        "Supersedes_Publication_ID"
+      ],
+      "primaryKey": "Publication_ID"
+    },
+    "Attendance_Settings": {
+      "headers": [
+        "Attendance_Setting_ID",
+        "School_ID",
+        "Attendance_Mode",
+        "Default_Session",
+        "Allow_Late_Status",
+        "Allow_Excused_Status",
+        "Attendance_Threshold",
+        "Updated_At",
+        "Updated_By"
+      ],
+      "primaryKey": "Attendance_Setting_ID"
+    },
+    "School_Attendance_Days": {
+      "headers": [
+        "School_Attendance_Day_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Attendance_Date",
+        "Attendance_Scope_Type",
+        "Scope_ID",
+        "Day_Status",
+        "Is_Countable_Day",
+        "Scheduled_Session_Count",
+        "Day_Notes",
+        "Declared_By",
+        "Declared_At",
+        "Updated_By",
+        "Updated_At",
+        "Entry_Revision"
+      ],
+      "primaryKey": "School_Attendance_Day_ID"
+    },
+    "Attendance_Records": {
+      "headers": [
+        "Attendance_ID",
+        "School_ID",
+        "Learner_ID",
+        "Class_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Attendance_Date",
+        "Session",
+        "Attendance_Status",
+        "Reason",
+        "Recorded_By",
+        "Recorded_At",
+        "Updated_At",
+        "Entry_Revision",
+        "Supersedes_Attendance_ID"
+      ],
+      "primaryKey": "Attendance_ID"
+    },
+    "Fee_Categories": {
+      "headers": [
+        "Fee_Category_ID",
+        "School_ID",
+        "Category_Name",
+        "Description",
+        "Category_Status"
+      ],
+      "primaryKey": "Fee_Category_ID"
+    },
+    "Fee_Schedules": {
+      "headers": [
+        "Fee_Schedule_ID",
+        "School_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Class_ID",
+        "Fee_Category_ID",
+        "Amount_Pesewas",
+        "Effective_Date",
+        "Schedule_Status",
+        "Created_By",
+        "Created_At"
+      ],
+      "primaryKey": "Fee_Schedule_ID"
+    },
+    "Learner_Fee_Charges": {
+      "headers": [
+        "Charge_ID",
+        "School_ID",
+        "Learner_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Fee_Category_ID",
+        "Fee_Schedule_ID",
+        "Amount_Charged_Pesewas",
+        "Due_Date",
+        "Charge_Status",
+        "Created_By",
+        "Created_At"
+      ],
+      "primaryKey": "Charge_ID"
+    },
+    "Fee_Payments": {
+      "headers": [
+        "Payment_ID",
+        "School_ID",
+        "Learner_ID",
+        "Payment_Date",
+        "Amount_Received_Pesewas",
+        "Payment_Method",
+        "Transaction_Reference",
+        "Receipt_Number",
+        "Received_By",
+        "Payment_Status",
+        "Confirmed_At",
+        "Reversed_At",
+        "Reversal_Reason",
+        "Created_At"
+      ],
+      "primaryKey": "Payment_ID"
+    },
+    "Fee_Payment_Allocations": {
+      "headers": [
+        "Allocation_ID",
+        "School_ID",
+        "Payment_ID",
+        "Charge_ID",
+        "Amount_Allocated_Pesewas",
+        "Allocation_Status",
+        "Allocated_At",
+        "Created_By"
+      ],
+      "primaryKey": "Allocation_ID"
+    },
+    "Fee_Adjustments": {
+      "headers": [
+        "Adjustment_ID",
+        "School_ID",
+        "Charge_ID",
+        "Adjustment_Type",
+        "Amount_Pesewas",
+        "Reason",
+        "Requested_By",
+        "Approved_By",
+        "Adjustment_Date",
+        "Adjustment_Status",
+        "Approved_At",
+        "Created_At"
+      ],
+      "primaryKey": "Adjustment_ID"
+    },
+    "Learner_Fee_Ledger": {
+      "headers": [
+        "Ledger_Entry_ID",
+        "School_ID",
+        "Learner_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Transaction_Date",
+        "Transaction_Type",
+        "Debit_Amount_Pesewas",
+        "Credit_Amount_Pesewas",
+        "Source_Type",
+        "Source_ID",
+        "Reversal_Of_Entry_ID",
+        "Carry_Forward_Of_Entry_ID",
+        "Posting_Status",
+        "Posted_By",
+        "Posted_At",
+        "Idempotency_Key"
+      ],
+      "primaryKey": "Ledger_Entry_ID"
+    },
+    "School_Users": {
+      "headers": [
+        "User_ID",
+        "School_ID",
+        "Firebase_UID",
+        "First_Name",
+        "Last_Name",
+        "Email_Address",
+        "Phone_Number",
+        "Linked_Person_Type",
+        "Linked_Person_ID",
+        "Account_Status",
+        "Invitation_Status",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "User_ID"
+    },
+    "Roles": {
+      "headers": [
+        "Role_ID",
+        "School_ID",
+        "Role_Name",
+        "Role_Description",
+        "Role_Type",
+        "Role_Status",
+        "Created_At"
+      ],
+      "primaryKey": "Role_ID"
+    },
+    "Permissions": {
+      "headers": [
+        "Permission_ID",
+        "Module",
+        "Action",
+        "Description",
+        "Risk_Level",
+        "Is_Assignable_To_Schools"
+      ],
+      "primaryKey": "Permission_ID"
+    },
+    "Role_Permissions": {
+      "headers": [
+        "Role_Permission_ID",
+        "School_ID",
+        "Role_ID",
+        "Permission_ID",
+        "Grant_Status",
+        "Updated_By",
+        "Updated_At"
+      ],
+      "primaryKey": "Role_Permission_ID"
+    },
+    "User_Role_Assignments": {
+      "headers": [
+        "Assignment_ID",
+        "School_ID",
+        "User_ID",
+        "Role_ID",
+        "Scope_Type",
+        "Scope_ID",
+        "Academic_Year_ID",
+        "Start_Date",
+        "End_Date",
+        "Assignment_Status",
+        "Assigned_By",
+        "Created_At"
+      ],
+      "primaryKey": "Assignment_ID"
+    },
+    "School_Audit_Logs": {
+      "headers": [
+        "Log_ID",
+        "School_ID",
+        "User_ID",
+        "Action",
+        "Module",
+        "Entity_Type",
+        "Entity_ID",
+        "Timestamp",
+        "Change_Summary",
+        "Outcome",
+        "Request_ID"
+      ],
+      "primaryKey": "Log_ID"
+    },
+    "Admission_Applications": {
+      "headers": [
+        "Application_ID",
+        "School_ID",
+        "First_Name",
+        "Middle_Name",
+        "Last_Name",
+        "Date_of_Birth",
+        "Gender",
+        "Requested_Class_ID",
+        "Application_Date",
+        "Application_Status",
+        "Reviewed_By",
+        "Review_Date",
+        "Decision_Notes",
+        "Created_Learner_ID"
+      ],
+      "primaryKey": "Application_ID"
+    },
+    "Guardian_Contacts": {
+      "headers": [
+        "Guardian_ID",
+        "School_ID",
+        "First_Name",
+        "Last_Name",
+        "Phone_Number",
+        "Alternate_Phone",
+        "Email_Address",
+        "Residential_Address",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Guardian_ID"
+    },
+    "Learner_Guardians": {
+      "headers": [
+        "Learner_Guardian_ID",
+        "School_ID",
+        "Learner_ID",
+        "Guardian_ID",
+        "Relationship",
+        "Is_Primary_Contact",
+        "Is_Emergency_Contact",
+        "Can_Collect_Learner",
+        "Relationship_Status",
+        "Approved_By",
+        "Created_At"
+      ],
+      "primaryKey": "Learner_Guardian_ID"
+    },
+    "Data_Import_Batches": {
+      "headers": [
+        "Import_Batch_ID",
+        "School_ID",
+        "Import_Type",
+        "Source_File_Name",
+        "Source_Drive_File_ID",
+        "Uploaded_By",
+        "Upload_Date",
+        "Records_Received",
+        "Records_Validated",
+        "Records_Rejected",
+        "Import_Status",
+        "Approved_By",
+        "Completed_At",
+        "Import_Key",
+        "Academic_Year_ID",
+        "Created_At",
+        "Records_Succeeded",
+        "Records_Pending"
+      ],
+      "primaryKey": "Import_Batch_ID"
+    },
+    "Data_Import_Errors": {
+      "headers": [
+        "Error_ID",
+        "Import_Batch_ID",
+        "School_ID",
+        "Row_Number",
+        "Field_Name",
+        "Submitted_Value",
+        "Error_Type",
+        "Error_Description",
+        "Resolution_Status",
+        "Resolved_By",
+        "Resolved_At"
+      ],
+      "primaryKey": "Error_ID"
+    },
+    "Guardian_Accounts": {
+      "headers": [
+        "Guardian_Account_ID",
+        "School_ID",
+        "Guardian_ID",
+        "Firebase_UID",
+        "Email_Address",
+        "Phone_Number",
+        "Account_Status",
+        "Last_Login",
+        "Created_At"
+      ],
+      "primaryKey": "Guardian_Account_ID"
+    },
+    "Guardian_Portal_Permissions": {
+      "headers": [
+        "Access_ID",
+        "School_ID",
+        "Guardian_ID",
+        "Learner_ID",
+        "Can_View_Reports",
+        "Can_View_Attendance",
+        "Can_View_Fees",
+        "Can_Receive_Announcements",
+        "Access_Status",
+        "Approved_By",
+        "Approved_At"
+      ],
+      "primaryKey": "Access_ID"
+    },
+    "School_Announcements": {
+      "headers": [
+        "Announcement_ID",
+        "School_ID",
+        "Title",
+        "Message",
+        "Announcement_Type",
+        "Target_Type",
+        "Published_By",
+        "Publish_Date",
+        "Expiry_Date",
+        "Announcement_Status"
+      ],
+      "primaryKey": "Announcement_ID"
+    },
+    "Announcement_Targets": {
+      "headers": [
+        "Target_ID",
+        "School_ID",
+        "Announcement_ID",
+        "Target_Type",
+        "Target_Reference_ID",
+        "Created_At"
+      ],
+      "primaryKey": "Target_ID"
+    },
+    "Notification_Queue": {
+      "headers": [
+        "Notification_ID",
+        "School_ID",
+        "Recipient_ID",
+        "Related_Record_ID",
+        "Notification_Type",
+        "Channel",
+        "Message_Content",
+        "Scheduled_At",
+        "Notification_Status",
+        "Attempt_Count",
+        "Created_At"
+      ],
+      "primaryKey": "Notification_ID"
+    },
+    "Notification_Delivery_Logs": {
+      "headers": [
+        "Delivery_Log_ID",
+        "Notification_ID",
+        "School_ID",
+        "Delivery_Channel",
+        "Provider_Reference",
+        "Attempt_Date",
+        "Delivery_Status",
+        "Failure_Reason"
+      ],
+      "primaryKey": "Delivery_Log_ID"
+    },
+    "Learner_Term_Comments": {
+      "headers": [
+        "Comment_ID",
+        "School_ID",
+        "Learner_ID",
+        "Class_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Comment_Type",
+        "Comment_Text",
+        "Entered_By",
+        "Approval_Status",
+        "Approved_By",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Comment_ID"
+    },
+    "Academic_Year_Rollover_Log": {
+      "headers": [
+        "Rollover_ID",
+        "School_ID",
+        "Previous_Academic_Year_ID",
+        "New_Academic_Year_ID",
+        "Rollover_Status",
+        "Validation_Summary",
+        "Learner_Progression_Summary",
+        "Configuration_Copy_Summary",
+        "Requested_By",
+        "Approved_By",
+        "Started_At",
+        "Completed_At",
+        "Idempotency_Key",
+        "Failure_Details"
+      ],
+      "primaryKey": "Rollover_ID"
+    },
+    "Data_Import_Rows": {
+      "headers": [
+        "Import_Row_ID",
+        "School_ID",
+        "Import_Batch_ID",
+        "Import_Key",
+        "Source_Row_Number",
+        "Row_Fingerprint",
+        "Learner_ID",
+        "Submitted_Name",
+        "Class_ID",
+        "Row_Status",
+        "Error_Details",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Import_Row_ID"
+    }
+  },
+  "attendanceSummary": {
+    "registerTab": "School_Attendance_Days",
+    "learnerRegisterTab": "Attendance_Records",
+    "denominator": "Distinct applicable dates whose School_Attendance_Days Day_Status is OPEN or HALF_DAY and Is_Countable_Day is true.",
+    "numerator": "Distinct applicable learner dates with at least one PRESENT or LATE status; multiple sessions count once per date.",
+    "terminalReportFields": [
+      "Number_Attended",
+      "Total_School_Attendance_Days",
+      "Attendance_Percentage",
+      "Absent_Days",
+      "Excused_Days",
+      "Unrecorded_Attendance_Days"
+    ],
+    "missingRecordRule": "A countable school day without a learner attendance entry is reported as unrecorded; it must not be silently converted to Absent.",
+    "halfDayRule": "HALF_DAY counts as one attendance day.",
+    "scopePrecedence": [
+      "CLASS",
+      "EDUCATION_LEVEL",
+      "SCHOOL"
+    ],
+    "presentAndLateCountAsAttended": true,
+    "halfDayCountsAsOneDay": true
   },
   "rules": [
-    "Every school workbook must contain its immutable School_ID in School_Profile.",
-    "Only backend-resolved workspaces may be accessed by authenticated school users.",
-    "The central registry stores the authoritative mapping between School_ID and workbook ID.",
-    "Passwords, password hashes, session tokens and raw activation secrets are never stored in school workbooks.",
-    "The school crest is stored as a private Drive asset and referenced from School_Profile.",
-    "Every material data change is recorded in Activity_Logs."
+    "School_ID is copied into every school-owned row and must match the server-resolved tenant.",
+    "Workbook tabs are retained across academic years; years and terms are represented as rows.",
+    "School_Attendance_Days is the authoritative school-open-day register and denominator source for term attendance.",
+    "Present and Late count as attended days; a date counts once even if multiple attendance sessions are used.",
+    "Closed and non-instructional days are not included in the total school attendance days.",
+    "Learner and teacher identifiers are permanent and never reassigned.",
+    "Published report snapshots preserve academic results, comments, attendance totals and the term-closing fee balance.",
+    "Financial records use immutable debit/credit ledger postings in integer pesewas; corrections use compensating entries.",
+    "Credentials, passwords, password hashes, raw invitation tokens and session secrets are never stored in school workbooks.",
+    "Unknown sheets are not deleted by schema initialisation; schema changes are additive and versioned."
   ]
 }
