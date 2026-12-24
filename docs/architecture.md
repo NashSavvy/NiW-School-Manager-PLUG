@@ -141,7 +141,7 @@ Apps Script has per-execution time limits and service quotas. Long-running provi
 
 ## 13. Approved school workbook contract v1.1.0
 
-Each approved school receives one independently provisioned workbook with **47 required tabs**. The definitive machine-readable field contract is [`backend/schemas/school-workbook.contract.json`](../backend/schemas/school-workbook.contract.json); Apps Script header creation is defined in [`backend/apps-script/config/SchoolWorkbookSchema.gs`](../backend/apps-script/config/SchoolWorkbookSchema.gs). Schema setup is additive: missing tabs and trailing headers are added, incompatible header changes stop provisioning for review, and unknown tabs or existing records are never deleted.
+Each approved school receives one independently provisioned workbook with **50 required tabs**. The definitive machine-readable field contract is [`backend/schemas/school-workbook.contract.json`](../backend/schemas/school-workbook.contract.json); Apps Script header creation is defined in [`backend/apps-script/config/SchoolWorkbookSchema.gs`](../backend/apps-script/config/SchoolWorkbookSchema.gs). Schema setup is additive: missing tabs and trailing headers are added, incompatible header changes stop provisioning for review, and unknown tabs or existing records are never deleted.
 
 The workbook is reused across academic years. The academic year and term identifiers on all operational rows preserve period ownership. Published reports preserve immutable snapshots, including academic values, approved comments, attendance totals and the fee balance at publication.
 
