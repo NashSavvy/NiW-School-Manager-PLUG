@@ -280,7 +280,7 @@ function deleteSchoolClass_(params) {
 function createSchoolSubject_(params) {
   var input = params.subject || {};
   var name = academicText_(input.name, 100, 'Enter a subject name.');
-  var code = academicText_(input.code, 30, 'Enter a subject code.').toUpperCase().replace(/\\s+/g, '-');
+  var code = academicText_(input.code, 30, 'Enter a subject code.').toUpperCase().replace(/\s+/g, '-');
   var level = academicText_(input.educationLevel, 30, 'Select an education level.').toUpperCase();
   var category = academicText_(input.category, 30, 'Select a subject category.').toUpperCase();
   if (['CRECHE','NURSERY','KINDERGARTEN','PRIMARY','JHS','GENERAL'].indexOf(level) < 0) {
