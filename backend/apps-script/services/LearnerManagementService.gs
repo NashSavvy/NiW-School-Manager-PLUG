@@ -287,8 +287,12 @@ function commitSchoolLearnerImport_(params) {
     var durableRows=learnerReadObjects_(rowSheet).filter(function(x){return String(x.School_ID)===context.schoolId&&String(x.Import_Batch_ID)===batchId&&String(x.Import_Key)===importKey;});
     var durableErrors=learnerReadObjects_(errorsSheet).filter(function(x){return String(x.School_ID)===context.schoolId&&String(x.Import_Batch_ID)===batchId;});
     var finalBatch=learnerReadObjects_(batchSheet).find(function(x){return String(x.Import_Batch_ID)===batchId&&String(x.School_ID)===context.schoolId;});
-    var succeeded=durableRows.filter(function(x){return String(x.Row_Status)==='SUCCEEDED';}).length;
-    var rejected=durableErrors.length;
+    var succeededRowNumbers={};
+    durableRows.forEach(function(x){if(String(x.Row_Status)==='SUCCEEDED')succeededRowNumbers[String(x.Source_Row_Number)]=true;});
+    var succeeded=Object.keys(succeededRowNumbers).length;
+    var rejectedRowNumbers={};
+    durableErrors.forEach(function(x){var rowNumber=String(x.Row_Number||'');if(rowNumber&&!succeededRowNumbers[rowNumber])rejectedRowNumbers[rowNumber]=true;});
+    var rejected=Object.keys(rejectedRowNumbers).length;
     var received=Number(finalBatch&&finalBatch.Records_Received||params.totalRows||rows.length);
     var pending=Math.max(0,received-succeeded-rejected);
     learnerUpdateObject_(batchSheet,'Import_Batch_ID',batchId,context.schoolId,{Records_Succeeded:succeeded,Records_Rejected:rejected,Records_Validated:succeeded+rejected,Records_Pending:pending,Import_Status:durableRows.some(function(x){return String(x.Row_Status)==='ROLLBACK_FAILED';})?'REQUIRES_REVIEW':(rejected>0?'PARTIAL':(pending>0?'IN_PROGRESS':'SUCCEEDED')),Completed_At:pending===0?new Date().toISOString():''});
