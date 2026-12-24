@@ -129,9 +129,9 @@ function learnerImportIdentityMatch_(row,existing,classes,seen){
   if(learnerId){
     var idMatches=(existing||[]).filter(function(x){return String(x.Learner_ID)===learnerId;});
     if(idMatches.length===1)return {status:'EXISTING',reason:'The supplied permanent Learner ID identifies an existing school record.',learnerId:learnerId,candidates:idMatches.map(candidate)};
-    if(idMatches.length>1)return {status:'REVIEW',reason:'The supplied Learner ID appears more than once in this school register.',candidates:idMatches.map(candidate)};
+    if(idMatches.length>1)return {status:'REVIEW',hardConflict:true,reason:'The supplied Learner ID appears more than once in this school register. Resolve the duplicate ID before adding this row.',candidates:idMatches.map(candidate)};
     var sameNameForUnknownId=(existing||[]).filter(function(x){return learnerNormalise_(learnerDisplayName_(x))===name;});
-    return {status:'REVIEW',reason:'The supplied Learner ID was not found in this school register. Verify the ID before adding this row.',candidates:sameNameForUnknownId.map(candidate)};
+    return {status:'REVIEW',hardConflict:true,reason:'The supplied Learner ID was not found in this school register. Correct or clear the ID before adding this row.',candidates:sameNameForUnknownId.map(candidate)};
   }
   if(admission){
     var admissionMatches=(existing||[]).filter(function(x){return String(x.Admission_Number||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===admission;});
@@ -139,9 +139,9 @@ function learnerImportIdentityMatch_(row,existing,classes,seen){
       var match=admissionMatches[0],sameName=learnerNormalise_(learnerDisplayName_(match))===name;
       var sameDob=!dob||!match.Date_of_Birth||String(match.Date_of_Birth)===dob;
       if(sameName&&sameDob)return {status:'EXISTING',reason:'The unique admission number matches an existing learner and the supplied identity details are consistent.',learnerId:String(match.Learner_ID),candidates:[candidate(match)]};
-      return {status:'REVIEW',reason:'The admission number matches an existing record, but the supplied name or date of birth differs. Verify before adding.',candidates:[candidate(match)]};
+      return {status:'REVIEW',hardConflict:true,reason:'The admission number is already assigned to an existing learner, but the supplied name or date of birth differs. Resolve this identifier conflict before adding.',candidates:[candidate(match)]};
     }
-    if(admissionMatches.length>1)return {status:'REVIEW',reason:'This admission number is already assigned to multiple records. Administrator review is required.',candidates:admissionMatches.map(candidate)};
+    if(admissionMatches.length>1)return {status:'REVIEW',hardConflict:true,reason:'This admission number is already assigned to multiple records. Resolve the duplicate admission number before adding.',candidates:admissionMatches.map(candidate)};
   }
   var possible=(existing||[]).filter(function(x){return learnerNormalise_(learnerDisplayName_(x))===name;});
   if(possible.length)return {status:'REVIEW',reason:'A learner with the same name already exists in this school. Compare class, date of birth and admission details before deciding whether this is a different person.',candidates:possible.map(candidate)};
@@ -221,7 +221,7 @@ function previewSchoolLearnerImport_(params) {
     if(!name)errors.push('Learner name is required.');
     if(!classRecord)errors.push(label?'Class "'+label+'" does not match an active class in Academic Setup.':'Class is required.');
     var identity=learnerImportIdentityMatch_(Object.assign({},row,optional.values,{fullName:name,classId:classRecord?String(classRecord.Class_ID):''}),existing,classes,seen);
-    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,firstName:nameParts.firstName,middleName:nameParts.middleName,lastName:nameParts.lastName,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:identity.status!=='NEW',matchStatus:identity.status,matchReason:identity.reason,matchedLearnerId:identity.learnerId||'',matchCandidates:identity.candidates||[],resolution:identity.status==='NEW'?'ADD':'SKIP',valid:errors.length===0},optional.values);
+    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,firstName:nameParts.firstName,middleName:nameParts.middleName,lastName:nameParts.lastName,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:identity.status!=='NEW',matchStatus:identity.status,matchReason:identity.reason,matchedLearnerId:identity.learnerId||'',matchCandidates:identity.candidates||[],hardConflict:identity.hardConflict===true,resolution:identity.status==='NEW'?'ADD':'SKIP',valid:errors.length===0},optional.values);
   });
   var diagnosticMessages=[];
   (Array.isArray(params.fileDiagnostics)?params.fileDiagnostics:[]).slice(0,50).forEach(function(message){diagnosticMessages.push({row:1,type:'FILE_STRUCTURE',value:'',message:String(message).slice(0,500)});});
@@ -297,6 +297,12 @@ function commitSchoolLearnerImport_(params) {
       if(resolution==='SKIP') { skipped.push({sourceRowNumber:sourceRow,learnerId:identity.learnerId||''}); return; }
       if(resolution!=='ADD'&&resolution!=='ADD_AS_NEW') {
         failed.push({sourceRowNumber:sourceRow,error:'This row has not been approved for addition. Select Add as a new learner or Skip.'}); return;
+      }
+      if(identity.hardConflict) {
+        var conflictMessage=identity.reason||'The supplied identifier conflicts with an existing school record. Correct the identifier before adding this row.';
+        failed.push({sourceRowNumber:sourceRow,error:conflictMessage,matchedLearnerId:identity.learnerId||''});
+        learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'IDENTITY_CONFLICT',conflictMessage);
+        return;
       }
       if(identity.status==='EXISTING') {
         var alreadyExists='This learner is already in the school register. The existing record was not duplicated.';
