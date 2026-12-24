@@ -112,16 +112,16 @@ function learnerImportOptionalFields_(row) {
   var errors=[];
   function read(key,max,label) {
     var raw=String(row[key]===undefined||row[key]===null?'':row[key]).trim();
-    if(raw.length>max){errors.push(label+' exceeds '+max+' characters.');return '';}
+    if(raw.length>max){errors.push(label+' exceeds '+max+' characters; this field was skipped.');return '';}
     return raw;
   }
   var dateOfBirth='', admissionDate='';
-  try { dateOfBirth=learnerDate_(row.dateOfBirth); } catch(error) { errors.push('Date of birth must use a valid YYYY-MM-DD date.'); }
-  try { admissionDate=learnerDate_(row.admissionDate); } catch(error) { errors.push('Admission date must use a valid YYYY-MM-DD date.'); }
+  try { dateOfBirth=learnerDate_(row.dateOfBirth); } catch(error) { errors.push('Date of birth is invalid; this field was skipped.'); }
+  try { admissionDate=learnerDate_(row.admissionDate); } catch(error) { errors.push('Admission date is invalid; this field was skipped.'); }
   var gender=read('gender',30,'Gender');
   if(gender) {
     var canonical={female:'Female',f:'Female',male:'Male',m:'Male',other:'Other'};
-    if(!canonical[gender.toLowerCase()]) errors.push('Gender must be Female, Male (or F/M), or Other.');
+    if(!canonical[gender.toLowerCase()]) { errors.push('Gender is not recognised; this field was skipped.'); gender=''; }
     else gender=canonical[gender.toLowerCase()];
   }
   var admissionNumber=read('admissionNumber',60,'Admission number');
@@ -132,15 +132,26 @@ function learnerImportOptionalFields_(row) {
   var guardianPhone=read('guardianPhone',40,'Guardian phone');
   var guardianRelationship=read('guardianRelationship',60,'Guardian relationship');
   var guardianEmail=read('guardianEmail',160,'Guardian email');
-  if((guardianName&&!guardianPhone)||(!guardianName&&guardianPhone)) errors.push('Guardian name and phone must be provided together.');
-  if(guardianPhone&&!/^[+0-9()\-\s]{7,40}$/.test(guardianPhone)) errors.push('Guardian phone contains an invalid format.');
-  if(guardianEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) errors.push('Guardian email is not a valid email address.');
-  if((guardianRelationship||guardianEmail)&&!guardianName) errors.push('Guardian relationship or email requires guardian name and phone.');
+  if((guardianName&&!guardianPhone)||(!guardianName&&guardianPhone)) {
+    errors.push('Guardian name and phone must be supplied together; guardian details were skipped.');
+    guardianName=''; guardianPhone=''; guardianRelationship=''; guardianEmail='';
+  }
+  if(guardianPhone&&!/^[+0-9()\-\s]{7,40}$/.test(guardianPhone)) {
+    errors.push('Guardian phone format is invalid; guardian details were skipped.');
+    guardianName=''; guardianPhone=''; guardianRelationship=''; guardianEmail='';
+  }
+  if(guardianEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) {
+    errors.push('Guardian email is invalid; only the email field was skipped.');
+    guardianEmail='';
+  }
+  if((guardianRelationship||guardianEmail)&&!guardianName) {
+    errors.push('Guardian relationship or email requires guardian name and phone; dependent guardian details were skipped.');
+    guardianRelationship=''; guardianEmail='';
+  }
   return {values:{dateOfBirth:dateOfBirth,gender:gender,admissionDate:admissionDate,admissionNumber:admissionNumber,
     nationality:nationality,residentialAddress:residentialAddress,previousSchool:previousSchool,
     guardianName:guardianName,guardianPhone:guardianPhone,guardianRelationship:guardianRelationship,guardianEmail:guardianEmail},errors:errors};
 }
-
 function previewSchoolLearnerImport_(params) {
   var rows=params.rows;
   if(!Array.isArray(rows)||!rows.length||rows.length>500)throw apiError_('INVALID_IMPORT_ROWS','Upload between 1 and 500 learner rows per preview.');
@@ -156,13 +167,13 @@ function previewSchoolLearnerImport_(params) {
     var name=learnerText_(row.fullName||row.name,160), label=learnerText_(row.className||row.class,80);
     var classRecord=classes.find(function(c){return String(c.Class_ID)===String(row.classId||'');}) ||
       classes.find(function(c){return learnerNormalise_(c.Class_Name)===learnerNormalise_(label)||learnerNormalise_(c.Class_Code)===learnerNormalise_(label);});
-    var optional=learnerImportOptionalFields_(row), errors=optional.errors.slice();
+    var optional=learnerImportOptionalFields_(row), errors=[];
     if(!name)errors.push('Learner name is required.');
     if(!classRecord)errors.push(label?'Class "'+label+'" does not match an active class in Academic Setup.':'Class is required.');
     var duplicateKey=learnerNormalise_(name)+'|'+(classRecord?classRecord.Class_ID:'');
     var possibleDuplicate=!!name&&!!classRecord&&(existing.some(function(x){return learnerNormalise_(learnerDisplayName_(x))+'|'+String(x.Current_Class_ID)===duplicateKey;})||seen[duplicateKey]);
     seen[duplicateKey]=true;
-    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0},optional.values);
+    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0},optional.values);
   });
   return {rows:preview,validCount:preview.filter(function(x){return x.valid&&!x.possibleDuplicate;}).length,
     possibleDuplicateCount:preview.filter(function(x){return x.valid&&x.possibleDuplicate;}).length,
@@ -221,8 +232,8 @@ function commitSchoolLearnerImport_(params) {
       }
       var classRecord=classes.find(function(c){return String(c.Class_ID)===classId&&String(c.Class_Status).toUpperCase()==='ACTIVE';});
       var optional=learnerImportOptionalFields_(item);
-      if(!name||!classRecord||optional.errors.length) {
-        var invalidMessage=(!name?'Learner name is required. ':'')+(!classRecord?'A valid active class is required. ':'')+optional.errors.join(' ');
+      if(!name||!classRecord) {
+        var invalidMessage=(!name?'Learner name is required. ':'')+(!classRecord?'A valid active class is required. ':'');
         failed.push({sourceRowNumber:sourceRow,error:invalidMessage});
         learnerRecordImportErrorSafe_(context,batchId,sourceRow,name+' / '+classId,'VALIDATION',invalidMessage);
         return;
@@ -235,6 +246,7 @@ function commitSchoolLearnerImport_(params) {
         return;
       }
 
+      (Array.isArray(item.warnings)?item.warnings:[]).forEach(function(warning){learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'OPTIONAL_FIELD_SKIPPED',String(warning));});
       var id=learnerNewId_(), now=new Date().toISOString(), fields=optional.values;
       var historyId=learnerNewId_().replace('LRN-','LCH-');
       var importRowId=learnerNewId_().replace('LRN-','LIR-');
