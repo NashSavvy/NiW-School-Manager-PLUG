@@ -133,7 +133,7 @@ function learnerImportOptionalFields_(row) {
   var guardianRelationship=read('guardianRelationship',60,'Guardian relationship');
   var guardianEmail=read('guardianEmail',160,'Guardian email');
   if((guardianName&&!guardianPhone)||(!guardianName&&guardianPhone)) errors.push('Guardian name and phone must be provided together.');
-  if(guardianPhone&&!/^[+0-9()\-\\s]{7,40}$/.test(guardianPhone)) errors.push('Guardian phone contains an invalid format.');
+  if(guardianPhone&&!/^[+0-9()\-\s]{7,40}$/.test(guardianPhone)) errors.push('Guardian phone contains an invalid format.');
   if(guardianEmail&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) errors.push('Guardian email is not a valid email address.');
   if((guardianRelationship||guardianEmail)&&!guardianName) errors.push('Guardian relationship or email requires guardian name and phone.');
   return {values:{dateOfBirth:dateOfBirth,gender:gender,admissionDate:admissionDate,admissionNumber:admissionNumber,
