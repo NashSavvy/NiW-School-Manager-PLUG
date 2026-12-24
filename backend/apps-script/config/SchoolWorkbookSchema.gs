@@ -987,6 +987,73 @@ const NIW_DEFAULT_ROLES_ = [
   ]
 ];
 
+/**
+ * Fast-path schema guard for authenticated workspace requests.
+ * A current marker plus all expected tabs avoids repeating migration/seeding.
+ * Missing/old markers or missing tabs trigger the additive migration once.
+ */
+function ensureSchoolWorkbookSchemaForRequest_(spreadsheet, expectedSchoolId) {
+  if (!spreadsheet) throw apiError_('WORKBOOK_REQUIRED', 'A school workbook is required.');
+  var profile = spreadsheet.getSheetByName('School_Profile');
+  var currentVersion = false;
+  if (profile && profile.getLastRow() >= 2 && profile.getLastColumn() > 0) {
+    var headers = profile.getRange(1, 1, 1, profile.getLastColumn()).getDisplayValues()[0]
+      .map(function (value) { return String(value || '').trim(); });
+    var schoolIndex = headers.indexOf('School_ID');
+    var versionIndex = headers.indexOf('Schema_Version');
+    if (schoolIndex >= 0 && versionIndex >= 0) {
+      var values = profile.getRange(2, 1, 1, profile.getLastColumn()).getValues()[0];
+      var profileSchoolId = String(values[schoolIndex] || '');
+      if (profileSchoolId && profileSchoolId !== String(expectedSchoolId)) {
+        throw apiError_('WORKBOOK_TENANT_MISMATCH', 'The school workbook profile does not match the trusted school account.');
+      }
+      currentVersion = profileSchoolId === String(expectedSchoolId) &&
+        String(values[versionIndex] || '') === NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_;
+    }
+  }
+
+  var names = Object.keys(NIW_SCHOOL_WORKBOOK_TABS_);
+  var missingTabs = names.filter(function (name) { return !spreadsheet.getSheetByName(name); });
+  if (currentVersion && missingTabs.length === 0) {
+    return { schemaVersion: NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_, migrated: false, missingTabs: [] };
+  }
+
+  // Only first access after a schema change (or a detected missing tab) pays
+  // the migration cost. Recheck after locking in case another request migrated.
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    profile = spreadsheet.getSheetByName('School_Profile');
+    currentVersion = false;
+    if (profile && profile.getLastRow() >= 2 && profile.getLastColumn() > 0) {
+      var lockedHeaders = profile.getRange(1, 1, 1, profile.getLastColumn()).getDisplayValues()[0]
+        .map(function (value) { return String(value || '').trim(); });
+      var lockedSchoolIndex = lockedHeaders.indexOf('School_ID');
+      var lockedVersionIndex = lockedHeaders.indexOf('Schema_Version');
+      if (lockedSchoolIndex >= 0 && lockedVersionIndex >= 0) {
+        var lockedValues = profile.getRange(2, 1, 1, profile.getLastColumn()).getValues()[0];
+        var lockedSchoolId = String(lockedValues[lockedSchoolIndex] || '');
+        if (lockedSchoolId && lockedSchoolId !== String(expectedSchoolId)) {
+          throw apiError_('WORKBOOK_TENANT_MISMATCH', 'The school workbook profile does not match the trusted school account.');
+        }
+        currentVersion = lockedSchoolId === String(expectedSchoolId) &&
+          String(lockedValues[lockedVersionIndex] || '') === NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_;
+      }
+    }
+    missingTabs = names.filter(function (name) { return !spreadsheet.getSheetByName(name); });
+    if (!currentVersion || missingTabs.length) {
+      var result = ensureSchoolWorkbookSchema_(spreadsheet, null);
+      if (result.missingTabs.length) {
+        throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE', 'The school workbook could not be upgraded to the current schema.');
+      }
+      return { schemaVersion: NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_, migrated: true, missingTabs: [] };
+    }
+    return { schemaVersion: NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_, migrated: false, missingTabs: [] };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 function ensureSchoolWorkbookSchema_(spreadsheet, schoolProfile) {
   if (!spreadsheet) throw apiError_('WORKBOOK_REQUIRED', 'A school workbook is required.');
   var names = Object.keys(NIW_SCHOOL_WORKBOOK_TABS_);
