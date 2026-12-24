@@ -121,7 +121,7 @@ module.exports = async function schoolAdminAction(req,res){
       'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
       'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
       'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
-      'staff-assignment': { method: 'POST', scriptAction: 'createSchoolStaffAssignment', params: (body) => ({ staffId: body.staffId, classId: body.classId, subjectId: body.subjectId, assignmentType: body.assignmentType, academicYearId: body.academicYearId, termId: body.termId, startDate: body.startDate, endDate: body.endDate }) },
+      'staff-assignment': { method: 'POST', scriptAction: 'createSchoolStaffAssignment', params: (body) => ({ staffId: body.staffId, classId: body.classId, subjectId: body.subjectId, assignmentType: body.assignmentType, academicYearId: body.academicYearId, termId: body.termId, startDate: body.startDate, endDate: body.endDate, sharedGroupId: body.sharedGroupId }) },
       'staff-assignments': { method: 'POST', scriptAction: 'createSchoolStaffAssignments', params: (body) => ({ staffId: body.staffId, assignments: body.assignments || [] }) },
       'staff-assignment-status': { method: 'PATCH', scriptAction: 'endSchoolStaffAssignment', params: (body) => ({ assignmentId: body.assignmentId, endDate: body.endDate }) }
     };
