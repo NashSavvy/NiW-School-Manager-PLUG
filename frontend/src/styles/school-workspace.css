@@ -1061,3 +1061,34 @@
 @media(max-width:620px){.learner-form-grid{grid-template-columns:1fr;padding:13px}.learner-wide,.learner-form-actions{grid-column:1}.learner-import-controls{align-items:stretch;flex-direction:column}.learner-import-controls label{min-width:0}}
 
 .learner-guardian-heading{display:grid;gap:4px;padding-top:7px;border-top:1px solid #e7ece5;color:#405545;font-size:11px}.learner-guardian-heading span{color:#7b887e;font-size:9px;font-weight:400}
+
+
+/* Staff management: operational staff register, profile, assignment and status workflows. */
+.staff-workspace{display:grid;gap:18px}
+.staff-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+.staff-toolbar input{flex:1;min-width:220px}
+.staff-toolbar input,.staff-toolbar select,.staff-form-grid input,.staff-form-grid select,.staff-form-grid textarea,.staff-inline-form input,.staff-inline-form select{min-height:38px;border:1px solid #dce5da;border-radius:7px;padding:8px 10px;background:#fff;color:#334338;font:inherit;font-size:11px}
+.staff-toolbar select{min-width:145px}
+.staff-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:18px}
+.staff-form-grid label,.staff-inline-form label{display:grid;gap:6px;color:#56675a;font-size:10px;font-weight:650}
+.staff-form-grid input,.staff-form-grid select,.staff-form-grid textarea,.staff-inline-form input,.staff-inline-form select{width:100%}
+.staff-wide{grid-column:1/-1}
+.staff-form-actions{grid-column:1/-1;display:flex;gap:9px;flex-wrap:wrap}
+.staff-feedback{border:1px solid #cfe1cb;background:#f3f8f1;color:#365d3a;border-radius:8px;padding:11px 14px;font-size:11px}
+.staff-feedback.is-error{border-color:#edceca;background:#fff4f2;color:#9b4037}
+.staff-status{display:inline-block;border-radius:20px;padding:4px 8px;font-size:9px;font-weight:700;white-space:nowrap;background:#eaf5e8;color:#356d3b}
+.staff-status--on_leave{background:#fff5df;color:#8b6425}
+.staff-status--inactive{background:#f0f2ef;color:#667268}
+.staff-profile-modal{display:grid;gap:12px}
+.staff-section-divider{border-top:1px solid #e5ebe3;padding-top:14px;margin-top:8px}
+.staff-section-divider h3{margin:0 0 4px;color:#354b39;font-size:13px}
+.staff-section-divider p{margin:0;color:#738075;font-size:10px;line-height:1.5}
+.staff-inline-form{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.staff-inline-form label{min-width:140px;flex:1}
+.staff-inline-form .staff-reason{min-width:190px;flex:2}
+.staff-history-list,.staff-assignment-list{display:grid;gap:8px}
+.staff-history-list>div,.staff-assignment-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #e6ece4;border-radius:7px;padding:10px}
+.staff-history-list strong,.staff-assignment-list strong{display:block;color:#405545;font-size:10px}
+.staff-history-list span,.staff-assignment-list span{display:block;color:#7b887e;font-size:9px;margin-top:3px}
+.staff-history-list p,.staff-assignment-list p{font-size:10px;color:#748176}
+@media(max-width:620px){.staff-form-grid{grid-template-columns:1fr;padding:13px}.staff-wide,.staff-form-actions{grid-column:1}.staff-toolbar{align-items:stretch;flex-direction:column}.staff-toolbar input,.staff-toolbar select{min-width:0}.staff-inline-form{align-items:stretch;flex-direction:column}.staff-inline-form label{min-width:0}.staff-history-list>div,.staff-assignment-list>div{align-items:flex-start;flex-direction:column}}
