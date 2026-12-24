@@ -81,6 +81,7 @@ test('staff workbook supports permanent staff profiles, status history and teach
   for(const field of ['Staff_ID','Previous_Status','New_Status','Effective_Date','Reason','Changed_By']) assert.ok(history.includes(field));
   assert.ok(contract.tabs.Teachers.headers.includes('Teacher_ID'));
   for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
+  assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
 });
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
