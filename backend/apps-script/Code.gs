@@ -48,6 +48,12 @@ function doGet() {
       'updateSchoolLearner',
       'previewSchoolLearnerImport',
       'commitSchoolLearnerImport',
+      'getSchoolStaffWorkspace',
+      'createSchoolStaff',
+      'updateSchoolStaff',
+      'updateSchoolStaffStatus',
+      'createSchoolStaffAssignment',
+      'endSchoolStaffAssignment',
     ],
   });
 }
@@ -153,6 +159,24 @@ function doPost(event) {
           break;
         case 'commitSchoolLearnerImport':
           data = commitSchoolLearnerImport_(params);
+          break;
+        case 'getSchoolStaffWorkspace':
+          data = getSchoolStaffWorkspace_(params);
+          break;
+        case 'createSchoolStaff':
+          data = createSchoolStaff_(params);
+          break;
+        case 'updateSchoolStaff':
+          data = updateSchoolStaff_(params);
+          break;
+        case 'updateSchoolStaffStatus':
+          data = updateSchoolStaffStatus_(params);
+          break;
+        case 'createSchoolStaffAssignment':
+          data = createSchoolStaffAssignment_(params);
+          break;
+        case 'endSchoolStaffAssignment':
+          data = endSchoolStaffAssignment_(params);
           break;
         default:
           throw apiError_(
