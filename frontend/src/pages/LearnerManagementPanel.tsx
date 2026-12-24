@@ -10,7 +10,7 @@ type Learner = {
 };
 type ClassRecord = {Class_ID:string;Class_Name:string;Class_Code:string};
 type YearRecord = {Academic_Year_ID:string;Academic_Year_Name:string;Is_Current:boolean|string};
-type PreviewRow = {sourceRowNumber:number;fullName:string;classId:string;className:string;errors:string[];possibleDuplicate:boolean;valid:boolean};
+type PreviewRow = {sourceRowNumber:number;fullName:string;classId:string;className:string;dateOfBirth:string;gender:string;admissionDate:string;admissionNumber:string;nationality:string;residentialAddress:string;previousSchool:string;guardianName:string;guardianPhone:string;guardianRelationship:string;guardianEmail:string;errors:string[];possibleDuplicate:boolean;valid:boolean};
 type Feedback = {status:'processing'|'success'|'error';title:string;message:string};
 
 function learnerCsrf(){const item=document.cookie.split('; ').find(x=>x.startsWith('niw_school_csrf='));return item?decodeURIComponent(item.split('=').slice(1).join('=')):'';}
@@ -21,7 +21,7 @@ async function learnerApi(url:string,method='GET',body?:Record<string,unknown>){
   return payload.data;
 }
 function normaliseHeading(value:unknown){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');}
-function valueFor(row:Record<string,unknown>,aliases:string[]){const keys=Object.keys(row);const key=keys.find(k=>aliases.includes(normaliseHeading(k)));return key===undefined?'':String(row[key]??'').trim();}
+function valueFor(row:Record<string,unknown>,aliases:string[]){const keys=Object.keys(row);const key=keys.find(k=>aliases.includes(normaliseHeading(k)));if(key===undefined||row[key]===null||row[key]===undefined)return '';const value=row[key];if(value instanceof Date&&!Number.isNaN(value.getTime()))return value.toISOString().slice(0,10);return String(value).trim();}
 
 export default function LearnerManagementPanel(){
   const [learners,setLearners]=useState<Learner[]>([]);
@@ -80,10 +80,10 @@ export default function LearnerManagementPanel(){
     const file=event.target.files?.[0];if(!file)return;
     setFileName(file.name);setPreview([]);setConfirmDuplicates(false);
     try{
-      const buffer=await file.arrayBuffer();const workbook=XLSX.read(buffer,{type:'array'});
+      const buffer=await file.arrayBuffer();const workbook=XLSX.read(buffer,{type:'array',cellDates:true});
       const sheet=workbook.Sheets[workbook.SheetNames[0]];
       const source=XLSX.utils.sheet_to_json<Record<string,unknown>>(sheet,{defval:''});
-      const rows=source.map((row,index)=>({sourceRowNumber:index+2,fullName:valueFor(row,['learnername','fullname','studentname','name','learner','student']),className:valueFor(row,['classname','class','grade','currentclass'])}));
+      const rows=source.map((row,index)=>({sourceRowNumber:index+2,fullName:valueFor(row,['learnername','fullname','studentname','name','learner','student']),className:valueFor(row,['classname','class','grade','currentclass']),dateOfBirth:valueFor(row,['dateofbirth','dob','birthdate']),gender:valueFor(row,['gender','sex']),admissionDate:valueFor(row,['admissiondate','dateofadmission']),admissionNumber:valueFor(row,['admissionnumber','admissionno','studentnumber','rollnumber']),nationality:valueFor(row,['nationality','citizenship']),residentialAddress:valueFor(row,['residentialaddress','address','homeaddress']),previousSchool:valueFor(row,['previousschool','lastschool']),guardianName:valueFor(row,['guardianname','parentname','primaryguardian']),guardianPhone:valueFor(row,['guardianphone','parentphone','guardiantelephone','parenttelephone']),guardianRelationship:valueFor(row,['guardianrelationship','relationshiptopupil','parentrelationship']),guardianEmail:valueFor(row,['guardianemail','parentemail','email'])}));
       if(!rows.length)throw new Error('The selected spreadsheet has no learner rows.');
       if(rows.length>500)throw new Error('Please split this spreadsheet into files of 500 learners or fewer.');
       const year=academicYearId||years.find(x=>x.Is_Current===true||String(x.Is_Current).toUpperCase()==='TRUE')?.Academic_Year_ID||'';
@@ -104,7 +104,7 @@ export default function LearnerManagementPanel(){
     let completed=0,created=0,failed=0;
     try{
       for(let i=0;i<approved.length;i+=100){
-        const chunk=approved.slice(i,i+100).map(x=>({sourceRowNumber:x.sourceRowNumber,fullName:x.fullName,classId:x.classId}));
+        const chunk=approved.slice(i,i+100).map(x=>({sourceRowNumber:x.sourceRowNumber,fullName:x.fullName,classId:x.classId,dateOfBirth:x.dateOfBirth,gender:x.gender,admissionDate:x.admissionDate,admissionNumber:x.admissionNumber,nationality:x.nationality,residentialAddress:x.residentialAddress,previousSchool:x.previousSchool,guardianName:x.guardianName,guardianPhone:x.guardianPhone,guardianRelationship:x.guardianRelationship,guardianEmail:x.guardianEmail}));
         const result=await learnerApi('/api/school-admin/learner-import-commit','POST',{importBatchId:batchId,importKey,academicYearId,confirmPossibleDuplicates:confirmDuplicates,rows:chunk,totalRows:approved.length});
         created+=result.created?.length||0;failed+=result.failed?.length||0;completed+=result.completedCount||chunk.length;setImportProgress({done:completed,total:approved.length});
         setFeedback({status:'processing',title:'Importing learner records',message:completed+' of '+approved.length+' rows processed. Permanent IDs are issued only after server-side validation and save.'});
@@ -114,7 +114,7 @@ export default function LearnerManagementPanel(){
     }catch(error){setFeedback({status:'error',title:'Import interrupted',message:(error instanceof Error?error.message:'The import could not be completed.')+' Retry using the same import session where possible.'});}
     finally{setSaving(false);}
   }
-  function downloadTemplate(){const csv='Learner Name,Class\\r\\nAma Mensah,Basic 1\\r\\nKofi Asare,Basic 2\\r\\n';const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='niw-learner-import-template.csv';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
+  function downloadTemplate(){const headers=['Learner Name','Class','Date of Birth','Gender','Admission Date','Admission Number','Nationality','Residential Address','Previous School','Guardian Name','Guardian Phone','Guardian Relationship','Guardian Email'];const csv='\\uFEFF'+headers.map(v=>'\"'+v+'\"').join(',')+'\\r\\n';const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='niw-learner-import-template.csv';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function exportLearners(){
     const csv=[['Learner ID','Learner name','Class','Status','Record completion','Date of birth','Gender','Admission date'],...filtered.map(x=>[x.Learner_ID,x.Full_Name,x.Class_Name,x.Learner_Status,x.Record_Completion_Status,x.Date_of_Birth,x.Gender,x.Admission_Date])].map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='niw-learner-register.csv';a.click();URL.revokeObjectURL(url);
@@ -141,13 +141,13 @@ export default function LearnerManagementPanel(){
       <div className="learner-form-actions"><button className="button button--primary" disabled={saving}>{saving?'Saving…':'Save learner'}</button><button type="button" className="button button--outline" onClick={()=>setShowRegister(false)} disabled={saving}>Cancel</button></div>
     </form></section>}
 
-    {tab==='import'&&<section className="school-panel"><div className="school-panel-heading"><div><h2>Import existing learners</h2><p>Upload Excel or CSV. Only learner name and class are mandatory. Preview does not create IDs or save learner records.</p></div></div>
-      <div className="learner-import-guidance"><strong>Spreadsheet columns</strong><span>Use headings such as Learner Name / Student Name and Class / Grade. Other columns may be included; missing admission details can be completed later.</span></div>
+    {tab==='import'&&<section className="school-panel"><div className="school-panel-heading"><div><h2>Import existing learners</h2><p>Upload Excel or CSV. Learner name and active class are required; the remaining columns are optional. Preview does not create IDs or save learner records.</p></div></div>
+      <div className="learner-import-guidance"><strong>Spreadsheet columns</strong><span>Use the downloaded headings. Only Learner Name and Class are mandatory. Optional dates should use YYYY-MM-DD; guardian name and phone must be supplied together. Optional details are saved to the school workbook when provided.</span></div>
       <div className="learner-import-controls"><button type="button" className="button button--outline" onClick={downloadTemplate} disabled={saving}>Download CSV template</button><label>Academic year<select value={academicYearId} onChange={e=>setAcademicYearId(e.target.value)}><option value="">Select academic year</option>{years.map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label><label className="learner-file-picker">Choose Excel or CSV<input type="file" accept=".xlsx,.xls,.csv" onChange={readImportFile} disabled={saving}/></label></div>
       {fileName&&<p className="learner-file-name">Selected: {fileName}</p>}
       {preview.length>0&&<><div className="learner-preview-summary"><span><strong>{preview.filter(x=>x.valid&&!x.possibleDuplicate).length}</strong> ready</span><span><strong>{preview.filter(x=>x.valid&&x.possibleDuplicate).length}</strong> possible duplicates</span><span><strong>{preview.filter(x=>!x.valid).length}</strong> rejected</span></div>
         {preview.some(x=>x.valid&&x.possibleDuplicate)&&<label className="learner-duplicate-confirm"><input type="checkbox" checked={confirmDuplicates} onChange={e=>setConfirmDuplicates(e.target.checked)}/> I reviewed the flagged rows and confirm that any same-name learners are different individuals.</label>}
-        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Spreadsheet row</th><th>Learner</th><th>Class</th><th>Validation</th></tr></thead><tbody>{preview.map(x=><tr key={x.sourceRowNumber}><td>{x.sourceRowNumber}</td><td>{x.fullName||'—'}</td><td>{x.className||'—'}</td><td>{!x.valid?<span className="learner-status learner-status--error">{x.errors.join(' ')}</span>:x.possibleDuplicate?<span className="learner-status learner-status--warning">Possible duplicate — review</span>:<span className="learner-status learner-status--success">Ready</span>}</td></tr>)}</tbody></table></div>
+        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Spreadsheet row</th><th>Learner</th><th>Class</th><th>Date of birth</th><th>Gender</th><th>Guardian</th><th>Guardian phone</th><th>Validation</th></tr></thead><tbody>{preview.map(x=><tr key={x.sourceRowNumber}><td>{x.sourceRowNumber}</td><td>{x.fullName||'—'}</td><td>{x.className||'—'}</td><td>{x.dateOfBirth||'—'}</td><td>{x.gender||'—'}</td><td>{x.guardianName||'—'}</td><td>{x.guardianPhone||'—'}</td><td>{!x.valid?<span className="learner-status learner-status--error">{x.errors.join(' ')}</span>:x.possibleDuplicate?<span className="learner-status learner-status--warning">Possible duplicate — review</span>:<span className="learner-status learner-status--success">Ready</span>}</td></tr>)}</tbody></table></div>
         <button className="button button--primary" disabled={saving||!preview.some(x=>x.valid)||(preview.some(x=>x.valid&&x.possibleDuplicate)&&!confirmDuplicates)} onClick={()=>void commitImport()}>{saving?'Importing…':'Confirm and import '+preview.filter(x=>x.valid).length+' learners'}</button>
       </>}
     </section>}
