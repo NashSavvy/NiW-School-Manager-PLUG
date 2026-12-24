@@ -177,7 +177,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [], subjects: [], classSubjects: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [, setOperation] = useState('');
+  const [operation, setOperation] = useState('');
   const [bulkProgress, setBulkProgress] = useState<number | null>(null);
   const [bulkCompleted, setBulkCompleted] = useState(0);
   const [bulkTotal, setBulkTotal] = useState(0);
