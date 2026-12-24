@@ -203,3 +203,8 @@ This PR refines Staff Management and the prerequisite academic subject-offering 
 ### Explicit shared subject teaching
 
 A subject allocation is exclusive by default for an overlapping class and academic period. Two different teachers may share the same class-subject allocation only when both assignment records carry the same non-empty `Shared_Group_ID`. The group identifier must be consistent across the same class, subject, academic year, term scope and effective dates, and cannot be reused for the same teacher. A class-teacher responsibility remains separate and may coexist with that teacher's subject allocations. The administrator UI does not yet expose shared-group creation; until a dedicated shared-allocation workflow is delivered, ordinary allocations cannot create shared teaching accidentally.
+
+
+### Teacher-facing API enforcement gate
+
+Teacher-facing academic endpoints must resolve the teacher identity and school workspace from a verified server-side session, then call `assertTeacherAssignmentAccess_(context, params)` before reading or changing class/subject academic records. The guard checks the active staff record, active academic year/term, active class and subject offering, assignment status, class/subject scope, and effective dates. A class-teacher assignment grants class-level access only; it does not satisfy a subject-specific request. A subject-teacher assignment grants only the exact class and subject scope. The guard is a reusable backend primitive; it is not a substitute for implementing and verifying teacher authentication and wiring every future teacher-facing API through it.
