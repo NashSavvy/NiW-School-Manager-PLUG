@@ -245,6 +245,8 @@ function endSchoolStaffAssignment_(params) {
 }
 
 function staffMigrateLegacyTeachers_(context) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
   var teachers = staffReadRows_(context.spreadsheet, 'Teachers', context.schoolId, 'Teacher_ID');
   var existing = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID');
   var ids = {}; existing.forEach(function (x) { ids[String(x.Staff_ID)] = true; });
@@ -266,6 +268,7 @@ function staffMigrateLegacyTeachers_(context) {
     staffAppendRecord_(context.spreadsheet, 'Staff', record); ids[id] = true; migrated++;
   });
   return migrated;
+  } finally { lock.releaseLock(); }
 }
 
 function staffSyncTeacher_(spreadsheet, staff) {
@@ -353,7 +356,7 @@ function staffText_(value, max, message) {
 function staffDate_(value, message) {
   var text = String(value === undefined || value === null ? '' : value).trim();
   if (!text) return '';
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(text)) throw apiError_('INVALID_STAFF_DATE', message);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) throw apiError_('INVALID_STAFF_DATE', message);
   var date = new Date(text + 'T00:00:00Z');
   if (isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== text) throw apiError_('INVALID_STAFF_DATE', message);
   return text;
@@ -361,7 +364,7 @@ function staffDate_(value, message) {
 
 function staffEmail_(value) {
   var email = staffText_(value, 160, '');
-  if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) throw apiError_('INVALID_STAFF_EMAIL', 'Enter a valid email address.');
+  if (email && !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) throw apiError_('INVALID_STAFF_EMAIL', 'Enter a valid email address.');
   return email.toLowerCase();
 }
 
