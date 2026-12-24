@@ -71,14 +71,18 @@ test('staff leave suspends teaching assignments, return restores them, and inact
   assert.equal(snapshots.length,1);
 });
 
-test('assignment conflict rules allow a class teacher to teach subjects and allow shared subject teachers',()=>{
+test('assignment conflict rules keep class and subject responsibilities separate and require explicit shared groups',()=>{
   const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
   const base={School_ID:'SCH-1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
   const classTeacher={...base,Assignment_Type:'CLASS_TEACHER',Subject_ID:''};
   const sameTeacherSubject={...base,Assignment_Type:'SUBJECT_TEACHER',Subject_ID:'SCI'};
   assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,classTeacher,year,null),false,'class responsibility and subject teaching coexist');
   const otherTeacherSubject={...sameTeacherSubject,Teacher_ID:'STAFF-2'};
-  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,otherTeacherSubject,year,null),false,'two teachers may intentionally share one subject');
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,otherTeacherSubject,year,null),true,'sharing is rejected unless an explicit shared group is configured');
+  const sharedA={...sameTeacherSubject,Shared_Group_ID:'SHARED-SCI-B4'};
+  const sharedB={...otherTeacherSubject,Shared_Group_ID:'SHARED-SCI-B4'};
+  assert.equal(context.staffAssignmentConflicts_(sharedA,sharedB,year,null),false,'the same explicit shared group permits distinct teachers to share an allocation');
+  assert.equal(context.staffAssignmentConflicts_(sharedA,{...sharedB,Shared_Group_ID:'SHARED-SCI-B5'},year,null),true,'different shared group IDs do not authorise sharing');
   assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,{...sameTeacherSubject},year,null),true,'the same teacher cannot receive an overlapping duplicate subject allocation');
 });
 test('assignment conflict rules prevent overlapping primary class teachers but permit separate periods',()=>{
