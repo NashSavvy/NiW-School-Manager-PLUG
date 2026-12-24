@@ -273,6 +273,7 @@ function academicHarness(seed = {}) {
   };
   const workbook = { getSheetByName: (name) => sheets[name] || null };
   let uuid = 0;
+  const schemaGuardCalls = [];
   const context = vm.createContext({
     SpreadsheetApp: { openById: () => workbook },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -285,6 +286,13 @@ function academicHarness(seed = {}) {
       spreadsheet: { getSheetByName: () => ({}) }
     }),
     ensureSchoolWorkbookSchema_: () => ({ missingTabs: [] }),
+    ensureSchoolWorkbookSchemaForRequest_: (spreadsheet, expectedSchoolId) => {
+      schemaGuardCalls.push({ spreadsheet, expectedSchoolId: String(expectedSchoolId) });
+      if (String(expectedSchoolId) !== schoolId) {
+        throw new Error('Schema guard must receive the authenticated school ID.');
+      }
+      return { migrated: false, missingTabs: [] };
+    },
     findCentralRecord_: () => ({
       Provisioning_Status: 'SUCCEEDED',
       Workbook_ID: 'school-workbook'
@@ -297,11 +305,11 @@ function academicHarness(seed = {}) {
     }
   });
   new vm.Script(academicSource).runInContext(context);
-  return { context, sheets };
+  return { context, sheets, schemaGuardCalls, schoolId };
 }
 
 test('academic setup lists only the authenticated school records', () => {
-  const { context } = academicHarness({
+  const { context, schemaGuardCalls, schoolId } = academicHarness({
     years: [
       ['AY-1', 'SCH-000001', '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', true, '', ''],
       ['AY-2', 'SCH-000002', 'Other school', '2026-09-01', '2027-07-31', 'ACTIVE', true, '', '']
@@ -310,6 +318,8 @@ test('academic setup lists only the authenticated school records', () => {
   const result = vm.runInContext('getSchoolAcademicWorkspace_({})', context);
   assert.equal(result.academicYears.length, 1);
   assert.equal(result.academicYears[0].Academic_Year_Name, '2026/2027');
+  assert.equal(schemaGuardCalls.length, 1);
+  assert.equal(schemaGuardCalls[0].expectedSchoolId, schoolId);
 });
 
 test('academic year creation validates dates, prevents overlap and writes an audit record', () => {
