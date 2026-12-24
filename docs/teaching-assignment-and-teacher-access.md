@@ -198,3 +198,8 @@ At minimum, test:
 ## 11. Explicit exclusions for this PR
 
 This PR refines Staff Management and the prerequisite academic subject-offering controls only. It does not activate teacher login, password management, teacher portal, score-entry, learner attendance, staff attendance, fees, report publication or timetable. Those future modules must call the shared effective-access policy when implemented. No production deployment, data import or PR merge is part of this work.
+
+
+### Explicit shared subject teaching
+
+A subject allocation is exclusive by default for an overlapping class and academic period. Two different teachers may share the same class-subject allocation only when both assignment records carry the same non-empty `Shared_Group_ID`. The group identifier must be consistent across the same class, subject, academic year, term scope and effective dates, and cannot be reused for the same teacher. A class-teacher responsibility remains separate and may coexist with that teacher's subject allocations. The administrator UI does not yet expose shared-group creation; until a dedicated shared-allocation workflow is delivered, ordinary allocations cannot create shared teaching accidentally.
