@@ -253,17 +253,18 @@ function commitSchoolLearnerImport_(params) {
         // the learner and related rows are rolled back rather than orphaned.
         learnerAppend_(rowSheet,{Import_Row_ID:importRowId,School_ID:context.schoolId,Import_Batch_ID:batchId,Import_Key:importKey,Source_Row_Number:sourceRow,Row_Fingerprint:learnerNormalise_(name)+'|'+classId,Learner_ID:id,Submitted_Name:name,Class_ID:classId,Row_Status:'SUCCEEDED',Error_Details:'',Created_At:now,Updated_At:now});
         importRowWritten=true;
-        learnerWriteImportAudit_(context,'IMPORT_LEARNER','LEARNER',id,'Imported '+name+' from batch '+batchId+'.','SUCCESS');
+        var auditLogId=learnerWriteImportAudit_(context,'IMPORT_LEARNER','LEARNER',id,'Import of '+name+' from batch '+batchId+' is being finalised.','PENDING');
+        learnerSetImportAuditOutcome_(context,auditLogId,'SUCCESS','Imported '+name+' from batch '+batchId+'.');
         created.push({sourceRowNumber:sourceRow,learnerId:id,name:name});
         storedRows.push({Import_Row_ID:importRowId,School_ID:context.schoolId,Import_Batch_ID:batchId,Import_Key:importKey,Source_Row_Number:sourceRow,Learner_ID:id,Row_Status:'SUCCEEDED'});
       } catch(error) {
         var rollbackErrors=[];
         function cleanup(label,fn) { try { fn(); } catch(cleanupError) { rollbackErrors.push(label+': '+String(cleanupError&&cleanupError.message||cleanupError)); } }
-        if(importRowWritten) cleanup('Data_Import_Rows',function(){learnerDeleteById_(spreadsheet,'Data_Import_Rows','Import_Row_ID',importRowId,context.schoolId);});
-        if(guardianLinkWritten) cleanup('Learner_Guardians',function(){learnerDeleteById_(spreadsheet,'Learner_Guardians','Learner_Guardian_ID',guardianLinkId,context.schoolId);});
-        if(guardianWritten) cleanup('Guardian_Contacts',function(){learnerDeleteById_(spreadsheet,'Guardian_Contacts','Guardian_ID',guardianId,context.schoolId);});
-        if(historyWritten) cleanup('Learner_Class_History',function(){learnerDeleteById_(spreadsheet,'Learner_Class_History','History_ID',historyId,context.schoolId);});
-        if(learnerWritten) cleanup('Learners',function(){learnerDeleteById_(spreadsheet,'Learners','Learner_ID',id,context.schoolId);});
+        cleanup('Data_Import_Rows',function(){learnerDeleteById_(spreadsheet,'Data_Import_Rows','Import_Row_ID',importRowId,context.schoolId);});
+        if(guardianLinkId) cleanup('Learner_Guardians',function(){learnerDeleteById_(spreadsheet,'Learner_Guardians','Learner_Guardian_ID',guardianLinkId,context.schoolId);});
+        if(guardianId) cleanup('Guardian_Contacts',function(){learnerDeleteById_(spreadsheet,'Guardian_Contacts','Guardian_ID',guardianId,context.schoolId);});
+        cleanup('Learner_Class_History',function(){learnerDeleteById_(spreadsheet,'Learner_Class_History','History_ID',historyId,context.schoolId);});
+        cleanup('Learners',function(){learnerDeleteById_(spreadsheet,'Learners','Learner_ID',id,context.schoolId);});
         var rollbackFailed=rollbackErrors.length>0;
         var failureMessage=rollbackFailed
           ? 'Save failed and rollback could not be fully verified. Administrator review is required. '+rollbackErrors.join(' | ')
@@ -271,7 +272,7 @@ function commitSchoolLearnerImport_(params) {
         failed.push({sourceRowNumber:sourceRow,error:failureMessage});
         if(rollbackFailed) {
           try {
-            learnerAppend_(rowSheet,{Import_Row_ID:importRowId,School_ID:context.schoolId,Import_Batch_ID:batchId,Import_Key:importKey,Source_Row_Number:sourceRow,Row_Fingerprint:learnerNormalise_(name)+'|'+classId,Learner_ID:id,Submitted_Name:name,Class_ID:classId,Row_Status:'ROLLBACK_FAILED',Error_Details:failureMessage,Created_At:now,Updated_At:new Date().toISOString()});
+            learnerMarkImportRowRollbackFailed_(rowSheet,importRowId,context.schoolId,{Import_Row_ID:importRowId,School_ID:context.schoolId,Import_Batch_ID:batchId,Import_Key:importKey,Source_Row_Number:sourceRow,Row_Fingerprint:learnerNormalise_(name)+'|'+classId,Learner_ID:id,Submitted_Name:name,Class_ID:classId,Row_Status:'ROLLBACK_FAILED',Error_Details:failureMessage,Created_At:now,Updated_At:new Date().toISOString()});
             storedRows.push({Import_Row_ID:importRowId,School_ID:context.schoolId,Import_Batch_ID:batchId,Import_Key:importKey,Source_Row_Number:sourceRow,Learner_ID:id,Row_Status:'ROLLBACK_FAILED'});
           } catch(trackingError) { failureMessage+=' Import-integrity tracking also failed: '+String(trackingError&&trackingError.message||trackingError); failed[failed.length-1].error=failureMessage; }
         }
@@ -309,8 +310,34 @@ function learnerRequireHeaders_(spreadsheet,sheetName,required) {
 function learnerWriteImportAudit_(context,action,entityType,entityId,summary,outcome) {
   var sheet=context.spreadsheet.getSheetByName('School_Audit_Logs');
   var headers=learnerRequireHeaders_(context.spreadsheet,'School_Audit_Logs',['Log_ID','School_ID','User_ID','Action','Module','Entity_Type','Entity_ID','Timestamp','Change_Summary','Outcome','Request_ID']);
-  var record={Log_ID:learnerNewId_().replace('LRN-','LOG-'),School_ID:context.schoolId,User_ID:context.membership.userId||'',Action:action,Module:'LEARNERS',Entity_Type:entityType,Entity_ID:entityId,Timestamp:new Date().toISOString(),Change_Summary:summary,Outcome:outcome,Request_ID:''};
+  var logId=learnerNewId_().replace('LRN-','LOG-');
+  var record={Log_ID:logId,School_ID:context.schoolId,User_ID:context.membership.userId||'',Action:action,Module:'LEARNERS',Entity_Type:entityType,Entity_ID:entityId,Timestamp:new Date().toISOString(),Change_Summary:summary,Outcome:outcome,Request_ID:''};
   sheet.appendRow(headers.map(function(h){return record[h]===undefined?'':record[h];}));
+  return logId;
+}
+
+function learnerSetImportAuditOutcome_(context,logId,outcome,summary) {
+  var sheet=context.spreadsheet.getSheetByName('School_Audit_Logs');
+  var values=sheet.getDataRange().getValues(),headers=values[0].map(function(v){return String(v||'').trim();});
+  var idIndex=headers.indexOf('Log_ID'),schoolIndex=headers.indexOf('School_ID'),outcomeIndex=headers.indexOf('Outcome'),summaryIndex=headers.indexOf('Change_Summary');
+  if(idIndex<0||schoolIndex<0||outcomeIndex<0||summaryIndex<0)throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH','The audit log worksheet cannot finalise the import outcome.');
+  var found=-1;
+  for(var i=1;i<values.length;i++)if(String(values[i][idIndex])===String(logId)&&String(values[i][schoolIndex])===String(context.schoolId)){if(found!==-1)throw apiError_('DUPLICATE_AUDIT_LOG_ID','The import audit identifier is duplicated.');found=i+1;}
+  if(found<0)throw apiError_('IMPORT_AUDIT_NOT_FOUND','The pending import audit entry could not be found.');
+  sheet.getRange(found,outcomeIndex+1).setValue(outcome);
+  sheet.getRange(found,summaryIndex+1).setValue(summary);
+}
+
+function learnerMarkImportRowRollbackFailed_(sheet,importRowId,schoolId,record) {
+  var values=sheet.getDataRange().getValues(),headers=values[0].map(function(v){return String(v||'').trim();});
+  var idIndex=headers.indexOf('Import_Row_ID'),schoolIndex=headers.indexOf('School_ID'),statusIndex=headers.indexOf('Row_Status'),errorIndex=headers.indexOf('Error_Details'),updatedIndex=headers.indexOf('Updated_At');
+  if(idIndex<0||schoolIndex<0||statusIndex<0||errorIndex<0||updatedIndex<0)throw apiError_('ROLLBACK_SCHEMA_INVALID','The import tracking worksheet cannot record rollback status.');
+  var found=-1;
+  for(var i=1;i<values.length;i++)if(String(values[i][idIndex])===String(importRowId)&&String(values[i][schoolIndex])===String(schoolId)){if(found!==-1)throw apiError_('DUPLICATE_IMPORT_ROW_ID','The import row identifier is duplicated.');found=i+1;}
+  if(found<0){learnerAppend_(sheet,record);return;}
+  sheet.getRange(found,statusIndex+1).setValue('ROLLBACK_FAILED');
+  sheet.getRange(found,errorIndex+1).setValue(record.Error_Details);
+  sheet.getRange(found,updatedIndex+1).setValue(record.Updated_At);
 }
 
 function learnerRecordImportErrorSafe_(context,batchId,rowNumber,submittedValue,errorType,message) {
