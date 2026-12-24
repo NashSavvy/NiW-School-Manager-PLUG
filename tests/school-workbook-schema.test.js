@@ -36,9 +36,40 @@ test('learner workbook supports progressive profiles and idempotent import rows'
   for(const field of ['Import_Key','Source_Row_Number','Row_Fingerprint','Learner_ID','Row_Status']) assert.ok(contract.tabs.Data_Import_Rows.headers.includes(field));
 });
 
-test('authenticated school workspace context applies the additive workbook migration',()=>{
+test('authenticated school workspace uses the version-gated additive migration',()=>{
   const source=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
-  assert.match(source,/ensureSchoolWorkbookSchema_\(spreadsheet, null\)/);
+  assert.match(source,/ensureSchoolWorkbookSchemaForRequest_\(spreadsheet, String\(membership\.schoolId\)\)/);
+  assert.doesNotMatch(source,/ensureSchoolWorkbookSchema_\(spreadsheet, null\)/);
   const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   assert.match(schemaSource,/updateSchoolProfileSchemaVersion_\(spreadsheet\)/);
+  assert.match(schemaSource,/String\(values\[versionIndex\] \|\| ''\) === NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_/);
+  assert.match(schemaSource,/lock\.waitLock\(20000\)/);
+});
+
+test('current workbook schema fast path skips migration; stale version migrates once',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({
+    apiError_:(code,message)=>Object.assign(new Error(message),{code}),
+    LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})}
+  });
+  new vm.Script(schemaSource).runInContext(context);
+  const headers=['School_ID','Schema_Version'];
+  let version='1.2.0';
+  const profile={
+    getLastRow:()=>2,getLastColumn:()=>headers.length,
+    getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
+  };
+  const names=Object.keys(context.NIW_SCHOOL_WORKBOOK_TABS_);
+  const sheets={School_Profile:profile};
+  names.forEach(name=>{if(name!=='School_Profile')sheets[name]={};});
+  const spreadsheet={getSheetByName:name=>sheets[name]||null};
+  let migrations=0;
+  context.ensureSchoolWorkbookSchema_=()=>{migrations++;return {missingTabs:[]};};
+  const current=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
+  assert.equal(current.migrated,false);
+  assert.equal(migrations,0);
+  version='1.1.0';
+  const stale=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
+  assert.equal(stale.migrated,true);
+  assert.equal(migrations,1);
 });
