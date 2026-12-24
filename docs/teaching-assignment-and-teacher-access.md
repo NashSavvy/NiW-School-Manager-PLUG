@@ -109,7 +109,7 @@ Use one script lock for batch validation and writes. Validate the complete batch
 
 Staff lifecycle:
 - ON_LEAVE suspends currently active assignments.
-- Returning from ON_LEAVE restores only assignments suspended by that leave transition, subject to their dates and academic period still being valid.
+- Returning from ON_LEAVE restores only assignments suspended by that leave transition, subject to their dates and academic period still being valid and no replacement primary class-teacher allocation having been made. Conflicting assignments remain suspended and are reported to the administrator.
 - INACTIVE ends active or suspended assignments.
 - Reactivating an INACTIVE staff member does not revive ended assignments automatically; an administrator must create new allocations.
 - Account suspension/deactivation (when School User Management is implemented) blocks sign-in independently of staff status and assignments.
