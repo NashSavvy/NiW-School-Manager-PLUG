@@ -136,11 +136,17 @@ type SchoolClassRecord = {
   Class_ID: string; Class_Code: string; Class_Name: string; Education_Level: string;
   Grade_Order: number | string; Section: string; Capacity: number | string; Class_Status: string;
 };
+type AcademicSubjectRecord = {Subject_ID:string;Subject_Code:string;Subject_Name:string;Education_Level:string;Subject_Category:string;Subject_Status:string};
+type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Is_Compulsory:boolean|string;Status:string};
 type AcademicWorkspaceData = {
   academicYears: AcademicYearRecord[];
   academicTerms: AcademicTermRecord[];
   classes: SchoolClassRecord[];
   activeClasses?: SchoolClassRecord[];
+  subjects: AcademicSubjectRecord[];
+  activeSubjects?: AcademicSubjectRecord[];
+  classSubjects: ClassSubjectRecord[];
+  activeClassSubjects?: ClassSubjectRecord[];
 };
 
 function csrfToken() {
@@ -168,7 +174,7 @@ async function academicRequest(url: string, method = 'GET', body?: Record<string
 }
 
 function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
-  const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [] });
+  const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [], subjects: [], classSubjects: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [, setOperation] = useState('');
@@ -194,6 +200,8 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [classForm, setClassForm] = useState({
     code: 'BASIC-1', name: 'Basic 1', educationLevel: 'PRIMARY', gradeOrder: '1', section: '', capacity: ''
   });
+  const [subjectForm, setSubjectForm] = useState({code:'',name:'',educationLevel:'PRIMARY',category:'CORE',displayOrder:'1'});
+  const [classSubjectForm, setClassSubjectForm] = useState({classId:'',subjectId:'',academicYearId:'',isCompulsory:true});
   const levels = [
     { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
     { value: 'NURSERY', label: 'Nursery', classes: ['Nursery 1', 'Nursery 2'] },
@@ -422,6 +430,47 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           <label>Current term<select required value={currentForm.termId} onChange={(event) => setCurrentForm({ ...currentForm, termId: event.target.value })}><option value="">Select term</option>{termsForSelectedYear.filter((item) => item.Term_Status === 'ACTIVE').map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
           <button className="button button--primary" type="submit" disabled={saving || !selectedYear || !termsForSelectedYear.length}>Set current period</button>
         </form>
+      </section>
+
+      <section className="school-panel">
+        <div className="school-panel-heading"><div><h2>Subject catalogue</h2><p>Create the school's approved subjects. Assignments can only use active subjects.</p></div><span className="school-module-count">{data.subjects.length} records</span></div>
+        <form className="academic-form-grid" onSubmit={(event) => {
+          event.preventDefault();
+          void (async () => {
+            const saved = await submit('/api/school-admin/subjects', 'POST', {subject:{...subjectForm,displayOrder:Number(subjectForm.displayOrder||1)}}, 'Subject created.');
+            if(saved)setSubjectForm({code:'',name:'',educationLevel:'PRIMARY',category:'CORE',displayOrder:String(data.subjects.length+2)});
+          })();
+        }}>
+          <label>Subject name<input required maxLength={100} value={subjectForm.name} onChange={event=>setSubjectForm({...subjectForm,name:event.target.value})} placeholder="e.g. Science"/></label>
+          <label>Subject code<input required maxLength={30} value={subjectForm.code} onChange={event=>setSubjectForm({...subjectForm,code:event.target.value.toUpperCase()})} placeholder="e.g. SCI"/></label>
+          <label>Education level<select required value={subjectForm.educationLevel} onChange={event=>setSubjectForm({...subjectForm,educationLevel:event.target.value})}>{[{value:'CRECHE',label:'Creche'},{value:'NURSERY',label:'Nursery'},{value:'KINDERGARTEN',label:'Kindergarten'},{value:'PRIMARY',label:'Primary'},{value:'JHS',label:'JHS'},{value:'GENERAL',label:'General / all levels'}].map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
+          <label>Subject category<select required value={subjectForm.category} onChange={event=>setSubjectForm({...subjectForm,category:event.target.value})}><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="CO_CURRICULAR">Co-curricular</option><option value="OTHER">Other</option></select></label>
+          <label>Display order<input type="number" min="1" max="999" value={subjectForm.displayOrder} onChange={event=>setSubjectForm({...subjectForm,displayOrder:event.target.value})}/></label>
+          <button className="button button--primary" type="submit" disabled={saving}>{saving&&operation==='Subject created.'?'Saving…':'Add subject'}</button>
+        </form>
+        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Subject</th><th>Code</th><th>Education level</th><th>Category</th><th>Status</th></tr></thead><tbody>
+          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{item.Education_Level}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td></tr>):<tr><td colSpan={5}>No subjects configured yet.</td></tr>}
+        </tbody></table></div>
+      </section>
+
+      <section className="school-panel">
+        <div className="school-panel-heading"><div><h2>Class subject offerings</h2><p>Choose which subjects are actually taught in each class for each academic year. Teacher allocation depends on these records.</p></div><span className="school-module-count">{data.classSubjects.length} offerings</span></div>
+        <form className="academic-form-grid" onSubmit={(event) => {
+          event.preventDefault();
+          void (async () => {
+            const saved = await submit('/api/school-admin/class-subjects', 'POST', classSubjectForm, 'Class subject offering created.');
+            if(saved)setClassSubjectForm(previous=>({...previous,classId:'',subjectId:'',isCompulsory:true}));
+          })();
+        }}>
+          <label>Academic year<select required value={classSubjectForm.academicYearId} onChange={event=>setClassSubjectForm({...classSubjectForm,academicYearId:event.target.value,classId:'',subjectId:''})}><option value="">Select academic year</option>{data.academicYears.filter(x=>x.Academic_Year_Status==='ACTIVE').map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label>
+          <label>Class<select required value={classSubjectForm.classId} onChange={event=>setClassSubjectForm({...classSubjectForm,classId:event.target.value,subjectId:''})}><option value="">Select class</option>{data.classes.filter(x=>x.Class_Status==='ACTIVE').map(x=><option key={x.Class_ID} value={x.Class_ID}>{x.Class_Name}</option>)}</select></label>
+          <label>Subject<select required value={classSubjectForm.subjectId} onChange={event=>setClassSubjectForm({...classSubjectForm,subjectId:event.target.value})}><option value="">Select subject</option>{data.subjects.filter(x=>x.Subject_Status==='ACTIVE').filter(x=>{const cls=data.classes.find(c=>c.Class_ID===classSubjectForm.classId);return !cls||!x.Education_Level||x.Education_Level==='GENERAL'||x.Education_Level===cls.Education_Level;}).map(x=><option key={x.Subject_ID} value={x.Subject_ID}>{x.Subject_Name} ({x.Subject_Code})</option>)}</select></label>
+          <label>Requirement<select value={classSubjectForm.isCompulsory?'TRUE':'FALSE'} onChange={event=>setClassSubjectForm({...classSubjectForm,isCompulsory:event.target.value==='TRUE'})}><option value="TRUE">Compulsory</option><option value="FALSE">Optional</option></select></label>
+          <button className="button button--primary" type="submit" disabled={saving||!classSubjectForm.academicYearId||!classSubjectForm.classId||!classSubjectForm.subjectId}>{saving&&operation==='Class subject offering created.'?'Saving…':'Offer subject to class'}</button>
+        </form>
+        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Class</th><th>Subject</th><th>Academic year</th><th>Requirement</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          {data.classSubjects.length?data.classSubjects.map(item=><tr key={item.Class_Subject_ID}><td>{data.classes.find(x=>x.Class_ID===item.Class_ID)?.Class_Name||item.Class_ID}</td><td>{data.subjects.find(x=>x.Subject_ID===item.Subject_ID)?.Subject_Name||item.Subject_ID}</td><td>{data.academicYears.find(x=>x.Academic_Year_ID===item.Academic_Year_ID)?.Academic_Year_Name||item.Academic_Year_ID}</td><td>{item.Is_Compulsory===true||String(item.Is_Compulsory).toUpperCase()==='TRUE'?'Compulsory':'Optional'}</td><td>{item.Status}</td><td>{item.Status==='ACTIVE'&&<button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>void submit('/api/school-admin/class-subject-status','PATCH',{classSubjectId:item.Class_Subject_ID,status:'INACTIVE'},'Class subject offering deactivated.')}>Deactivate</button>}</td></tr>):<tr><td colSpan={6}>No class subject offerings configured yet.</td></tr>}
+        </tbody></table></div>
       </section>
 
       <section className="school-panel">
