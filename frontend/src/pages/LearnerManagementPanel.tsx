@@ -43,7 +43,9 @@ export default function LearnerManagementPanel(){
   const [fileName,setFileName]=useState('');
   const [academicYearId,setAcademicYearId]=useState('');
   const [preview,setPreview]=useState<PreviewRow[]>([]);
-  const [confirmDuplicates,setConfirmDuplicates]=useState(false);\n  const [fileDiagnostics,setFileDiagnostics]=useState<string[]>([]);\n  const [diagnosticsAcknowledged,setDiagnosticsAcknowledged]=useState(false);
+  const [confirmDuplicates,setConfirmDuplicates]=useState(false);
+  const [fileDiagnostics,setFileDiagnostics]=useState<string[]>([]);
+  const [diagnosticsAcknowledged,setDiagnosticsAcknowledged]=useState(false);
   const [importProgress,setImportProgress]=useState({done:0,total:0});
 
   async function load(){
