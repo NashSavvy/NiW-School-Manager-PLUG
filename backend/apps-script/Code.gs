@@ -42,6 +42,9 @@ function doGet() {
       'setSchoolCurrentAcademicPeriod',
       'createSchoolClass',
       'deleteSchoolClass',
+      'createSchoolSubject',
+      'createSchoolClassSubject',
+      'updateSchoolClassSubjectStatus',
       'revokeSchoolAdminInvitation',
       'getSchoolLearnerWorkspace',
       'createSchoolLearner',
@@ -53,6 +56,7 @@ function doGet() {
       'updateSchoolStaff',
       'updateSchoolStaffStatus',
       'createSchoolStaffAssignment',
+      'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
     ],
   });
@@ -142,6 +146,15 @@ function doPost(event) {
         case 'deleteSchoolClass':
           data = deleteSchoolClass_(params);
           break;
+        case 'createSchoolSubject':
+          data = createSchoolSubject_(params);
+          break;
+        case 'createSchoolClassSubject':
+          data = createSchoolClassSubject_(params);
+          break;
+        case 'updateSchoolClassSubjectStatus':
+          data = updateSchoolClassSubjectStatus_(params);
+          break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
           break;
@@ -174,6 +187,9 @@ function doPost(event) {
           break;
         case 'createSchoolStaffAssignment':
           data = createSchoolStaffAssignment_(params);
+          break;
+        case 'createSchoolStaffAssignments':
+          data = createSchoolStaffAssignments_(params);
           break;
         case 'endSchoolStaffAssignment':
           data = endSchoolStaffAssignment_(params);
