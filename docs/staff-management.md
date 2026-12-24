@@ -10,7 +10,7 @@ Staff Management is a school-scoped register for teaching and non-teaching staff
 - Edit staff profiles without changing the permanent identifier.
 - Record status changes among `ACTIVE`, `ON_LEAVE` and `INACTIVE`, including effective date, reason and the previous/new status.
 - Assign teaching staff to an active class and academic year, optionally to a subject.
-- End assignments without deleting their history.
+- Suspend active teaching assignments while a teacher is on leave; restore those suspended assignments when the teacher returns to active status.\n- End active or suspended teaching assignments when a teacher becomes inactive.\n- End assignments manually without deleting their history.
 - Export the filtered staff register as CSV.
 
 ## Workbook model and compatibility
