@@ -154,3 +154,17 @@ test('audit writes escape formula-like user-controlled summary text', () => {
   context.learnerWriteImportAudit_(auditContext, 'IMPORT_LEARNER', 'LEARNER', 'LRN-1', '=IMPORTXML("x")', 'PENDING');
   assert.equal(sheet.values[1][8], "'=IMPORTXML(\"x\")");
 });
+
+test('learner dates accept Ghanaian DD/MM/YYYY and store an unambiguous ISO date', () => {
+  const context = makeContext();
+  assert.equal(context.learnerDate_('09/07/2024'), '2024-07-09');
+  assert.equal(context.learnerDate_('24/10/2026'), '2026-10-24');
+  assert.equal(context.learnerDate_('2024-07-09'), '2024-07-09');
+});
+
+test('learner date parser rejects impossible or ambiguous date formats', () => {
+  const context = makeContext();
+  assert.throws(() => context.learnerDate_('31/02/2024'), (error) => error.code === 'INVALID_LEARNER_DATE');
+  assert.throws(() => context.learnerDate_('07-09-2024'), (error) => error.code === 'INVALID_LEARNER_DATE');
+  assert.throws(() => context.learnerDate_('2024-13-01'), (error) => error.code === 'INVALID_LEARNER_DATE');
+});
