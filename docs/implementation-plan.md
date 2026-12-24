@@ -58,6 +58,17 @@
 - PostgreSQL/Supabase adapter implementation and rehearsed data migration.
 - Monitoring, deployment hardening and operational documentation.
 
+## Stage 7 refinement — Staff and teaching allocation architecture
+
+- One permanent Staff_ID per person; teaching staff retain Teacher_ID = Staff_ID for compatibility.
+- Maintain the school subject catalogue and explicit Class_Subjects offerings in Academics before teacher allocation.
+- Allocate class responsibility separately from each subject/class responsibility; rotational teaching is multiple explicit rows.
+- Support year-wide and optional term-specific teaching assignments with additive Teacher_Assignments.Term_ID.
+- Use dropdown-driven class, subject, academic year, term and responsibility selectors, with dependent filtering.
+- Validate full allocation batches before writes, prevent duplicate/conflicting class-teacher assignments, retain history and verify successful saves after refresh.
+- Future teacher portal access is the intersection of authenticated School_Users, role permissions, active teaching assignments and learner class placement. Staff ID is not a credential.
+- Future score entry, attendance, reports and timetable must reuse the same assignment IDs and server-side scope checks. Teaching assignments do not imply finance access.
+
 ## Open decisions before their relevant stages
 - Exact GhanaPostGPS provider contract (before production GPS lookup).
 - Applicant email delivery provider (before Stage 4 notifications).
