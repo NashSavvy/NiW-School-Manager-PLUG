@@ -104,7 +104,7 @@ export default function LearnerManagementPanel(){
     const approved=preview.filter(x=>x.valid);
     if(!approved.length)return;
     if(preview.some(x=>x.valid&&x.possibleDuplicate)&&!confirmDuplicates){setFeedback({status:'error',title:'Confirmation required',message:'Review possible duplicates. Tick the confirmation only when you are sure they are different learners.'});return;}
-    setSaving(true);const batchId=importBatchId;const importKey=importBatchKey;if(!batchId||!importKey){setFeedback({status:'error',title:'Import session unavailable',message:'Please upload the spreadsheet again to create a new diagnostic session.'});return;}setImportProgress({done:0,total:approved.length});
+    setSaving(true);const batchId=importBatchId;const importKey=importBatchKey;if(!batchId||!importKey){setSaving(false);setFeedback({status:'error',title:'Import session unavailable',message:'Please upload the spreadsheet again to create a new diagnostic session.'});return;}setImportProgress({done:0,total:approved.length});
     setFeedback({status:'processing',title:'Importing learner records',message:'The server is generating permanent IDs and saving approved learners in batches.'});
     let completed=0,created=0,failed=0;
     try{
@@ -147,7 +147,7 @@ export default function LearnerManagementPanel(){
       <div className="learner-form-actions"><button className="button button--primary" disabled={saving}>{saving?'Saving…':'Save learner'}</button><button type="button" className="button button--outline" onClick={()=>setShowRegister(false)} disabled={saving}>Cancel</button></div>
     </form></section>}
 
-    {tab==='import'&&<section className="school-panel"><div className="school-panel-heading"><div><h2>Import existing learners</h2><p>Upload Excel or CSV. Learner name and active class are required; the remaining columns are optional. Preview does not create IDs or save learner records.</p></div></div>
+    {tab==='import'&&<section className="school-panel"><div className="school-panel-heading"><div><h2>Import existing learners</h2><p>Upload Excel or CSV. Learner name and active class are required; the remaining columns are optional. Preview does not create Learner IDs or save learner records. Upload diagnostics are recorded separately in the import logbook.</p></div></div>
       <div className="learner-import-guidance"><strong>Spreadsheet columns</strong><span>Use the downloaded headings. Only Learner Name and Class are mandatory. Dates should use DD/MM/YYYY (day/month/year); the system also recognises valid ISO dates. Guardian name and phone must be supplied together. Optional details are saved to the school workbook when provided.</span></div>
       <div className="learner-import-controls"><button type="button" className="button button--outline" onClick={downloadTemplate} disabled={saving}>Download CSV template</button><label>Academic year<select value={academicYearId} onChange={e=>setAcademicYearId(e.target.value)}><option value="">Select academic year</option>{years.map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label><label className="learner-file-picker">Choose Excel or CSV<input type="file" accept=".xlsx,.xls,.csv" onChange={readImportFile} disabled={saving}/></label></div>
       {fileName&&<p className="learner-file-name">Selected: {fileName}</p>}
