@@ -413,7 +413,7 @@ function learnerCompletion_(learner,spreadsheet,schoolId){
 function learnerNameParts_(fullName,firstName,middleName,lastName){
   var first=learnerText_(firstName,80),middle=learnerText_(middleName,80),last=learnerText_(lastName,80);
   if(first||middle||last){var composed=[first,middle,last].filter(Boolean).join(' ');return {firstName:first,middleName:middle,lastName:last,fullName:composed||learnerText_(fullName,160)};}
-  var clean=learnerText_(fullName,160).replace(/\\s+/g,' '),tokens=clean?clean.split(' '):[];
+  var clean=learnerText_(fullName,160).replace(/\s+/g,' '),tokens=clean?clean.split(' '):[];
   if(tokens.length<=1)return {firstName:tokens[0]||'',middleName:'',lastName:'',fullName:clean};
   return {firstName:tokens[0],middleName:tokens.length>2?tokens.slice(1,-1).join(' '):'',lastName:tokens[tokens.length-1],fullName:clean};
 }
