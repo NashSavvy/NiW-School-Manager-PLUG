@@ -54,8 +54,8 @@ function createSchoolLearner_(params) {
     var now = new Date().toISOString(), id = learnerNewId_();
     var record = {
       Learner_ID:id, School_ID:context.schoolId, Admission_Number:learnerText_(input.admissionNumber,60),
-      First_Name:learnerText_(input.firstName,80) || fullName, Middle_Name:learnerText_(input.middleName,80),
-      Last_Name:learnerText_(input.lastName,80), Date_of_Birth:learnerDate_(input.dateOfBirth),
+      First_Name:learnerNameParts_(fullName,input.firstName,input.middleName,input.lastName).firstName, Middle_Name:learnerNameParts_(fullName,input.firstName,input.middleName,input.lastName).middleName,
+      Last_Name:learnerNameParts_(fullName,input.firstName,input.middleName,input.lastName).lastName, Date_of_Birth:learnerDate_(input.dateOfBirth),
       Gender:learnerText_(input.gender,30), Admission_Date:learnerDate_(input.admissionDate),
       Current_Class_ID:classId, Learner_Status:classId?'ACTIVE':'PENDING_PLACEMENT',
       Created_At:now, Updated_At:now, Full_Name:fullName, Nationality:learnerText_(input.nationality,60),
@@ -92,10 +92,17 @@ function updateSchoolLearner_(params) {
       previousSchool:'Previous_School'
     };
     Object.keys(allowed).forEach(function(key){if(Object.prototype.hasOwnProperty.call(input,key)){var value=input[key];if(key==='dateOfBirth'||key==='admissionDate')value=learnerDate_(value);else value=learnerText_(value,key==='residentialAddress'?300:160);var index=headers.indexOf(allowed[key]);if(index>=0)values[row-1][index]=value;}});
-    var fullIndex=headers.indexOf('Full_Name'), firstIndex=headers.indexOf('First_Name'), lastIndex=headers.indexOf('Last_Name');
-    var full=fullIndex>=0?String(values[row-1][fullIndex]||''): '';
-    if(!full && firstIndex>=0)full=[values[row-1][firstIndex],values[row-1][headers.indexOf('Middle_Name')],values[row-1][lastIndex]].filter(Boolean).join(' ');
-    if(!String(full||'').trim())throw apiError_('INVALID_LEARNER_NAME','A learner name is required.');
+    var fullIndex=headers.indexOf('Full_Name'), firstIndex=headers.indexOf('First_Name'), middleIndex=headers.indexOf('Middle_Name'), lastIndex=headers.indexOf('Last_Name');
+    var hasStructuredName=['firstName','middleName','lastName'].some(function(key){return Object.prototype.hasOwnProperty.call(input,key);});
+    var submittedFull=Object.prototype.hasOwnProperty.call(input,'fullName')?learnerText_(input.fullName,160):'';
+    var existingFull=fullIndex>=0?String(values[row-1][fullIndex]||''):'';
+    var sourceFull=submittedFull||existingFull||[firstIndex>=0?values[row-1][firstIndex]:'',middleIndex>=0?values[row-1][middleIndex]:'',lastIndex>=0?values[row-1][lastIndex]:''].filter(Boolean).join(' ');
+    var parts=learnerNameParts_(sourceFull,hasStructuredName?input.firstName:'',hasStructuredName?input.middleName:'',hasStructuredName?input.lastName:'');
+    var full=parts.fullName;
+    if(!full)throw apiError_('INVALID_LEARNER_NAME','A learner name is required.');
+    if(firstIndex>=0)values[row-1][firstIndex]=parts.firstName;
+    if(middleIndex>=0)values[row-1][middleIndex]=parts.middleName;
+    if(lastIndex>=0)values[row-1][lastIndex]=parts.lastName;
     if(fullIndex>=0)values[row-1][fullIndex]=full;
     var updated=headers.indexOf('Updated_At');if(updated>=0)values[row-1][updated]=new Date().toISOString();
     sheet.getRange(row,1,1,headers.length).setValues([values[row-1]]);
@@ -167,7 +174,9 @@ function previewSchoolLearnerImport_(params) {
   learnerRequireHeaders_(context.spreadsheet,'Data_Import_Errors',['Error_ID','Import_Batch_ID','School_ID','Row_Number','Field_Name','Submitted_Value','Error_Type','Error_Description','Resolution_Status','Resolved_By','Resolved_At']);
   var seen={};
   var preview=rows.map(function(row,index){
-    var name=learnerText_(row.fullName||row.name,160), label=learnerText_(row.className||row.class,80);
+    var submittedName=learnerText_(row.fullName||row.name||[row.firstName,row.middleName,row.lastName].filter(Boolean).join(' '),160);
+    var nameParts=learnerNameParts_(submittedName,row.firstName,row.middleName,row.lastName);
+    var name=nameParts.fullName, label=learnerText_(row.className||row.class,80);
     var classRecord=classes.find(function(c){return String(c.Class_ID)===String(row.classId||'');}) ||
       classes.find(function(c){return learnerNormalise_(c.Class_Name)===learnerNormalise_(label)||learnerNormalise_(c.Class_Code)===learnerNormalise_(label);});
     var optional=learnerImportOptionalFields_(row), errors=[];
@@ -176,7 +185,7 @@ function previewSchoolLearnerImport_(params) {
     var duplicateKey=learnerNormalise_(name)+'|'+(classRecord?classRecord.Class_ID:'');
     var possibleDuplicate=!!name&&!!classRecord&&(existing.some(function(x){return learnerNormalise_(learnerDisplayName_(x))+'|'+String(x.Current_Class_ID)===duplicateKey;})||seen[duplicateKey]);
     seen[duplicateKey]=true;
-    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0},optional.values);
+    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,firstName:nameParts.firstName,middleName:nameParts.middleName,lastName:nameParts.lastName,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0},optional.values);
   });
   var diagnosticMessages=[];
   (Array.isArray(params.fileDiagnostics)?params.fileDiagnostics:[]).slice(0,50).forEach(function(message){diagnosticMessages.push({row:1,type:'FILE_STRUCTURE',value:'',message:String(message).slice(0,500)});});
@@ -262,13 +271,15 @@ function commitSchoolLearnerImport_(params) {
       var importRowId=learnerNewId_().replace('LRN-','LIR-');
       var guardianId='', guardianLinkId='';
       var learnerWritten=false, historyWritten=false, guardianWritten=false, guardianLinkWritten=false, importRowWritten=false;
-      var record={Learner_ID:id,School_ID:context.schoolId,Admission_Number:fields.admissionNumber,First_Name:name,Middle_Name:'',Last_Name:'',Date_of_Birth:fields.dateOfBirth,Gender:fields.gender,Admission_Date:fields.admissionDate,Current_Class_ID:classId,Learner_Status:'ACTIVE',Created_At:now,Updated_At:now,Full_Name:name,Nationality:fields.nationality,Residential_Address:fields.residentialAddress,Previous_School:fields.previousSchool};
+      var nameParts=learnerNameParts_(name,item.firstName,item.middleName,item.lastName);
+      var record={Learner_ID:id,School_ID:context.schoolId,Admission_Number:fields.admissionNumber,First_Name:nameParts.firstName,Middle_Name:nameParts.middleName,Last_Name:nameParts.lastName,Date_of_Birth:fields.dateOfBirth,Gender:fields.gender,Admission_Date:fields.admissionDate,Current_Class_ID:classId,Learner_Status:'ACTIVE',Created_At:now,Updated_At:now,Full_Name:name,Nationality:fields.nationality,Residential_Address:fields.residentialAddress,Previous_School:fields.previousSchool};
       try {
         appendLearnerRecord_(spreadsheet,'Learners',record); learnerWritten=true;
         appendLearnerRecord_(spreadsheet,'Learner_Class_History',{History_ID:historyId,School_ID:context.schoolId,Learner_ID:id,Academic_Year_ID:yearId,Class_ID:classId,Start_Date:now.slice(0,10),End_Date:'',Status:'CURRENT',Change_Reason:'BULK_IMPORT',Changed_By:context.membership.userId||'',Created_At:now}); historyWritten=true;
         if(fields.guardianName&&fields.guardianPhone) {
           guardianId=learnerNewId_().replace('LRN-','GDN-'); guardianLinkId=learnerNewId_().replace('LRN-','LGN-');
-          appendLearnerRecord_(spreadsheet,'Guardian_Contacts',{Guardian_ID:guardianId,School_ID:context.schoolId,First_Name:fields.guardianName,Last_Name:'',Phone_Number:fields.guardianPhone,Alternate_Phone:'',Email_Address:fields.guardianEmail,Residential_Address:'',Created_At:now,Updated_At:now}); guardianWritten=true;
+          var guardianParts=learnerNameParts_(fields.guardianName);
+          appendLearnerRecord_(spreadsheet,'Guardian_Contacts',{Guardian_ID:guardianId,School_ID:context.schoolId,First_Name:guardianParts.firstName,Last_Name:[guardianParts.middleName,guardianParts.lastName].filter(Boolean).join(' '),Phone_Number:fields.guardianPhone,Alternate_Phone:'',Email_Address:fields.guardianEmail,Residential_Address:'',Created_At:now,Updated_At:now}); guardianWritten=true;
           appendLearnerRecord_(spreadsheet,'Learner_Guardians',{Learner_Guardian_ID:guardianLinkId,School_ID:context.schoolId,Learner_ID:id,Guardian_ID:guardianId,Relationship:fields.guardianRelationship||'Guardian',Is_Primary_Contact:true,Is_Emergency_Contact:true,Can_Collect_Learner:false,Relationship_Status:'ACTIVE',Approved_By:context.membership.userId||'',Created_At:now}); guardianLinkWritten=true;
         }
         // Persist import tracking before the success audit. If tracking fails,
@@ -399,6 +410,13 @@ function learnerCompletion_(learner,spreadsheet,schoolId){
   var status=missing.length===0?'COMPLETE':(learner.Date_of_Birth||learner.Gender||learner.Admission_Date||learner.Residential_Address?'IN_PROGRESS':'BASIC_RECORD');
   return {status:status,missing:missing};
 }
+function learnerNameParts_(fullName,firstName,middleName,lastName){
+  var first=learnerText_(firstName,80),middle=learnerText_(middleName,80),last=learnerText_(lastName,80);
+  if(first||middle||last){var composed=[first,middle,last].filter(Boolean).join(' ');return {firstName:first,middleName:middle,lastName:last,fullName:composed||learnerText_(fullName,160)};}
+  var clean=learnerText_(fullName,160).replace(/\\s+/g,' '),tokens=clean?clean.split(' '):[];
+  if(tokens.length<=1)return {firstName:tokens[0]||'',middleName:'',lastName:'',fullName:clean};
+  return {firstName:tokens[0],middleName:tokens.length>2?tokens.slice(1,-1).join(' '):'',lastName:tokens[tokens.length-1],fullName:clean};
+}
 function learnerDisplayName_(x){return String(x.Full_Name||[x.First_Name,x.Middle_Name,x.Last_Name].filter(Boolean).join(' ')||'').trim();}
 function learnerText_(v,max){var s=String(v===undefined||v===null?'':v).trim();return s.length<=max?s:'';}
 function learnerDate_(v){if(v===undefined||v===null||v==='')return '';var s=String(v).trim(),iso=s;if(/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(s)){var p=s.split('/'),day=Number(p[0]),month=Number(p[1]),year=Number(p[2]);var dmy=new Date(Date.UTC(year,month-1,day));if(dmy.getUTCFullYear()!==year||dmy.getUTCMonth()!==month-1||dmy.getUTCDate()!==day)throw apiError_('INVALID_LEARNER_DATE','Enter a valid date in DD/MM/YYYY format.');iso=String(year).padStart(4,'0')+'-'+String(month).padStart(2,'0')+'-'+String(day).padStart(2,'0');}if(!/^\d{4}-\d{2}-\d{2}$/.test(iso))throw apiError_('INVALID_LEARNER_DATE','Use the Ghanaian date format DD/MM/YYYY.');var parsed=new Date(iso+'T00:00:00Z');if(isNaN(parsed.getTime())||parsed.toISOString().slice(0,10)!==iso)throw apiError_('INVALID_LEARNER_DATE','Enter a valid date.');return iso;}
@@ -414,13 +432,13 @@ function learnerPrimaryGuardian_(spreadsheet,schoolId,learnerId){
   return {Guardian_Name:contact?String(contact.First_Name||'')+' '+String(contact.Last_Name||''): '',Guardian_Phone:contact?String(contact.Phone_Number||''):'',Guardian_Relationship:String(link.Relationship||''),Guardian_Email:contact?String(contact.Email_Address||''):''};
 }
 function learnerSavePrimaryGuardian_(context,learnerId,input){
-  var name=learnerText_(input.guardianName,160),phone=learnerText_(input.guardianPhone,40);
+  var name=learnerText_(input.guardianName,160),phone=learnerText_(input.guardianPhone,40),guardianParts=learnerNameParts_(name);
   if(!name&&!phone)return;
   if(!name||!phone)throw apiError_('GUARDIAN_DETAILS_REQUIRED','Enter both the primary guardian name and telephone number, or leave both blank.');
   var links=readLearnerRowsFromSheet_(context.spreadsheet,'Learner_Guardians',context.schoolId).filter(function(x){return String(x.Learner_ID)===String(learnerId)&&String(x.Relationship_Status||'ACTIVE').toUpperCase()==='ACTIVE';});
   var link=links.find(function(x){return x.Is_Primary_Contact===true||String(x.Is_Primary_Contact).toUpperCase()==='TRUE';})||links[0];
   var now=new Date().toISOString(),guardianId=link?String(link.Guardian_ID):learnerNewId_().replace('LRN-','GDN-');
-  var contact={Guardian_ID:guardianId,School_ID:context.schoolId,First_Name:name,Last_Name:'',Phone_Number:phone,Alternate_Phone:'',Email_Address:learnerText_(input.guardianEmail,160),Residential_Address:'',Created_At:now,Updated_At:now};
+  var contact={Guardian_ID:guardianId,School_ID:context.schoolId,First_Name:guardianParts.firstName,Last_Name:[guardianParts.middleName,guardianParts.lastName].filter(Boolean).join(' '),Phone_Number:phone,Alternate_Phone:'',Email_Address:learnerText_(input.guardianEmail,160),Residential_Address:'',Created_At:now,Updated_At:now};
   if(link)learnerUpdateObject_(context.spreadsheet.getSheetByName('Guardian_Contacts'),'Guardian_ID',guardianId,context.schoolId,contact);
   else{
     learnerAppend_(context.spreadsheet.getSheetByName('Guardian_Contacts'),contact);
