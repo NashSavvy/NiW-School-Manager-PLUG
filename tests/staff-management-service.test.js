@@ -98,6 +98,32 @@ test('term-specific assignments are scoped separately while year-wide assignment
   assert.equal(context.staffAssignmentConflicts_(first,second,year,null),false);
   assert.equal(context.staffAssignmentConflicts_({...first,Term_ID:''},first,year,null),true,'a year-wide assignment overlaps the same term');
 });
+
+test('teacher access guard enforces active staff, class, subject, term and effective assignment dates',()=>{
+  const contextData={schoolId:'SCH-1',spreadsheet:{}};
+  let staff={Staff_ID:'STF-1',Teacher_ID:'TCH-1',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'};
+  const years=[{Academic_Year_ID:'AY-1',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
+  const terms=[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'}];
+  const classes=[{Class_ID:'CLS-1',Class_Status:'ACTIVE'}];
+  const subjects=[{Subject_ID:'SCI',Subject_Status:'ACTIVE'},{Subject_ID:'HIST',Subject_Status:'ACTIVE'}];
+  const offerings=[{Class_ID:'CLS-1',Subject_ID:'SCI',Academic_Year_ID:'AY-1',Status:'ACTIVE'}];
+  const assignments=[
+    {Assignment_ID:'A-SCI',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'SCI',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE'},
+    {Assignment_ID:'A-CLASS',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE'}
+  ];
+  context.staffReadRows_=(spreadsheet,name,schoolId)=>name==='Staff'?[staff]:[];
+  context.readAcademicRows_=(spreadsheet,name)=>({Academic_Years:years,Academic_Terms:terms,Classes:classes,Subjects:subjects,Class_Subjects:offerings,Teacher_Assignments:assignments}[name]||[]);
+  const params={teacherId:'TCH-1',classId:'CLS-1',subjectId:'SCI',academicYearId:'AY-1',termId:'TERM-1',accessDate:'2026-11-01'};
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,params).assignment.Assignment_ID,'A-SCI');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,classId:'CLS-2'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'HIST'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,accessDate:'2027-01-05'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,termId:'TERM-2'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}).assignment.Assignment_ID,'A-CLASS','class-teacher responsibility is a separate class-level permission');
+  staff={...staff,Staff_Status:'ON_LEAVE'};
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+});
+
 test('staff assignment service requires active class-subject offerings and supports term scope',()=>{
   assert.match(source,/function createSchoolStaffAssignments_/);
   assert.match(source,/readAcademicRows_\(context\.spreadsheet, 'Class_Subjects', context\.schoolId\)/);
