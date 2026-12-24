@@ -1,39 +1,59 @@
 # Staff Management
 
-Staff Management is a school-scoped register for teaching and non-teaching staff.
+Staff Management is the school-scoped staff master and employment register. It is the source of permanent staff identity; teaching allocations are maintained in the existing academic assignment ledger.
 
-## Confirmed workflows
+## Staff master and compatibility
 
-- Register staff with a system-generated, permanent `Staff_ID`.
-- Store structured names, category, role, department, contact details, qualifications and employment dates/type.
-- Search and filter the staff register by identity, category and status.
-- Edit staff profiles without changing the permanent identifier.
-- Record status changes among `ACTIVE`, `ON_LEAVE` and `INACTIVE`, including effective date, reason and the previous/new status.
-- Assign teaching staff to an active class and academic year, optionally to a subject.
-- Suspend active teaching assignments while a teacher is on leave; restore those suspended assignments when the teacher returns to active status.\n- End active or suspended teaching assignments when a teacher becomes inactive.\n- End assignments manually without deleting their history.
-- Export the filtered staff register as CSV.
+- Every staff member receives one permanent `Staff_ID`.
+- Teaching staff use the same value as `Teacher_ID` to preserve existing references.
+- Legacy `Teachers` rows are migrated idempotently into `Staff`; legacy IDs and rows are retained.
+- Profile updates never change permanent identifiers.
+- Staff status changes are retained in `Staff_Status_History`.
+- Going on leave suspends active teaching allocations. Returning restores only allocations still inside their effective academic period. Becoming inactive ends active or suspended allocations. Reactivating an inactive staff member does not revive ended allocations.
 
-## Workbook model and compatibility
+## Academic catalogues and allocations
 
-Schema version 1.3.0 adds two tabs:
+The Academics module maintains:
+- `Academic_Years` and `Academic_Terms` as the authoritative period definitions.
+- `Classes` as the school class catalogue.
+- `Subjects` as the school subject catalogue.
+- `Class_Subjects` as the explicit subject-offering map for each class and academic year.
 
-- `Staff`: canonical staff master for teaching and non-teaching staff.
-- `Staff_Status_History`: append-only staff status transition history.
+A subject must be actively offered to a class in `Class_Subjects` before a teacher can be allocated to teach it. Subject education level must match the class level unless the subject is explicitly general.
 
-Teaching staff are mirrored into the existing `Teachers` tab. Their `Teacher_ID` is the same permanent identifier as their `Staff_ID`, preserving compatibility with `Teacher_Assignments` and `Assessment_Entries`. New assignments are written to the existing `Teacher_Assignments` tab.
+The existing `Teacher_Assignments` table remains the canonical teaching allocation ledger:
+- `CLASS_TEACHER` has a blank Subject_ID and grants class responsibility only.
+- `SUBJECT_TEACHER` requires one active subject offering for the selected class/year.
+- A class teacher may also receive independent subject-teacher allocations.
+- Rotational teaching is represented by multiple explicit class-subject allocations, never a wildcard.
+- Generalist allocation convenience expands to one explicit row per subject offered to that class.
+- Multiple teachers may share a class-subject allocation; overlapping duplicate allocation for the same teacher is blocked.
+- One active primary class teacher is allowed for an overlapping class period.
+- Optional `Term_ID` scopes an allocation to one term; blank means the whole academic year.
+- Start and end dates must fall inside the selected year/term.
 
-On first staff-workspace access after the additive schema migration, legacy rows in `Teachers` are copied into `Staff` using their existing `Teacher_ID` as `Staff_ID`. This migration is idempotent and does not delete or rewrite legacy teacher rows.
+Schema v1.4.0 appends `Term_ID` to the existing assignment header. Existing columns, tabs, rows and Teacher_ID values are retained. Legacy assignments with blank Term_ID remain year-wide.
 
-All workbook access resolves the authenticated school membership and trusted workbook server-side. The browser never selects a workbook ID. Mutations require the school session and CSRF checks, use a script lock, and write an audit record. Staff records are not deleted through the Staff Management UI.
+## UI and reliability
 
-## Not included in this scope
+Class, subject, year, term and assignment type are dropdown selections populated from the authenticated school workspace. Subject choices are filtered by the selected class and year. Changing year/class clears dependent selections to prevent stale combinations.
 
-- Payroll, salary calculation or payslip processing.
-- Leave requests, leave balances or approval workflows. `ON_LEAVE` is a staff status only.
-- Staff attendance entry. The separate Attendance module is intended to consume the stable staff identifier in a future implementation.
-- Staff login accounts or role/permission administration.
+Every mutation displays processing feedback at its initiating action. Batch allocations are validated completely before any write. A success check is shown only after the server response succeeds and a fresh workspace read confirms every saved assignment. Failed batches retain their draft rows for correction.
 
-These are separate capabilities and must not be implied by the staff register.
+## Future teacher access
+
+Teacher login is not implemented in this PR. A future `School_Users` record will link to the staff master using `Linked_Person_Type=STAFF` and `Linked_Person_ID=Staff_ID`. Staff_ID is not a password; credentials and sessions must remain in the selected authentication provider, never in Google Sheets.
+
+Effective teacher access will be the intersection of an active authenticated account, role permission capability, active teaching assignment scope, and the learner's class placement for the requested academic period.
+
+- Score entry requires assessment permission plus a matching active subject/class/year/term allocation.
+- Learner attendance requires attendance permission plus class-teacher scope or a separately authorised attendance-officer scope.
+- Class-teacher status alone does not grant subject score entry.
+- Subject-teacher status alone does not grant class attendance.
+- Teaching assignments never imply fee access.
+- Report visibility and future timetable access must use the same permanent IDs and assignment scope.
+
+See [Teaching Assignment and Teacher Access Architecture](teaching-assignment-and-teacher-access.md) for the complete specification and acceptance criteria.
 
 ## API actions
 
@@ -41,5 +61,6 @@ These are separate capabilities and must not be implied by the staff register.
 - `createSchoolStaff`
 - `updateSchoolStaff`
 - `updateSchoolStaffStatus`
-- `createSchoolStaffAssignment`
+- `createSchoolStaffAssignment` (backward-compatible single-row action)
+- `createSchoolStaffAssignments` (atomic batch action)
 - `endSchoolStaffAssignment`
