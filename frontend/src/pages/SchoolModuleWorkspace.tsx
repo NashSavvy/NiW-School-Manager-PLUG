@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Brand from '../components/Brand';
 import LearnerManagementPanel from './LearnerManagementPanel';
+import StaffManagementPanel from './StaffManagementPanel';
 import '../styles/school-workspace.css';
 
 type ModuleKey = 'learners' | 'staff' | 'academics' | 'attendance' | 'finance' | 'reports';
@@ -565,7 +566,7 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
             <span className="school-topbar-label">SCHOOL WORKSPACE</span>
             <strong>{schoolCode || schoolName}</strong>
           </div>
-          <span className="school-module-preview-label">MODULE SETUP / PREVIEW</span>
+          <span className="school-module-preview-label">{moduleKey === 'staff' ? 'STAFF MANAGEMENT' : 'MODULE SETUP / PREVIEW'}</span>
         </header>
 
         <div className="school-content">
@@ -586,6 +587,8 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
             <>
               {moduleKey === 'learners' ? (
                 <LearnerManagementPanel />
+              ) : moduleKey === 'staff' ? (
+                <StaffManagementPanel />
               ) : moduleKey === 'academics' ? (
                 <AcademicSetupPanel schoolCode={schoolCode} />
               ) : (
