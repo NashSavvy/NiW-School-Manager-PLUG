@@ -4,7 +4,7 @@ import * as XLSX from 'xlsx';
 import '../styles/school-workspace.css';
 
 type Learner = {
-  Learner_ID:string; Full_Name:string; Current_Class_ID:string; Class_Name:string; Learner_Status:string;
+  Learner_ID:string; Full_Name:string; First_Name?:string; Middle_Name?:string; Last_Name?:string; Current_Class_ID:string; Class_Name:string; Learner_Status:string;
   Date_of_Birth:string; Gender:string; Admission_Date:string; Admission_Number:string; Nationality:string;
   Residential_Address:string; Previous_School:string; Guardian_Name:string; Guardian_Phone:string; Guardian_Relationship:string; Guardian_Email:string; Record_Completion_Status:string; Missing_Information:string[];
 };
