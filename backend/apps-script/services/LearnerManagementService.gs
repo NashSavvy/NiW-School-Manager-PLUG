@@ -239,8 +239,9 @@ function commitSchoolLearnerImport_(params) {
       }
       var classRecord=classes.find(function(c){return String(c.Class_ID)===classId&&String(c.Class_Status).toUpperCase()==='ACTIVE';});
       var optional=learnerImportOptionalFields_(item);
-      if(!name||!classRecord) {
-        var invalidMessage=(!name?'Learner name is required. ':'')+(!classRecord?'A valid active class is required. ':'');
+      var rowWarnings=(Array.isArray(item.warnings)?item.warnings:[]).concat(optional.errors||[]);
+      if(!name||!classRecord||(rowWarnings.length&&params.skipInvalidOptionalFields!==true)) {
+        var invalidMessage=(!name?'Learner name is required. ':'')+(!classRecord?'A valid active class is required. ':'')+(rowWarnings.length&&params.skipInvalidOptionalFields!==true?'Optional field issues require explicit Skip & Continue acknowledgement.':'');
         failed.push({sourceRowNumber:sourceRow,error:invalidMessage});
         learnerRecordImportErrorSafe_(context,batchId,sourceRow,name+' / '+classId,'VALIDATION',invalidMessage);
         return;
@@ -254,7 +255,7 @@ function commitSchoolLearnerImport_(params) {
       }
 
       var warningLogFailed=false;
-      (Array.isArray(item.warnings)?item.warnings:[]).forEach(function(warning){var logged=learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'OPTIONAL_FIELD_SKIPPED',String(warning));if(!logged.recorded)warningLogFailed=true;});
+      rowWarnings.forEach(function(warning){var logged=learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'OPTIONAL_FIELD_SKIPPED',String(warning));if(!logged.recorded)warningLogFailed=true;});
       if(warningLogFailed){failed.push({sourceRowNumber:sourceRow,error:'The import diagnostic could not be recorded. No learner record was created for this row; contact the school administrator or NiW support.'});return;}
       var id=learnerNewId_(), now=new Date().toISOString(), fields=optional.values;
       var historyId=learnerNewId_().replace('LRN-','LCH-');
