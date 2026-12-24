@@ -285,8 +285,9 @@ test('admission-number collision with conflicting identity requires review', () 
   const existing = [{ Learner_ID: 'LRN-SAMUEL', Full_Name: 'Samuel Osei', Current_Class_ID: 'CLASS-1', Admission_Number: 'PA-26-A343N1', Date_of_Birth: '2024-07-09' }];
   const result = context.learnerImportIdentityMatch_({ fullName: 'Samuel Boateng', classId: 'CLASS-1', admissionNumber: 'PA-26-A343N1', dateOfBirth: '2023-04-12' }, existing, [], {});
   assert.equal(result.status, 'REVIEW');
+  assert.equal(result.hardConflict, true);
   assert.equal(result.candidates.length, 1);
-  assert.match(result.reason, /differs/i);
+  assert.match(result.reason, /conflict/i);
 });
 
 test('repeated rows in one upload are flagged for review instead of silently dropped', () => {
@@ -310,5 +311,17 @@ test('an unrecognised supplied Learner ID cannot silently become a new learner',
   const context = makeContext();
   const result = context.learnerImportIdentityMatch_({ learnerId: 'LRN-NOT-FOUND', fullName: 'New Person', classId: 'CLASS-1' }, [], [], {});
   assert.equal(result.status, 'REVIEW');
+  assert.equal(result.hardConflict, true);
   assert.match(result.reason, /not found/i);
+});
+test('duplicate admission numbers are a blocking identity conflict, not an overrideable possible match', () => {
+  const context = makeContext();
+  const existing = [
+    { Learner_ID: 'LRN-A', Full_Name: 'Learner A', Current_Class_ID: 'CLASS-1', Admission_Number: 'PA-100', Date_of_Birth: '' },
+    { Learner_ID: 'LRN-B', Full_Name: 'Learner B', Current_Class_ID: 'CLASS-2', Admission_Number: 'PA-100', Date_of_Birth: '' }
+  ];
+  const result = context.learnerImportIdentityMatch_({ fullName: 'New Learner', classId: 'CLASS-1', admissionNumber: 'PA-100' }, existing, [], {});
+  assert.equal(result.status, 'REVIEW');
+  assert.equal(result.hardConflict, true);
+  assert.equal(result.candidates.length, 2);
 });
