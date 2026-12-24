@@ -277,6 +277,7 @@ function commitSchoolLearnerImport_(params) {
           } catch(trackingError) { failureMessage+=' Import-integrity tracking also failed: '+String(trackingError&&trackingError.message||trackingError); failed[failed.length-1].error=failureMessage; }
         }
         learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,rollbackFailed?'ROLLBACK_FAILED':'SAVE_FAILED',failureMessage);
+        if(auditLogId) { try { learnerSetImportAuditOutcome_(context,auditLogId,rollbackFailed?'ROLLBACK_FAILED':'FAILURE',failureMessage); } catch(pendingAuditError) { failureMessage+=' Pending audit outcome could not be finalised: '+String(pendingAuditError&&pendingAuditError.message||pendingAuditError); failed[failed.length-1].error=failureMessage; } }
         try { learnerWriteImportAudit_(context,'IMPORT_LEARNER_FAILED','LEARNER',id,failureMessage,rollbackFailed?'ROLLBACK_FAILED':'FAILURE'); } catch(auditFailure) {}
       }
     });
