@@ -246,7 +246,9 @@ function commitSchoolLearnerImport_(params) {
         return;
       }
 
-      (Array.isArray(item.warnings)?item.warnings:[]).forEach(function(warning){learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'OPTIONAL_FIELD_SKIPPED',String(warning));});
+      var warningLogFailed=false;
+      (Array.isArray(item.warnings)?item.warnings:[]).forEach(function(warning){var logged=learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'OPTIONAL_FIELD_SKIPPED',String(warning));if(!logged.recorded)warningLogFailed=true;});
+      if(warningLogFailed){failed.push({sourceRowNumber:sourceRow,error:'The import diagnostic could not be recorded. No learner record was created for this row; contact the school administrator or NiW support.'});return;}
       var id=learnerNewId_(), now=new Date().toISOString(), fields=optional.values;
       var historyId=learnerNewId_().replace('LRN-','LCH-');
       var importRowId=learnerNewId_().replace('LRN-','LIR-');
@@ -421,5 +423,5 @@ function learnerSavePrimaryGuardian_(context,learnerId,input){
 function learnerRecordImportError_(context,batchId,rowNumber,submittedValue,errorType,message){
   var sheet=context.spreadsheet.getSheetByName('Data_Import_Errors');
   if(!sheet)return;
-  learnerAppend_(sheet,{Error_ID:learnerNewId_().replace('LRN-','LIE-'),Import_Batch_ID:batchId,School_ID:context.schoolId,Row_Number:rowNumber,Field_Name:errorType==='VALIDATION'?'Name / Class':'Learner',Submitted_Value:String(submittedValue||'').slice(0,300),Error_Type:errorType,Error_Description:message,Resolution_Status:'OPEN',Resolved_By:'',Resolved_At:''});
+  learnerAppend_(sheet,{Error_ID:learnerNewId_().replace('LRN-','LIE-'),Import_Batch_ID:batchId,School_ID:context.schoolId,Row_Number:rowNumber,Field_Name:String(errorType||'IMPORT'),Submitted_Value:String(submittedValue||'').slice(0,300),Error_Type:errorType,Error_Description:message,Resolution_Status:'OPEN',Resolved_By:'',Resolved_At:''});
 }
