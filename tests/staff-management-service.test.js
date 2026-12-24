@@ -35,3 +35,34 @@ test('staff service retains existing teacher IDs and links staff assignment refe
   assert.match(source,/function staffMigrateLegacyTeachers_/);
   assert.match(source,/function updateSchoolStaffStatus_/);\n  assert.match(source,/function staffAdjustAssignmentsForStatus_/);\n  assert.match(source,/nextStatus === 'ON_LEAVE' && current === 'ACTIVE'/);\n  assert.match(source,/nextStatus === 'INACTIVE' && \(current === 'ACTIVE' \|\| current === 'SUSPENDED'\)/);\n  assert.match(source,/nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED'/);
 });
+
+test('staff leave suspends teaching assignments, return restores them, and inactive status ends them',()=>{
+  const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At'];
+  const rows=[
+    headers,
+    ['A1','SCH-1','STAFF-1','CLASS-1','SUB-1','SUBJECT_TEACHER','AY-1','2026-09-01','','ACTIVE','',''],
+    ['A2','SCH-1','STAFF-1','CLASS-2','','CLASS_TEACHER','AY-1','2026-09-01','','ENDED','',''],
+    ['A3','SCH-2','STAFF-1','CLASS-3','','CLASS_TEACHER','AY-1','2026-09-01','','ACTIVE','',''],
+    ['A4','SCH-1','STAFF-2','CLASS-4','','CLASS_TEACHER','AY-1','2026-09-01','','ACTIVE','','']
+  ];
+  const sheetRows=rows.map(row=>row.slice());
+  const sheet={
+    getLastRow:()=>sheetRows.length,
+    getLastColumn:()=>headers.length,
+    getDataRange:()=>({getValues:()=>sheetRows.map(row=>row.slice())}),
+    getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(values)=>{sheetRows[row-1]=values[0].slice();}})
+  };
+  const spreadsheet={getSheetByName:()=>sheet};
+  const contextData={schoolId:'SCH-1',spreadsheet};
+  const snapshots=context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ACTIVE','ON_LEAVE','2026-12-24');
+  assert.equal(sheetRows[1][9],'SUSPENDED');
+  assert.equal(sheetRows[1][8],'');
+  assert.equal(sheetRows[3][9],'ACTIVE','other schools are untouched');
+  assert.equal(sheetRows[4][9],'ACTIVE','other staff are untouched');
+  context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ON_LEAVE','ACTIVE','2026-12-25');
+  assert.equal(sheetRows[1][9],'ACTIVE');
+  context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ACTIVE','INACTIVE','2026-12-26');
+  assert.equal(sheetRows[1][9],'ENDED');
+  assert.equal(sheetRows[1][8],'2026-12-26');
+  assert.equal(snapshots.length,1);
+});
