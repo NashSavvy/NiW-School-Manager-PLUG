@@ -43,7 +43,7 @@ async function callCentralAppsScript(action, params, actor) {
         proxyTimestamp: timestamp,
         proxySignature: signature,
       }),
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(45000),
     });
   } catch {
     const error = new Error('NiW could not connect to the central registry service.');
