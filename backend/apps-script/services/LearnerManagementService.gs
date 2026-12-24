@@ -317,7 +317,7 @@ function learnerWriteImportAudit_(context,action,entityType,entityId,summary,out
   var headers=learnerRequireHeaders_(context.spreadsheet,'School_Audit_Logs',['Log_ID','School_ID','User_ID','Action','Module','Entity_Type','Entity_ID','Timestamp','Change_Summary','Outcome','Request_ID']);
   var logId=learnerNewId_().replace('LRN-','LOG-');
   var record={Log_ID:logId,School_ID:context.schoolId,User_ID:context.membership.userId||'',Action:action,Module:'LEARNERS',Entity_Type:entityType,Entity_ID:entityId,Timestamp:new Date().toISOString(),Change_Summary:summary,Outcome:outcome,Request_ID:''};
-  sheet.appendRow(headers.map(function(h){return record[h]===undefined?'':record[h];}));
+  learnerAppend_(sheet,record);
   return logId;
 }
 
@@ -329,8 +329,10 @@ function learnerSetImportAuditOutcome_(context,logId,outcome,summary) {
   var found=-1;
   for(var i=1;i<values.length;i++)if(String(values[i][idIndex])===String(logId)&&String(values[i][schoolIndex])===String(context.schoolId)){if(found!==-1)throw apiError_('DUPLICATE_AUDIT_LOG_ID','The import audit identifier is duplicated.');found=i+1;}
   if(found<0)throw apiError_('IMPORT_AUDIT_NOT_FOUND','The pending import audit entry could not be found.');
-  sheet.getRange(found,outcomeIndex+1).setValue(outcome);
-  sheet.getRange(found,summaryIndex+1).setValue(summary);
+  var updatedRow=values[found-1].slice();
+  updatedRow[outcomeIndex]=outcome;
+  updatedRow[summaryIndex]=summary;
+  sheet.getRange(found,1,1,headers.length).setValues([updatedRow]);
 }
 
 function learnerMarkImportRowRollbackFailed_(sheet,importRowId,schoolId,record) {
@@ -340,9 +342,11 @@ function learnerMarkImportRowRollbackFailed_(sheet,importRowId,schoolId,record) 
   var found=-1;
   for(var i=1;i<values.length;i++)if(String(values[i][idIndex])===String(importRowId)&&String(values[i][schoolIndex])===String(schoolId)){if(found!==-1)throw apiError_('DUPLICATE_IMPORT_ROW_ID','The import row identifier is duplicated.');found=i+1;}
   if(found<0){learnerAppend_(sheet,record);return;}
-  sheet.getRange(found,statusIndex+1).setValue('ROLLBACK_FAILED');
-  sheet.getRange(found,errorIndex+1).setValue(record.Error_Details);
-  sheet.getRange(found,updatedIndex+1).setValue(record.Updated_At);
+  var updatedRow=values[found-1].slice();
+  updatedRow[statusIndex]='ROLLBACK_FAILED';
+  updatedRow[errorIndex]=record.Error_Details;
+  updatedRow[updatedIndex]=record.Updated_At;
+  sheet.getRange(found,1,1,headers.length).setValues([updatedRow]);
 }
 
 function learnerRecordImportErrorSafe_(context,batchId,rowNumber,submittedValue,errorType,message) {
