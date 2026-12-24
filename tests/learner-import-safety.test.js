@@ -13,20 +13,22 @@ const source = fs.readFileSync(
 
 function makeSheet(headers, rows = []) {
   const values = [headers.slice(), ...rows.map((row) => row.slice())];
+  let setValuesCalls = 0;
   function range(row, column, rowCount = 1, columnCount = 1) {
     return {
       getValues: () => values.slice(row - 1, row - 1 + rowCount)
         .map((entry) => entry.slice(column - 1, column - 1 + columnCount)),
       getDisplayValues: () => values.slice(row - 1, row - 1 + rowCount)
         .map((entry) => entry.slice(column - 1, column - 1 + columnCount).map(String)),
-      setValues: (incoming) => incoming.forEach((entry, r) => {
+      setValues: (incoming) => { setValuesCalls += 1; incoming.forEach((entry, r) => {
         values[row - 1 + r] = entry.slice();
-      }),
+      }); },
       setValue: (value) => { values[row - 1][column - 1] = value; }
     };
   }
   return {
     values,
+    getSetValuesCalls: () => setValuesCalls,
     getName: () => 'Test_Sheet',
     getLastRow: () => values.length,
     getLastColumn: () => headers.length,
@@ -108,6 +110,7 @@ test('rollback integrity status updates an existing import row rather than creat
   const context = makeContext();
   const headers = ['Import_Row_ID', 'School_ID', 'Row_Status', 'Error_Details', 'Updated_At'];
   const sheet = makeSheet(headers, [['LIR-1', 'SCH-1', 'SUCCEEDED', '', '2026-12-24T00:00:00.000Z']]);
+  const writesBefore = sheet.getSetValuesCalls();
   context.learnerMarkImportRowRollbackFailed_(sheet, 'LIR-1', 'SCH-1', {
     Import_Row_ID: 'LIR-1',
     School_ID: 'SCH-1',
@@ -116,6 +119,7 @@ test('rollback integrity status updates an existing import row rather than creat
     Updated_At: '2026-12-24T01:00:00.000Z'
   });
   assert.equal(sheet.values.length, 2);
+  assert.equal(sheet.getSetValuesCalls() - writesBefore, 1);
   assert.equal(sheet.values[1][2], 'ROLLBACK_FAILED');
   assert.match(sheet.values[1][3], /Could not verify/);
 });
@@ -130,8 +134,23 @@ test('audit outcome is finalised only on the matching school-scoped log row', ()
     ]
   );
   const auditContext = { spreadsheet: { getSheetByName: () => sheet }, schoolId: 'SCH-1' };
+  const writesBefore = sheet.getSetValuesCalls();
   context.learnerSetImportAuditOutcome_(auditContext, 'LOG-1', 'SUCCESS', 'Imported learner.');
+  assert.equal(sheet.getSetValuesCalls() - writesBefore, 1);
   assert.equal(sheet.values[1][2], 'PENDING');
   assert.equal(sheet.values[2][2], 'SUCCESS');
   assert.equal(sheet.values[2][3], 'Imported learner.');
+});
+
+test('audit writes escape formula-like user-controlled summary text', () => {
+  const context = makeContext();
+  const headers = ['Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type', 'Entity_ID', 'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID'];
+  const sheet = makeSheet(headers);
+  const auditContext = {
+    spreadsheet: { getSheetByName: () => sheet },
+    schoolId: 'SCH-1',
+    membership: { userId: 'USR-1' }
+  };
+  context.learnerWriteImportAudit_(auditContext, 'IMPORT_LEARNER', 'LEARNER', 'LRN-1', '=IMPORTXML("x")', 'PENDING');
+  assert.equal(sheet.values[1][8], "'=IMPORTXML(\"x\")");
 });
