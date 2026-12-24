@@ -59,7 +59,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
   };
-  const names=Object.keys(context.NIW_SCHOOL_WORKBOOK_TABS_);
+  const names=vm.runInContext('Object.keys(NIW_SCHOOL_WORKBOOK_TABS_)',context);
   const sheets={School_Profile:profile};
   names.forEach(name=>{if(name!=='School_Profile')sheets[name]={};});
   const spreadsheet={getSheetByName:name=>sheets[name]||null};
