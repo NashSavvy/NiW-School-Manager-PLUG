@@ -97,6 +97,7 @@ function makeDashboardContext(overrides) {
     }),
     getCentralRegistryContext_: () => ({ spreadsheet: central }),
     ensureSchoolWorkbookSchema_: () => ({ missingTabs: [] }),
+    ensureSchoolWorkbookSchemaForRequest_: () => ({ migrated: false, missingTabs: [] }),
     findCentralRecord_: () => ({
       School_ID: schoolId,
       Provisioning_Status: 'SUCCEEDED',
