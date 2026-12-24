@@ -56,6 +56,8 @@ export default function StaffManagementPanel(){
   const [search,setSearch]=useState('');
   const [categoryFilter,setCategoryFilter]=useState('ALL');
   const [statusFilter,setStatusFilter]=useState('ALL');
+  const [allocationYear,setAllocationYear]=useState('');
+  const [allocationTerm,setAllocationTerm]=useState('');
   const [feedback,setFeedback]=useState<Feedback|null>(null);
 
   async function load(showLoading=true){
@@ -77,6 +79,38 @@ export default function StaffManagementPanel(){
     const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,x.Assigned_Classes].some(v=>String(v||'').toLowerCase().includes(q));
     return matches&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
   }),[staff,search,categoryFilter,statusFilter]);
+
+  useEffect(()=>{
+    if(allocationYear||!years.length)return;
+    const current=years.find(y=>y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE')||years[0];
+    setAllocationYear(current.Academic_Year_ID);
+  },[allocationYear,years]);
+
+  const classTeachingOverview=useMemo(()=>{
+    const year=years.find(y=>y.Academic_Year_ID===allocationYear);
+    if(!year)return [];
+    const term=terms.find(t=>t.Term_ID===allocationTerm&&t.Academic_Year_ID===allocationYear);
+    const periodStart=term?.Start_Date||year.Start_Date;
+    const periodEnd=term?.End_Date||year.End_Date;
+    const eligible=assignments.filter(a=>{
+      if(a.Academic_Year_ID!==allocationYear||String(a.Assignment_Status).toUpperCase()!=='ACTIVE')return false;
+      if(allocationTerm&&a.Term_ID&&a.Term_ID!==allocationTerm)return false;
+      const start=a.Start_Date||periodStart;
+      const end=a.End_Date||(a.Term_ID?(terms.find(t=>t.Term_ID===a.Term_ID)?.End_Date||year.End_Date):year.End_Date);
+      return start<=periodEnd&&end>=periodStart;
+    });
+    return classes.map(cls=>{
+      const classAssignments=eligible.filter(a=>a.Class_ID===cls.Class_ID);
+      const classTeachers=classAssignments.filter(a=>a.Assignment_Type==='CLASS_TEACHER').map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
+      const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE');
+      const subjectRows=offered.map(item=>{
+        const subject=subjects.find(x=>x.Subject_ID===item.Subject_ID);
+        const assigned=classAssignments.filter(a=>a.Assignment_Type==='SUBJECT_TEACHER'&&a.Subject_ID===item.Subject_ID).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
+        return {id:item.Class_Subject_ID,name:subject?.Subject_Name||item.Subject_Name||item.Subject_ID,teachers:assigned};
+      });
+      return {id:cls.Class_ID,name:cls.Class_Name,classTeachers,subjects:subjectRows,unassigned:subjectRows.filter(x=>!x.teachers.length).map(x=>x.name)};
+    });
+  },[years,terms,classes,subjects,classSubjects,assignments,allocationYear,allocationTerm]);
 
   function setFormValue<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
   function openProfile(record:StaffRecord){
@@ -175,6 +209,18 @@ export default function StaffManagementPanel(){
     <section className="school-module-stat-grid" aria-label="Staff summary">
       {[['Total staff',summary.total],['Active teachers',summary.activeTeachers],['Non-teaching staff',summary.nonTeachingStaff],['On leave',summary.onLeave],['Inactive staff',summary.inactive]].map(([label,value])=><article className="school-module-stat" key={String(label)}><small>{label}</small><strong>{Number(value).toLocaleString('en-GH')}</strong><span>From the school staff register</span></article>)}
     </section>
+    <section className="school-panel staff-class-overview">
+      <div className="school-panel-heading"><div><h2>Class-centred teaching overview</h2><p>Review each class teacher, subject allocation and subjects that still need a teacher. This view uses the same approved assignment records.</p></div></div>
+      <div className="staff-toolbar">
+        <label>Academic year<select value={allocationYear} onChange={e=>{setAllocationYear(e.target.value);setAllocationTerm('');}}><option value="">Select academic year</option>{years.map(y=><option key={y.Academic_Year_ID} value={y.Academic_Year_ID}>{y.Academic_Year_Name}</option>)}</select></label>
+        <label>Term scope<select value={allocationTerm} onChange={e=>setAllocationTerm(e.target.value)} disabled={!allocationYear}><option value="">Whole academic year</option>{terms.filter(t=>t.Academic_Year_ID===allocationYear).map(t=><option key={t.Term_ID} value={t.Term_ID}>{t.Term_Name}</option>)}</select></label>
+      </div>
+      {!allocationYear?<p className="school-module-empty">Configure an academic year to review class teaching allocations.</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Class</th><th>Class teacher</th><th>Subject allocations</th><th>Unassigned subjects</th></tr></thead><tbody>
+        {classTeachingOverview.map(row=><tr key={row.id}><td><strong>{row.name}</strong></td><td>{row.classTeachers.length?row.classTeachers.join(', '):<span className="staff-status staff-status--on_leave">Not assigned</span>}</td><td>{row.subjects.length?<details><summary>{row.subjects.filter(x=>x.teachers.length).length} of {row.subjects.length} subjects assigned</summary><ul>{row.subjects.map(x=><li key={x.id}><strong>{x.name}</strong> — {x.teachers.length?x.teachers.join(', '):'Unassigned'}</li>)}</ul></details>:'No active subjects configured'}</td><td>{row.unassigned.length?row.unassigned.join(', '):row.subjects.length?'None':'—'}</td></tr>)}
+        {!classTeachingOverview.length&&<tr><td colSpan={4}>No active classes are available for this academic year.</td></tr>}
+      </tbody></table></div>}
+    </section>
+
     {showForm&&<section className="school-panel"><div className="school-panel-heading"><div><h2>Register staff member</h2><p>A permanent Staff ID is generated by the system after successful registration.</p></div></div>
       <form className="staff-form-grid" onSubmit={register}>
         <label>First name *<input required maxLength={80} value={form.firstName} onChange={e=>setFormValue('firstName',e.target.value)}/></label>
