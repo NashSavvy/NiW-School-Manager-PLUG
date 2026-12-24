@@ -130,6 +130,8 @@ function learnerImportIdentityMatch_(row,existing,classes,seen){
     var idMatches=(existing||[]).filter(function(x){return String(x.Learner_ID)===learnerId;});
     if(idMatches.length===1)return {status:'EXISTING',reason:'The supplied permanent Learner ID identifies an existing school record.',learnerId:learnerId,candidates:idMatches.map(candidate)};
     if(idMatches.length>1)return {status:'REVIEW',reason:'The supplied Learner ID appears more than once in this school register.',candidates:idMatches.map(candidate)};
+    var sameNameForUnknownId=(existing||[]).filter(function(x){return learnerNormalise_(learnerDisplayName_(x))===name;});
+    return {status:'REVIEW',reason:'The supplied Learner ID was not found in this school register. Verify the ID before adding this row.',candidates:sameNameForUnknownId.map(candidate)};
   }
   if(admission){
     var admissionMatches=(existing||[]).filter(function(x){return String(x.Admission_Number||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===admission;});
@@ -141,13 +143,8 @@ function learnerImportIdentityMatch_(row,existing,classes,seen){
     }
     if(admissionMatches.length>1)return {status:'REVIEW',reason:'This admission number is already assigned to multiple records. Administrator review is required.',candidates:admissionMatches.map(candidate)};
   }
-  var possible=(existing||[]).filter(function(x){
-    var sameName=learnerNormalise_(learnerDisplayName_(x))===name;
-    var sameClass=!classId||String(x.Current_Class_ID)===classId;
-    var sameDob=dob&&x.Date_of_Birth&&String(x.Date_of_Birth)===dob;
-    return sameName&&(sameClass||sameDob);
-  });
-  if(possible.length)return {status:'REVIEW',reason:'A learner with the same name and matching class or date of birth already exists. Check the record before adding.',candidates:possible.map(candidate)};
+  var possible=(existing||[]).filter(function(x){return learnerNormalise_(learnerDisplayName_(x))===name;});
+  if(possible.length)return {status:'REVIEW',reason:'A learner with the same name already exists in this school. Compare class, date of birth and admission details before deciding whether this is a different person.',candidates:possible.map(candidate)};
   var seenAdmission=admission&&seen['admission:'+admission];
   var seenName=name+'|'+classId;
   var seenNameMatch=seen['nameclass:'+seenName];
