@@ -355,12 +355,12 @@ function updateSchoolClassSubjectStatus_(params) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sheet = context.spreadsheet.getSheetByName('Class_Subjects');
-    var found = staffFindRow_(sheet, 'Class_Subject_ID', id, context.schoolId);
+    var found = academicFindRow_(sheet, 'Class_Subject_ID', id, context.schoolId);
     if (!found) throw apiError_('CLASS_SUBJECT_NOT_FOUND', 'The class-subject offering was not found.');
-    var before = found.values.slice(), record = staffObject_(found.headers, before);
+    var before = found.values.slice(), record = academicObject_(found.headers, before);
     if (String(record.Status).toUpperCase() === status) throw apiError_('CLASS_SUBJECT_STATUS_UNCHANGED', 'The offering already has this status.');
     record.Status = status;
-    staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
     try { writeAcademicAudit_(context, 'CHANGE_CLASS_SUBJECT_STATUS', 'ACADEMICS', 'CLASS_SUBJECT', id, 'Changed class-subject offering status to ' + status + '.'); }
     catch (error) { sheet.getRange(found.rowNumber,1,1,found.headers.length).setValues([before]); throw error; }
     return record;
@@ -371,6 +371,28 @@ function academicDeleteById_(spreadsheet, sheetName, idHeader, id, schoolId) {
   var sheet = spreadsheet.getSheetByName(sheetName), headers = sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(String);
   var values = sheet.getDataRange().getValues(), idIndex = headers.indexOf(idHeader), schoolIndex = headers.indexOf('School_ID');
   for (var i=values.length-1;i>=1;i--) if (String(values[i][idIndex])===String(id) && String(values[i][schoolIndex])===String(schoolId)) { sheet.deleteRow(i+1); return; }
+}
+
+function academicFindRow_(sheet, idHeader, id, schoolId) {
+  var values = sheet.getDataRange().getValues(), headers = values[0].map(function (x) { return String(x || '').trim(); });
+  var idIndex = headers.indexOf(idHeader), schoolIndex = headers.indexOf('School_ID');
+  if (idIndex < 0 || schoolIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The worksheet is missing its identifier or school column.');
+  var matches = [];
+  for (var i = 1; i < values.length; i++) if (String(values[i][idIndex]) === String(id) && String(values[i][schoolIndex]) === String(schoolId)) matches.push(i);
+  if (matches.length > 1) throw apiError_('DUPLICATE_WORKBOOK_IDENTIFIER', 'The worksheet contains a duplicate identifier and requires review.');
+  if (!matches.length) return null;
+  return { rowNumber: matches[0] + 1, headers: headers, values: values[matches[0]] };
+}
+function academicObject_(headers, values) {
+  var record = {};
+  headers.forEach(function (header, index) { if (header) record[header] = academicSerialise_(values[index]); });
+  return record;
+}
+function academicWriteRecord_(sheet, rowNumber, headers, record) {
+  sheet.getRange(rowNumber, 1, 1, headers.length).setValues([headers.map(function (header) {
+    var value = Object.prototype.hasOwnProperty.call(record, header) ? record[header] : '';
+    return typeof value === 'string' && value.charAt(0) === '=' ? "'" + value : value;
+  })]);
 }
 
 function getSchoolAcademicContext_(params) {
