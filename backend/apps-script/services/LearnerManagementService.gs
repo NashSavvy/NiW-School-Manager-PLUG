@@ -429,6 +429,8 @@ function learnerSavePrimaryGuardian_(context,learnerId,input){
 
 function learnerRecordImportError_(context,batchId,rowNumber,submittedValue,errorType,message){
   var sheet=context.spreadsheet.getSheetByName('Data_Import_Errors');
-  if(!sheet)return;
-  learnerAppend_(sheet,{Error_ID:learnerNewId_().replace('LRN-','LIE-'),Import_Batch_ID:batchId,School_ID:context.schoolId,Row_Number:rowNumber,Field_Name:String(errorType||'IMPORT'),Submitted_Value:String(submittedValue||'').slice(0,300),Error_Type:errorType,Error_Description:message,Resolution_Status:'OPEN',Resolved_By:'',Resolved_At:''});
+  if(!sheet)throw apiError_('IMPORT_DIAGNOSTIC_LOG_UNAVAILABLE','The import diagnostic logbook is unavailable.');
+  var duplicate=learnerReadObjects_(sheet).some(function(item){return String(item.School_ID)===String(context.schoolId)&&String(item.Import_Batch_ID)===String(batchId)&&String(item.Row_Number)===String(rowNumber)&&String(item.Error_Type)===String(errorType)&&String(item.Error_Description)===String(message);});
+  if(duplicate)return;
+  learnerAppend_(sheet,{Error_ID:learnerNewId_().replace('LRN-','LIE-'),Import_Batch_ID:batchId,School_ID:context.schoolId,Row_Number:rowNumber,Field_Name:String(errorType||'IMPORT'),Submitted_Value:String(submittedValue||'').slice(0,300),Error_Type:errorType,Error_Description:String(message||'').slice(0,1000),Resolution_Status:'OPEN',Resolved_By:'',Resolved_At:''});
 }
