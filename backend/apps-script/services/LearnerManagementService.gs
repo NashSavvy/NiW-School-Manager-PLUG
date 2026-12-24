@@ -162,6 +162,9 @@ function previewSchoolLearnerImport_(params) {
   if(!years.some(function(x){return String(x.Academic_Year_ID)===yearId;}))throw apiError_('ACADEMIC_YEAR_NOT_FOUND','Select an academic year belonging to this school.');
   var classes=readAcademicRows_(context.spreadsheet,'Classes',context.schoolId).filter(function(x){return String(x.Class_Status).toUpperCase()==='ACTIVE';});
   var existing=readLearnerRows_(context.spreadsheet,context.schoolId);
+  var diagnosticBatchId=learnerText_(params.importBatchId,100);
+  if(!diagnosticBatchId)throw apiError_('IMPORT_DIAGNOSTIC_REFERENCE_REQUIRED','A diagnostic reference is required for this upload.');
+  learnerRequireHeaders_(context.spreadsheet,'Data_Import_Errors',['Error_ID','Import_Batch_ID','School_ID','Row_Number','Field_Name','Submitted_Value','Error_Type','Error_Description','Resolution_Status','Resolved_By','Resolved_At']);
   var seen={};
   var preview=rows.map(function(row,index){
     var name=learnerText_(row.fullName||row.name,160), label=learnerText_(row.className||row.class,80);
@@ -175,9 +178,13 @@ function previewSchoolLearnerImport_(params) {
     seen[duplicateKey]=true;
     return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0},optional.values);
   });
+  var diagnosticMessages=[];
+  (Array.isArray(params.fileDiagnostics)?params.fileDiagnostics:[]).slice(0,50).forEach(function(message){diagnosticMessages.push({row:1,type:'FILE_STRUCTURE',value:'',message:String(message).slice(0,500)});});
+  preview.forEach(function(item){(item.errors||[]).forEach(function(message){diagnosticMessages.push({row:item.sourceRowNumber,type:'REQUIRED_FIELD_REJECTED',value:item.fullName,message:message});});(item.warnings||[]).forEach(function(message){diagnosticMessages.push({row:item.sourceRowNumber,type:'OPTIONAL_FIELD_SKIPPED',value:item.fullName,message:message});});});
+  diagnosticMessages.forEach(function(item){var logged=learnerRecordImportErrorSafe_(context,diagnosticBatchId,item.row,item.value,item.type,item.message);if(!logged.recorded)throw apiError_('IMPORT_DIAGNOSTIC_LOG_FAILED','The upload diagnostics could not be recorded. No learner data was changed. Please retry or contact support.');});
   return {rows:preview,validCount:preview.filter(function(x){return x.valid&&!x.possibleDuplicate;}).length,
     possibleDuplicateCount:preview.filter(function(x){return x.valid&&x.possibleDuplicate;}).length,
-    rejectedCount:preview.filter(function(x){return !x.valid;}).length,academicYearId:yearId};
+    rejectedCount:preview.filter(function(x){return !x.valid;}).length,diagnosticCount:diagnosticMessages.length,academicYearId:yearId};
 }
 
 function commitSchoolLearnerImport_(params) {
