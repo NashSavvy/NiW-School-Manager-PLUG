@@ -395,12 +395,18 @@ function assertTeacherAssignmentAccess_(context, params) {
     return String(record.Academic_Year_ID) === yearId && String(record.Academic_Year_Status).toUpperCase() === 'ACTIVE';
   });
   if (!year) deny('The selected academic year is not active for teacher access.');
+  if ((year.Start_Date && accessDate < String(year.Start_Date)) || (year.End_Date && accessDate > String(year.End_Date))) {
+    deny('The requested date falls outside the active academic year.');
+  }
   var term = null;
   if (termId) {
     term = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (record) {
       return String(record.Term_ID) === termId && String(record.Academic_Year_ID) === yearId && String(record.Term_Status).toUpperCase() === 'ACTIVE';
     });
     if (!term) deny('The selected term is not active within this academic year.');
+    if ((term.Start_Date && accessDate < String(term.Start_Date)) || (term.End_Date && accessDate > String(term.End_Date))) {
+      deny('The requested date falls outside the selected term.');
+    }
   }
   var schoolClass = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId).find(function (record) {
     return String(record.Class_ID) === classId && String(record.Class_Status).toUpperCase() === 'ACTIVE';
@@ -419,7 +425,7 @@ function assertTeacherAssignmentAccess_(context, params) {
   var assignment = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).find(function (record) {
     var type = String(record.Assignment_Type || (record.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
     var correctType = subjectId ? type === 'SUBJECT_TEACHER' && String(record.Subject_ID) === subjectId : type === 'CLASS_TEACHER';
-    var start = String(record.Start_Date || year.Start_Date || '');
+    var start = String(record.Start_Date || (record.Term_ID && term ? term.Start_Date : year.Start_Date) || '');
     var end = String(record.End_Date || (record.Term_ID && term ? term.End_Date : year.End_Date) || '');
     return String(record.Teacher_ID) === String(staff.Teacher_ID || staff.Staff_ID) &&
       String(record.Class_ID) === classId && String(record.Academic_Year_ID) === yearId &&
