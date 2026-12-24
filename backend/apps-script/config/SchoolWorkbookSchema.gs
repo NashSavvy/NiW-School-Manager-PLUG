@@ -171,7 +171,8 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Assignment_Status",
     "Assigned_By",
     "Created_At",
-    "Term_ID"
+    "Term_ID",
+    "Shared_Group_ID"
   ],
   "Academic_Years": [
     "Academic_Year_ID",
