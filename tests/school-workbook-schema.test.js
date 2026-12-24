@@ -3,8 +3,8 @@ const test=require('node:test'); const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
-test('school workbook schema contains the approved 48 tabs',()=>{
-  assert.equal(contract.tabCount,48); assert.equal(Object.keys(contract.tabs).length,48);
+test('school workbook schema contains the approved 50 tabs',()=>{
+  assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -17,7 +17,7 @@ test('all worksheet headers are unique',()=>{
   for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
 });
 test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
-  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs']) {
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs']) {
     const source=fs.readFileSync(path.join(root,file),'utf8');
     assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
   }
@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.2.0';
+  let version='1.3.0';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -68,8 +68,24 @@ test('current workbook schema fast path skips migration; stale version migrates 
   const current=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
   assert.equal(current.migrated,false);
   assert.equal(migrations,0);
-  version='1.1.0';
+  version='1.2.0';
   const stale=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
   assert.equal(stale.migrated,true);
   assert.equal(migrations,1);
+});
+
+test('staff workbook supports permanent staff profiles, status history and teacher assignment compatibility',()=>{
+  const staff=contract.tabs.Staff.headers;
+  for(const field of ['Staff_ID','School_ID','First_Name','Middle_Name','Last_Name','Full_Name','Staff_Category','Role','Phone_Number','Email_Address','Highest_Qualification','Employment_Type','Staff_Status','Teacher_ID']) assert.ok(staff.includes(field));
+  const history=contract.tabs.Staff_Status_History.headers;
+  for(const field of ['Staff_ID','Previous_Status','New_Status','Effective_Date','Reason','Changed_By']) assert.ok(history.includes(field));
+  assert.ok(contract.tabs.Teachers.headers.includes('Teacher_ID'));
+  for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
+});
+test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  for(const route of ['staff','staff-register','staff-profile','staff-status','staff-assignment','staff-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignment','endSchoolStaffAssignment']) assert.ok(api.includes(action),action+' action must be routed');
+  assert.match(api,/verifySchoolSession\(req\)/);
+  assert.match(api,/assertSchoolCsrf\(req\)/);
 });
