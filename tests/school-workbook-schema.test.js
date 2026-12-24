@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.3.0';
+  let version='1.4.0';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -68,7 +68,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   const current=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
   assert.equal(current.migrated,false);
   assert.equal(migrations,0);
-  version='1.2.0';
+  version='1.3.0';
   const stale=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
   assert.equal(stale.migrated,true);
   assert.equal(migrations,1);
