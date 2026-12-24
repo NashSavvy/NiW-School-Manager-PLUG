@@ -208,3 +208,15 @@ test('invalid optional learner fields are skipped without discarding valid profi
   assert.equal(result.values.guardianEmail, '');
   assert.ok(result.errors.length >= 3);
 });
+
+test('upload diagnostic log entries are idempotent for the same batch and issue', () => {
+  const context = makeContext();
+  const headers = ['Error_ID','Import_Batch_ID','School_ID','Row_Number','Field_Name','Submitted_Value','Error_Type','Error_Description','Resolution_Status','Resolved_By','Resolved_At'];
+  const sheet = makeSheet(headers);
+  const auditContext = { spreadsheet: { getSheetByName: () => sheet }, schoolId: 'SCH-1' };
+  context.learnerRecordImportError_(auditContext, 'BATCH-1', 2, 'Samuel Osei', 'OPTIONAL_FIELD_SKIPPED', 'Gender was skipped.');
+  context.learnerRecordImportError_(auditContext, 'BATCH-1', 2, 'Samuel Osei', 'OPTIONAL_FIELD_SKIPPED', 'Gender was skipped.');
+  assert.equal(sheet.values.length, 2);
+  assert.equal(sheet.values[1][1], 'BATCH-1');
+  assert.equal(sheet.values[1][6], 'OPTIONAL_FIELD_SKIPPED');
+});
