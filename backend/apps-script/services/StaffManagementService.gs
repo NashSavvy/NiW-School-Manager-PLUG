@@ -283,13 +283,31 @@ function createSchoolStaffAssignments_(params) {
           (endDate && (endDate < startDate || endDate > periodEnd))) {
         throw apiError_('ASSIGNMENT_OUTSIDE_ACADEMIC_PERIOD', 'Allocation ' + rowNumber + ': assignment dates must fall within the selected academic period.');
       }
+      var sharedGroupId = staffText_(input.sharedGroupId, 100, '');
+      if (sharedGroupId && type !== 'SUBJECT_TEACHER') {
+        throw apiError_('INVALID_SHARED_ASSIGNMENT', 'A shared teaching group can only be used for a subject-teacher allocation.');
+      }
       var candidate = {
         Assignment_ID: academicId_('TAS'), School_ID: context.schoolId,
         Teacher_ID: staff.Teacher_ID || staff.Staff_ID, Class_ID: classId,
         Subject_ID: subjectId, Assignment_Type: type, Academic_Year_ID: yearId,
         Start_Date: startDate, End_Date: endDate, Assignment_Status: 'ACTIVE',
-        Assigned_By: context.membership.userId || '', Created_At: now, Term_ID: termId
+        Assigned_By: context.membership.userId || '', Created_At: now, Term_ID: termId,
+        Shared_Group_ID: sharedGroupId
       };
+      if (sharedGroupId) {
+        var invalidGroupReuse = existing.concat(prepared).some(function (other) {
+          return String(other.Shared_Group_ID || '') === sharedGroupId && (
+            String(other.Class_ID) !== classId || String(other.Subject_ID || '') !== subjectId ||
+            String(other.Academic_Year_ID) !== yearId || String(other.Term_ID || '') !== termId ||
+            String(other.Start_Date || '') !== startDate || String(other.End_Date || '') !== endDate ||
+            String(other.Teacher_ID) === String(candidate.Teacher_ID)
+          );
+        });
+        if (invalidGroupReuse) {
+          throw apiError_('INVALID_SHARED_ASSIGNMENT_GROUP', 'A shared group must identify different teachers allocated to the same class, subject and academic period with matching dates.');
+        }
+      }
       var conflict = existing.concat(prepared).some(function (other) {
         return staffAssignmentConflicts_(candidate, other, year, term);
       });
@@ -321,13 +339,23 @@ function staffAssignmentConflicts_(candidate, other, year, term) {
   var candidateSubject = String(candidate.Subject_ID || ''), otherSubject = String(other.Subject_ID || '');
   var candidateType = String(candidate.Assignment_Type || (candidate.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
   var otherType = String(other.Assignment_Type || (other.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
+  var conflicts = false;
   if (candidateType === 'CLASS_TEACHER' || otherType === 'CLASS_TEACHER') {
     if (candidateType !== 'CLASS_TEACHER' || otherType !== 'CLASS_TEACHER') return false;
     // One primary class teacher for any overlapping class period.
-  } else if (candidateSubject !== otherSubject || String(other.Teacher_ID) !== String(candidate.Teacher_ID)) {
-    // Different teachers may intentionally share the same class-subject.
-    return false;
+    conflicts = true;
+  } else {
+    if (candidateSubject !== otherSubject) return false;
+    if (String(other.Teacher_ID) === String(candidate.Teacher_ID)) {
+      conflicts = true;
+    } else {
+      var candidateGroup = String(candidate.Shared_Group_ID || '').trim();
+      var otherGroup = String(other.Shared_Group_ID || '').trim();
+      // Shared teaching is opt-in: both allocations must carry the same explicit group ID.
+      conflicts = !candidateGroup || !otherGroup || candidateGroup !== otherGroup;
+    }
   }
+  if (!conflicts) return false;
   var otherTerm = String(other.Term_ID || '');
   var candidateTerm = String(candidate.Term_ID || '');
   if (otherTerm && candidateTerm && otherTerm !== candidateTerm) return false;
