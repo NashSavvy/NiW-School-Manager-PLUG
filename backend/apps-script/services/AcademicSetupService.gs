@@ -9,6 +9,8 @@ function getSchoolAcademicWorkspace_(params) {
   var academicYears = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
   var academicTerms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
   var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
+  var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
+  var classSubjects = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
 
   academicYears.sort(function (left, right) {
     return String(left.Start_Date).localeCompare(String(right.Start_Date));
@@ -26,7 +28,11 @@ function getSchoolAcademicWorkspace_(params) {
     academicYears: academicYears,
     academicTerms: academicTerms,
     classes: classes,
-    activeClasses: classes.filter(function (item) { return String(item.Class_Status).toUpperCase() === 'ACTIVE'; })
+    activeClasses: classes.filter(function (item) { return String(item.Class_Status).toUpperCase() === 'ACTIVE'; }),
+    subjects: subjects,
+    activeSubjects: subjects.filter(function (item) { return String(item.Subject_Status).toUpperCase() === 'ACTIVE'; }),
+    classSubjects: classSubjects,
+    activeClassSubjects: classSubjects.filter(function (item) { return String(item.Status).toUpperCase() === 'ACTIVE'; })
   };
 }
 
@@ -269,6 +275,102 @@ function deleteSchoolClass_(params) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function createSchoolSubject_(params) {
+  var input = params.subject || {};
+  var name = academicText_(input.name, 100, 'Enter a subject name.');
+  var code = academicText_(input.code, 30, 'Enter a subject code.').toUpperCase().replace(/\\s+/g, '-');
+  var level = academicText_(input.educationLevel, 30, 'Select an education level.').toUpperCase();
+  var category = academicText_(input.category, 30, 'Select a subject category.').toUpperCase();
+  if (['CRECHE','NURSERY','KINDERGARTEN','PRIMARY','JHS','GENERAL'].indexOf(level) < 0) {
+    throw apiError_('INVALID_SUBJECT_LEVEL', 'Select a supported education level.');
+  }
+  if (['CORE','ELECTIVE','CO_CURRICULAR','OTHER'].indexOf(category) < 0) {
+    throw apiError_('INVALID_SUBJECT_CATEGORY', 'Select a supported subject category.');
+  }
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
+    if (subjects.some(function (x) { return String(x.Subject_Code).toUpperCase() === code; })) {
+      throw apiError_('DUPLICATE_SUBJECT_CODE', 'This subject code already exists in the school catalogue.');
+    }
+    if (subjects.some(function (x) { return String(x.Subject_Name).trim().toLowerCase() === name.toLowerCase() && String(x.Education_Level).toUpperCase() === level; })) {
+      throw apiError_('DUPLICATE_SUBJECT', 'This subject already exists for the selected education level.');
+    }
+    var record = {
+      Subject_ID: academicId_('SUB'), School_ID: context.schoolId, Subject_Code: code,
+      Subject_Name: name, Education_Level: level, Subject_Category: category,
+      Display_Order: Number(input.displayOrder || subjects.length + 1), Subject_Status: 'ACTIVE',
+      Created_At: new Date().toISOString(), Updated_At: new Date().toISOString()
+    };
+    appendAcademicRecord_(context.spreadsheet, 'Subjects', record);
+    try { writeAcademicAudit_(context, 'CREATE_SUBJECT', 'ACADEMICS', 'SUBJECT', record.Subject_ID, 'Created subject ' + name + ' for ' + level + '.'); }
+    catch (error) { academicDeleteById_(context.spreadsheet, 'Subjects', 'Subject_ID', record.Subject_ID, context.schoolId); throw error; }
+    return record;
+  } finally { lock.releaseLock(); }
+}
+
+function createSchoolClassSubject_(params) {
+  var classId = academicText_(params.classId, 100, 'Select a class.');
+  var subjectId = academicText_(params.subjectId, 100, 'Select a subject.');
+  var yearId = academicText_(params.academicYearId, 100, 'Select an academic year.');
+  var compulsory = params.isCompulsory === true;
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var cls = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId).find(function (x) { return String(x.Class_ID) === classId && String(x.Class_Status).toUpperCase() === 'ACTIVE'; });
+    var subject = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId).find(function (x) { return String(x.Subject_ID) === subjectId && String(x.Subject_Status).toUpperCase() === 'ACTIVE'; });
+    var year = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (x) { return String(x.Academic_Year_ID) === yearId && String(x.Academic_Year_Status).toUpperCase() === 'ACTIVE'; });
+    if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Select an active class belonging to this school.');
+    if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Select an active subject belonging to this school.');
+    if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Select an active academic year belonging to this school.');
+    var classLevel = String(cls.Education_Level || '').toUpperCase();
+    var subjectLevel = String(subject.Education_Level || '').toUpperCase();
+    if (subjectLevel && subjectLevel !== 'GENERAL' && subjectLevel !== classLevel) {
+      throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level does not match the selected class.');
+    }
+    var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
+    if (offerings.some(function (x) {
+      return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
+        String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE';
+    })) throw apiError_('DUPLICATE_CLASS_SUBJECT', 'This subject is already offered in the selected class and academic year.');
+    var record = {
+      Class_Subject_ID: academicId_('CSO'), School_ID: context.schoolId, Class_ID: classId,
+      Subject_ID: subjectId, Academic_Year_ID: yearId, Is_Compulsory: compulsory, Status: 'ACTIVE'
+    };
+    appendAcademicRecord_(context.spreadsheet, 'Class_Subjects', record);
+    try { writeAcademicAudit_(context, 'OFFER_SUBJECT_TO_CLASS', 'ACADEMICS', 'CLASS_SUBJECT', record.Class_Subject_ID, subject.Subject_Name + ' offered to ' + cls.Class_Name + ' for ' + year.Academic_Year_Name + '.'); }
+    catch (error) { academicDeleteById_(context.spreadsheet, 'Class_Subjects', 'Class_Subject_ID', record.Class_Subject_ID, context.schoolId); throw error; }
+    return record;
+  } finally { lock.releaseLock(); }
+}
+
+function updateSchoolClassSubjectStatus_(params) {
+  var id = academicText_(params.classSubjectId, 100, 'Select a class-subject offering.');
+  var status = academicText_(params.status, 20, 'Select an offering status.').toUpperCase();
+  if (['ACTIVE','INACTIVE'].indexOf(status) < 0) throw apiError_('INVALID_CLASS_SUBJECT_STATUS', 'Choose Active or Inactive.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Class_Subjects');
+    var found = staffFindRow_(sheet, 'Class_Subject_ID', id, context.schoolId);
+    if (!found) throw apiError_('CLASS_SUBJECT_NOT_FOUND', 'The class-subject offering was not found.');
+    var before = found.values.slice(), record = staffObject_(found.headers, before);
+    if (String(record.Status).toUpperCase() === status) throw apiError_('CLASS_SUBJECT_STATUS_UNCHANGED', 'The offering already has this status.');
+    record.Status = status;
+    staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    try { writeAcademicAudit_(context, 'CHANGE_CLASS_SUBJECT_STATUS', 'ACADEMICS', 'CLASS_SUBJECT', id, 'Changed class-subject offering status to ' + status + '.'); }
+    catch (error) { sheet.getRange(found.rowNumber,1,1,found.headers.length).setValues([before]); throw error; }
+    return record;
+  } finally { lock.releaseLock(); }
+}
+
+function academicDeleteById_(spreadsheet, sheetName, idHeader, id, schoolId) {
+  var sheet = spreadsheet.getSheetByName(sheetName), headers = sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(String);
+  var values = sheet.getDataRange().getValues(), idIndex = headers.indexOf(idHeader), schoolIndex = headers.indexOf('School_ID');
+  for (var i=values.length-1;i>=1;i--) if (String(values[i][idIndex])===String(id) && String(values[i][schoolIndex])===String(schoolId)) { sheet.deleteRow(i+1); return; }
 }
 
 function getSchoolAcademicContext_(params) {
