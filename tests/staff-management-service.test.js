@@ -33,5 +33,5 @@ test('staff service retains existing teacher IDs and links staff assignment refe
   assert.match(source,/Staff_ID: id[\s\S]*Teacher_ID: id/);
   assert.match(source,/Teacher_ID: staff\.Teacher_ID \|\| staff\.Staff_ID/);
   assert.match(source,/function staffMigrateLegacyTeachers_/);
-  assert.match(source,/function updateSchoolStaffStatus_/);
+  assert.match(source,/function updateSchoolStaffStatus_/);\n  assert.match(source,/function staffAdjustAssignmentsForStatus_/);\n  assert.match(source,/nextStatus === 'ON_LEAVE' && current === 'ACTIVE'/);\n  assert.match(source,/nextStatus === 'INACTIVE' && \(current === 'ACTIVE' \|\| current === 'SUSPENDED'\)/);\n  assert.match(source,/nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED'/);
 });
