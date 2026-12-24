@@ -5,7 +5,7 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/services/StaffManagementService.gs'),'utf8');
-const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code}),readAcademicRows_:()=>[]});
 new vm.Script(source).runInContext(context);
 
 test('staff dates accept only real ISO calendar dates and preserve blank optional dates',()=>{
