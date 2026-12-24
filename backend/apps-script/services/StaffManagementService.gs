@@ -204,7 +204,8 @@ function createSchoolStaffAssignment_(params) {
       assignmentType: params.assignmentType || (params.subjectId ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER'),
       classId: params.classId, subjectId: params.subjectId,
       academicYearId: params.academicYearId, termId: params.termId,
-      startDate: params.startDate, endDate: params.endDate
+      startDate: params.startDate, endDate: params.endDate,
+      sharedGroupId: params.sharedGroupId
     }]
   });
   return result.assignments[0];
