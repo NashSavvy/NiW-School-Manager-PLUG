@@ -298,3 +298,17 @@ test('repeated rows in one upload are flagged for review instead of silently dro
   assert.equal(second.status, 'REVIEW');
   assert.match(second.reason, /another row/i);
 });
+test('same-name learners in different classes are still surfaced for identity review', () => {
+  const context = makeContext();
+  const existing = [{ Learner_ID: 'LRN-OLD', Full_Name: 'Ruth Darko', Current_Class_ID: 'CLASS-2', Admission_Number: '', Date_of_Birth: '' }];
+  const result = context.learnerImportIdentityMatch_({ fullName: 'Ruth Darko', classId: 'CLASS-3' }, existing, [], {});
+  assert.equal(result.status, 'REVIEW');
+  assert.equal(result.candidates[0].learnerId, 'LRN-OLD');
+});
+
+test('an unrecognised supplied Learner ID cannot silently become a new learner', () => {
+  const context = makeContext();
+  const result = context.learnerImportIdentityMatch_({ learnerId: 'LRN-NOT-FOUND', fullName: 'New Person', classId: 'CLASS-1' }, [], [], {});
+  assert.equal(result.status, 'REVIEW');
+  assert.match(result.reason, /not found/i);
+});
