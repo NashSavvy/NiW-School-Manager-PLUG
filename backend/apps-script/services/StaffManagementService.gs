@@ -364,7 +364,7 @@ function staffDate_(value, message) {
 
 function staffEmail_(value) {
   var email = staffText_(value, 160, '');
-  if (email && !/^[^\s@]+@[^\s@]+\\.[^\s@]+$/.test(email)) throw apiError_('INVALID_STAFF_EMAIL', 'Enter a valid email address.');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw apiError_('INVALID_STAFF_EMAIL', 'Enter a valid email address.');
   return email.toLowerCase();
 }
 
