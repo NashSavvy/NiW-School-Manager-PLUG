@@ -274,6 +274,12 @@ function academicHarness(seed = {}) {
         'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'],
       seed.classes || []
     ),
+    Subjects: academicSheet(
+      ['Subject_ID', 'School_ID', 'Subject_Code', 'Subject_Name', 'Education_Level', 'Subject_Category', 'Display_Order', 'Subject_Status', 'Created_At', 'Updated_At']
+    ),
+    Class_Subjects: academicSheet(
+      ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status']
+    ),
     School_Audit_Logs: academicSheet(
       ['Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type', 'Entity_ID',
         'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID']
