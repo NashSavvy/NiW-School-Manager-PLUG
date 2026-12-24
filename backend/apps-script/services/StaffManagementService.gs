@@ -27,6 +27,7 @@ function getSchoolStaffWorkspace_(params) {
       Subject_Name: subjectMap[String(x.Subject_ID)] ? subjectMap[String(x.Subject_ID)].Subject_Name : '',
       Academic_Year_Name: yearMap[String(x.Academic_Year_ID)] ? yearMap[String(x.Academic_Year_ID)].Academic_Year_Name : '',
       Term_Name: termMap[String(x.Term_ID)] ? termMap[String(x.Term_ID)].Term_Name : '',
+      Assignment_Type: String(x.Assignment_Type || (x.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase(),
       Assignment_Scope: x.Term_ID ? 'TERM' : 'ACADEMIC_YEAR'
     });
   });
