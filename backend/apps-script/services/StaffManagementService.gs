@@ -346,7 +346,7 @@ function endSchoolStaffAssignment_(params) {
     var found = staffFindRow_(sheet, 'Assignment_ID', id, context.schoolId);
     if (!found) throw apiError_('STAFF_ASSIGNMENT_NOT_FOUND', 'The assignment could not be found.');
     var before = found.values.slice(), record = staffObject_(found.headers, before);
-    if (String(record.Assignment_Status).toUpperCase() !== 'ACTIVE') throw apiError_('STAFF_ASSIGNMENT_NOT_ACTIVE', 'This assignment is not active.');
+    if (['ACTIVE','SUSPENDED'].indexOf(String(record.Assignment_Status).toUpperCase()) < 0) throw apiError_('STAFF_ASSIGNMENT_NOT_ACTIVE', 'This assignment is not active or suspended.');
     if (record.Start_Date && endDate < String(record.Start_Date)) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The assignment end date cannot be before its start date.');
     record.End_Date = endDate; record.Assignment_Status = 'ENDED';
     staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
@@ -371,7 +371,19 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
       var current = String(values[i][statusIndex] || '').toUpperCase(), next = current, endDate = values[i][endIndex] || '';
       if (nextStatus === 'ON_LEAVE' && current === 'ACTIVE') next = 'SUSPENDED';
       else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) { next = 'ENDED'; endDate = effectiveDate; }
-      else if (nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED') { next = 'ACTIVE'; endDate = ''; }
+      else if (nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED') {
+        var termId = String(headers.indexOf('Term_ID') >= 0 ? values[i][headers.indexOf('Term_ID')] || '' : '');
+        var yearId = String(headers.indexOf('Academic_Year_ID') >= 0 ? values[i][headers.indexOf('Academic_Year_ID')] || '' : '');
+        var yearRecord = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (x) { return String(x.Academic_Year_ID) === yearId; });
+        var termRecord = termId ? readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (x) { return String(x.Term_ID) === termId; }) : null;
+        var periodEnd = String((termRecord && termRecord.End_Date) || (yearRecord && yearRecord.End_Date) || '');
+        if ((endDate && effectiveDate > String(endDate)) || (periodEnd && effectiveDate > periodEnd)) {
+          next = 'ENDED';
+          if (!endDate) endDate = periodEnd;
+        } else {
+          next = 'ACTIVE';
+        }
+      }
       if (next === current && endDate === values[i][endIndex]) continue;
       snapshots.push({ rowNumber: i + 1, values: values[i].slice() });
       var updated = values[i].slice(); updated[statusIndex] = next; updated[endIndex] = endDate;
