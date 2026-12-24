@@ -115,6 +115,47 @@ function updateSchoolLearner_(params) {
   } finally {lock.releaseLock();}
 }
 
+function learnerImportIdentityMatch_(row,existing,classes,seen){
+  var name=learnerNormalise_(row.fullName||row.name||'');
+  var classId=String(row.classId||'');
+  var admission=String(row.admissionNumber||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  var learnerId=String(row.learnerId||'').trim();
+  var dob=String(row.dateOfBirth||'').trim();
+  var candidates=[];
+  function candidate(x){
+    var cls=(classes||[]).find(function(c){return String(c.Class_ID)===String(x.Current_Class_ID);});
+    return {learnerId:String(x.Learner_ID||''),fullName:learnerDisplayName_(x),className:cls?String(cls.Class_Name):'',admissionNumber:String(x.Admission_Number||''),dateOfBirth:String(x.Date_of_Birth||'')};
+  }
+  if(learnerId){
+    var idMatches=(existing||[]).filter(function(x){return String(x.Learner_ID)===learnerId;});
+    if(idMatches.length===1)return {status:'EXISTING',reason:'The supplied permanent Learner ID identifies an existing school record.',learnerId:learnerId,candidates:idMatches.map(candidate)};
+    if(idMatches.length>1)return {status:'REVIEW',reason:'The supplied Learner ID appears more than once in this school register.',candidates:idMatches.map(candidate)};
+  }
+  if(admission){
+    var admissionMatches=(existing||[]).filter(function(x){return String(x.Admission_Number||'').toUpperCase().replace(/[^A-Z0-9]/g,'')===admission;});
+    if(admissionMatches.length===1){
+      var match=admissionMatches[0],sameName=learnerNormalise_(learnerDisplayName_(match))===name;
+      var sameDob=!dob||!match.Date_of_Birth||String(match.Date_of_Birth)===dob;
+      if(sameName&&sameDob)return {status:'EXISTING',reason:'The unique admission number matches an existing learner and the supplied identity details are consistent.',learnerId:String(match.Learner_ID),candidates:[candidate(match)]};
+      return {status:'REVIEW',reason:'The admission number matches an existing record, but the supplied name or date of birth differs. Verify before adding.',candidates:[candidate(match)]};
+    }
+    if(admissionMatches.length>1)return {status:'REVIEW',reason:'This admission number is already assigned to multiple records. Administrator review is required.',candidates:admissionMatches.map(candidate)};
+  }
+  var possible=(existing||[]).filter(function(x){
+    var sameName=learnerNormalise_(learnerDisplayName_(x))===name;
+    var sameClass=!classId||String(x.Current_Class_ID)===classId;
+    var sameDob=dob&&x.Date_of_Birth&&String(x.Date_of_Birth)===dob;
+    return sameName&&(sameClass||sameDob);
+  });
+  if(possible.length)return {status:'REVIEW',reason:'A learner with the same name and matching class or date of birth already exists. Check the record before adding.',candidates:possible.map(candidate)};
+  var seenAdmission=admission&&seen['admission:'+admission];
+  var seenName=name+'|'+classId;
+  var seenNameMatch=seen['nameclass:'+seenName];
+  if(seenAdmission||seenNameMatch)return {status:'REVIEW',reason:'Another row in this upload has the same admission number or learner name and class. Check both rows before adding.',candidates:[]};
+  if(admission)seen['admission:'+admission]=true;
+  seen['nameclass:'+seenName]=true;
+  return {status:'NEW',reason:'No existing learner match was found. This row is a new learner candidate pending administrator approval.',candidates:[]};
+}
 function learnerImportOptionalFields_(row) {
   var errors=[];
   function read(key,max,label) {
@@ -182,17 +223,16 @@ function previewSchoolLearnerImport_(params) {
     var optional=learnerImportOptionalFields_(row), errors=[];
     if(!name)errors.push('Learner name is required.');
     if(!classRecord)errors.push(label?'Class "'+label+'" does not match an active class in Academic Setup.':'Class is required.');
-    var duplicateKey=learnerNormalise_(name)+'|'+(classRecord?classRecord.Class_ID:'');
-    var possibleDuplicate=!!name&&!!classRecord&&(existing.some(function(x){return learnerNormalise_(learnerDisplayName_(x))+'|'+String(x.Current_Class_ID)===duplicateKey;})||seen[duplicateKey]);
-    seen[duplicateKey]=true;
-    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,firstName:nameParts.firstName,middleName:nameParts.middleName,lastName:nameParts.lastName,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:possibleDuplicate,valid:errors.length===0},optional.values);
+    var identity=learnerImportIdentityMatch_(Object.assign({},row,optional.values,{fullName:name,classId:classRecord?String(classRecord.Class_ID):''}),existing,classes,seen);
+    return Object.assign({sourceRowNumber:Number(row.sourceRowNumber||index+2),fullName:name,firstName:nameParts.firstName,middleName:nameParts.middleName,lastName:nameParts.lastName,classId:classRecord?String(classRecord.Class_ID):'',className:classRecord?classRecord.Class_Name:label,errors:errors,warnings:optional.errors,possibleDuplicate:identity.status!=='NEW',matchStatus:identity.status,matchReason:identity.reason,matchedLearnerId:identity.learnerId||'',matchCandidates:identity.candidates||[],resolution:identity.status==='NEW'?'ADD':'SKIP',valid:errors.length===0},optional.values);
   });
   var diagnosticMessages=[];
   (Array.isArray(params.fileDiagnostics)?params.fileDiagnostics:[]).slice(0,50).forEach(function(message){diagnosticMessages.push({row:1,type:'FILE_STRUCTURE',value:'',message:String(message).slice(0,500)});});
   preview.forEach(function(item){(item.errors||[]).forEach(function(message){diagnosticMessages.push({row:item.sourceRowNumber,type:'REQUIRED_FIELD_REJECTED',value:item.fullName,message:message});});(item.warnings||[]).forEach(function(message){diagnosticMessages.push({row:item.sourceRowNumber,type:'OPTIONAL_FIELD_SKIPPED',value:item.fullName,message:message});});});
   diagnosticMessages.forEach(function(item){var logged=learnerRecordImportErrorSafe_(context,diagnosticBatchId,item.row,item.value,item.type,item.message);if(!logged.recorded)throw apiError_('IMPORT_DIAGNOSTIC_LOG_FAILED','The upload diagnostics could not be recorded. No learner data was changed. Please retry or contact support.');});
-  return {rows:preview,validCount:preview.filter(function(x){return x.valid&&!x.possibleDuplicate;}).length,
-    possibleDuplicateCount:preview.filter(function(x){return x.valid&&x.possibleDuplicate;}).length,
+  return {rows:preview,validCount:preview.filter(function(x){return x.valid&&x.matchStatus==='NEW';}).length,
+    possibleDuplicateCount:preview.filter(function(x){return x.valid&&x.matchStatus==='REVIEW';}).length,
+    existingMatchCount:preview.filter(function(x){return x.valid&&x.matchStatus==='EXISTING';}).length,
     rejectedCount:preview.filter(function(x){return !x.valid;}).length,diagnosticCount:diagnosticMessages.length,academicYearId:yearId};
 }
 
@@ -255,11 +295,22 @@ function commitSchoolLearnerImport_(params) {
         learnerRecordImportErrorSafe_(context,batchId,sourceRow,name+' / '+classId,'VALIDATION',invalidMessage);
         return;
       }
-      var duplicate=readLearnerRows_(spreadsheet,context.schoolId).some(function(x){return learnerNormalise_(learnerDisplayName_(x))===learnerNormalise_(name)&&String(x.Current_Class_ID)===classId;});
-      if(duplicate&&!params.confirmPossibleDuplicates) {
-        var duplicateMessage='Possible duplicate. Review and explicitly confirm if this is a different learner.';
-        failed.push({sourceRowNumber:sourceRow,error:duplicateMessage});
-        learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'POSSIBLE_DUPLICATE',duplicateMessage);
+      var identity=learnerImportIdentityMatch_(item,readLearnerRows_(spreadsheet,context.schoolId),classes,{});
+      var resolution=String(item.resolution||'').toUpperCase();
+      if(resolution==='SKIP') { skipped.push({sourceRowNumber:sourceRow,learnerId:identity.learnerId||''}); return; }
+      if(resolution!=='ADD'&&resolution!=='ADD_AS_NEW') {
+        failed.push({sourceRowNumber:sourceRow,error:'This row has not been approved for addition. Select Add as a new learner or Skip.'}); return;
+      }
+      if(identity.status==='EXISTING') {
+        var alreadyExists='This learner is already in the school register. The existing record was not duplicated.';
+        failed.push({sourceRowNumber:sourceRow,error:alreadyExists,matchedLearnerId:identity.learnerId});
+        learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'EXISTING_LEARNER_NOT_ADDED',alreadyExists);
+        return;
+      }
+      if(identity.status==='REVIEW'&&(resolution!=='ADD_AS_NEW'||item.confirmDifferentLearner!==true)) {
+        var reviewMessage='A possible existing learner was found. Select an existing record to review it, or explicitly confirm Add as a different learner.';
+        failed.push({sourceRowNumber:sourceRow,error:reviewMessage});
+        learnerRecordImportErrorSafe_(context,batchId,sourceRow,name,'POSSIBLE_DUPLICATE_REVIEW',reviewMessage);
         return;
       }
 
