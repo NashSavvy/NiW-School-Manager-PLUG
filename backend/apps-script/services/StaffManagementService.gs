@@ -176,11 +176,12 @@ function updateSchoolStaffStatus_(params) {
       Previous_Status: previous, New_Status: nextStatus, Effective_Date: effectiveDate,
       Reason: reason, Changed_By: context.membership.userId || '', Created_At: new Date().toISOString()
     };
-    var historyRow = 0, assignmentSnapshots = [];
+    var historyRow = 0, assignmentSnapshots = [], assignmentRestorationConflicts = [];
     try {
       historyRow = staffAppendRecord_(context.spreadsheet, 'Staff_Status_History', history);
       if (record.Staff_Category === 'TEACHING') {
         assignmentSnapshots = staffAdjustAssignmentsForStatus_(context, id, previous, nextStatus, effectiveDate);
+        assignmentRestorationConflicts = assignmentSnapshots.restorationConflicts || [];
         staffSyncTeacher_(context.spreadsheet, record);
       }
       writeAcademicAudit_(context, 'CHANGE_STAFF_STATUS', 'STAFF', 'STAFF', id, 'Changed ' + record.Full_Name + ' from ' + previous + ' to ' + nextStatus + '. Reason: ' + reason);
@@ -191,7 +192,7 @@ function updateSchoolStaffStatus_(params) {
       if (record.Staff_Category === 'TEACHING') staffSyncTeacher_(context.spreadsheet, staffObject_(found.headers, before));
       throw error;
     }
-    return { staff: record, history: history };
+    return { staff: record, history: history, assignmentRestorationConflicts: assignmentRestorationConflicts };
   } finally { lock.releaseLock(); }
 }
 
@@ -317,8 +318,8 @@ function staffAssignmentConflicts_(candidate, other, year, term) {
   if (String(other.Academic_Year_ID) !== String(candidate.Academic_Year_ID) ||
       String(other.Class_ID) !== String(candidate.Class_ID)) return false;
   var candidateSubject = String(candidate.Subject_ID || ''), otherSubject = String(other.Subject_ID || '');
-  var candidateType = String(candidate.Assignment_Type || '').toUpperCase();
-  var otherType = String(other.Assignment_Type || '').toUpperCase();
+  var candidateType = String(candidate.Assignment_Type || (candidate.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
+  var otherType = String(other.Assignment_Type || (other.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
   if (candidateType === 'CLASS_TEACHER' || otherType === 'CLASS_TEACHER') {
     if (candidateType !== 'CLASS_TEACHER' || otherType !== 'CLASS_TEACHER') return false;
     // One primary class teacher for any overlapping class period.
@@ -359,6 +360,10 @@ function endSchoolStaffAssignment_(params) {
 function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate) {
   var sheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
   var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
+  var allAssignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
+  var allYears = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+  var allTerms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
+  var restorationConflicts = [];
   var schoolIndex = headers.indexOf('School_ID'), teacherIndex = headers.indexOf('Teacher_ID');
   var statusIndex = headers.indexOf('Assignment_Status'), endIndex = headers.indexOf('End_Date');
   if (schoolIndex < 0 || teacherIndex < 0 || statusIndex < 0 || endIndex < 0) {
@@ -374,14 +379,28 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
       else if (nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED') {
         var termId = String(headers.indexOf('Term_ID') >= 0 ? values[i][headers.indexOf('Term_ID')] || '' : '');
         var yearId = String(headers.indexOf('Academic_Year_ID') >= 0 ? values[i][headers.indexOf('Academic_Year_ID')] || '' : '');
-        var yearRecord = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (x) { return String(x.Academic_Year_ID) === yearId; });
-        var termRecord = termId ? readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (x) { return String(x.Term_ID) === termId; }) : null;
+        var yearRecord = allYears.find(function (x) { return String(x.Academic_Year_ID) === yearId; });
+        var termRecord = termId ? allTerms.find(function (x) { return String(x.Term_ID) === termId; }) : null;
         var periodEnd = String((termRecord && termRecord.End_Date) || (yearRecord && yearRecord.End_Date) || '');
         if ((endDate && effectiveDate > String(endDate)) || (periodEnd && effectiveDate > periodEnd)) {
           next = 'ENDED';
           if (!endDate) endDate = periodEnd;
         } else {
-          next = 'ACTIVE';
+          var candidate = staffObject_(headers, values[i].slice());
+          candidate.Assignment_Type = String(candidate.Assignment_Type || (candidate.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
+          candidate.Assignment_Status = 'ACTIVE';
+          var yearForConflict = yearRecord || {Start_Date:candidate.Start_Date,End_Date:periodEnd};
+          var termForConflict = termRecord || null;
+          var hasConflict = allAssignments.some(function (other) {
+            return String(other.Assignment_ID) !== String(candidate.Assignment_ID) &&
+              staffAssignmentConflicts_(candidate, other, yearForConflict, termForConflict);
+          });
+          if (hasConflict) {
+            next = 'SUSPENDED';
+            restorationConflicts.push({Assignment_ID:candidate.Assignment_ID,Class_ID:candidate.Class_ID,Subject_ID:candidate.Subject_ID});
+          } else {
+            next = 'ACTIVE';
+          }
         }
       }
       if (next === current && endDate === values[i][endIndex]) continue;
@@ -389,6 +408,7 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
       var updated = values[i].slice(); updated[statusIndex] = next; updated[endIndex] = endDate;
       sheet.getRange(i + 1, 1, 1, headers.length).setValues([updated]);
     }
+    snapshots.restorationConflicts = restorationConflicts;
     return snapshots;
   } catch (error) {
     staffRestoreAssignmentSnapshots_(context.spreadsheet, snapshots);
