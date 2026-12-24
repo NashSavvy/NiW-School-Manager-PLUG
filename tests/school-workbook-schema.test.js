@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.0';
+  let version='1.4.1';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -82,6 +82,7 @@ test('staff workbook supports permanent staff profiles, status history and teach
   assert.ok(contract.tabs.Teachers.headers.includes('Teacher_ID'));
   for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
+  assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Shared_Group_ID'),'shared subject teaching must require an explicit group identifier');
 });
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
