@@ -247,3 +247,54 @@ test('combined guardian names are split for the two-column guardian contact sche
   assert.equal(parts.lastName, 'Boateng');
   assert.equal([parts.middleName, parts.lastName].filter(Boolean).join(' '), 'Boateng');
 });
+test('learner import identifies an exact permanent Learner ID as an existing record', () => {
+  const context = makeContext();
+  const existing = [{ Learner_ID: 'LRN-EXISTING', Full_Name: 'Samuel Osei', Current_Class_ID: 'CLASS-1', Admission_Number: 'PA-26-A343N1', Date_of_Birth: '2024-07-09' }];
+  const result = context.learnerImportIdentityMatch_({ learnerId: 'LRN-EXISTING', fullName: 'Samuel Osei', classId: 'CLASS-1' }, existing, [], {});
+  assert.equal(result.status, 'EXISTING');
+  assert.equal(result.learnerId, 'LRN-EXISTING');
+});
+
+test('unique admission number plus consistent name identifies an existing learner', () => {
+  const context = makeContext();
+  const existing = [{ Learner_ID: 'LRN-SAMUEL', Full_Name: 'Samuel Osei', Current_Class_ID: 'CLASS-1', Admission_Number: 'PA-26-A343N1', Date_of_Birth: '2024-07-09' }];
+  const result = context.learnerImportIdentityMatch_({ fullName: 'Samuel Osei', classId: 'CLASS-1', admissionNumber: 'PA-26-A343N1', dateOfBirth: '2024-07-09' }, existing, [], {});
+  assert.equal(result.status, 'EXISTING');
+  assert.equal(result.learnerId, 'LRN-SAMUEL');
+});
+
+test('same name and class without a unique identifier is sent for review, not silently rejected', () => {
+  const context = makeContext();
+  const existing = [{ Learner_ID: 'LRN-RUTH', Full_Name: 'Ruth Darko', Current_Class_ID: 'CLASS-2', Admission_Number: '', Date_of_Birth: '' }];
+  const result = context.learnerImportIdentityMatch_({ fullName: 'Ruth Darko', classId: 'CLASS-2' }, existing, [], {});
+  assert.equal(result.status, 'REVIEW');
+  assert.equal(result.candidates[0].learnerId, 'LRN-RUTH');
+  assert.match(result.reason, /same name/i);
+});
+
+test('a genuinely new learner is classified for administrator approval', () => {
+  const context = makeContext();
+  const existing = [{ Learner_ID: 'LRN-OTHER', Full_Name: 'Ama Mensah', Current_Class_ID: 'CLASS-1', Admission_Number: 'PA-001', Date_of_Birth: '2015-01-01' }];
+  const result = context.learnerImportIdentityMatch_({ fullName: 'Samuel Osei', classId: 'CLASS-1', admissionNumber: 'PA-26-A343N1' }, existing, [], {});
+  assert.equal(result.status, 'NEW');
+  assert.match(result.reason, /new learner candidate/i);
+});
+
+test('admission-number collision with conflicting identity requires review', () => {
+  const context = makeContext();
+  const existing = [{ Learner_ID: 'LRN-SAMUEL', Full_Name: 'Samuel Osei', Current_Class_ID: 'CLASS-1', Admission_Number: 'PA-26-A343N1', Date_of_Birth: '2024-07-09' }];
+  const result = context.learnerImportIdentityMatch_({ fullName: 'Samuel Boateng', classId: 'CLASS-1', admissionNumber: 'PA-26-A343N1', dateOfBirth: '2023-04-12' }, existing, [], {});
+  assert.equal(result.status, 'REVIEW');
+  assert.equal(result.candidates.length, 1);
+  assert.match(result.reason, /differs/i);
+});
+
+test('repeated rows in one upload are flagged for review instead of silently dropped', () => {
+  const context = makeContext();
+  const seen = {};
+  const row = { fullName: 'Samuel Osei', classId: 'CLASS-1', admissionNumber: 'PA-26-A343N1' };
+  assert.equal(context.learnerImportIdentityMatch_(row, [], [], seen).status, 'NEW');
+  const second = context.learnerImportIdentityMatch_(row, [], [], seen);
+  assert.equal(second.status, 'REVIEW');
+  assert.match(second.reason, /another row/i);
+});
