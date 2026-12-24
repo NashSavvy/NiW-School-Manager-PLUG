@@ -13,7 +13,9 @@ const source = fs.readFileSync(
 const start = source.indexOf('function detectImportDelimiter');
 const end = source.indexOf('\nfunction splitLearnerName', start);
 assert.ok(start >= 0 && end > start, 'learner import delimiter parser must exist');
-const parserSource = source.slice(start, end).replace(/\(text:string\)/g, '(text)');
+const parserSource = source.slice(start, end)
+  .replace(/\(text:string\)/g, '(text)')
+  .replace(/:(?:string\[\]\[\]|string\[\])/g, '');
 const sandbox = {};
 vm.runInNewContext(
   parserSource + '\nglobalThis.parseCsvMatrix = parseCsvMatrix; globalThis.detectImportDelimiter = detectImportDelimiter;',
