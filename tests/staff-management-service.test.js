@@ -103,7 +103,7 @@ test('teacher access guard enforces active staff, class, subject, term and effec
   const contextData={schoolId:'SCH-1',spreadsheet:{}};
   let staff={Staff_ID:'STF-1',Teacher_ID:'TCH-1',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'};
   const years=[{Academic_Year_ID:'AY-1',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
-  const terms=[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'}];
+  const terms=[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'},{Term_ID:'TERM-2',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2027-01-05',End_Date:'2027-04-15'}];
   const classes=[{Class_ID:'CLS-1',Class_Status:'ACTIVE'}];
   const subjects=[{Subject_ID:'SCI',Subject_Status:'ACTIVE'},{Subject_ID:'HIST',Subject_Status:'ACTIVE'}];
   const offerings=[{Class_ID:'CLS-1',Subject_ID:'SCI',Academic_Year_ID:'AY-1',Status:'ACTIVE'}];
@@ -118,8 +118,14 @@ test('teacher access guard enforces active staff, class, subject, term and effec
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,classId:'CLS-2'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'HIST'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,accessDate:'2027-01-05'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
-  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,termId:'TERM-2'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,termId:'TERM-2',accessDate:'2027-02-01'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','a term-one assignment must not grant access in term two');
+  const classAssignment=assignments.pop();
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','subject teaching alone must not grant class-level access');
+  assignments.push(classAssignment);
   assert.equal(context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}).assignment.Assignment_ID,'A-CLASS','class-teacher responsibility is a separate class-level permission');
+  assignments[0].Assignment_Status='SUSPENDED';
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','suspended assignments must not grant access');
+  assignments[0].Assignment_Status='ACTIVE';
   staff={...staff,Staff_Status:'ON_LEAVE'};
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
 });
