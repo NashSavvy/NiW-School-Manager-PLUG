@@ -163,13 +163,17 @@ function updateSchoolStaffStatus_(params) {
       Previous_Status: previous, New_Status: nextStatus, Effective_Date: effectiveDate,
       Reason: reason, Changed_By: context.membership.userId || '', Created_At: new Date().toISOString()
     };
-    var historyRow = 0;
+    var historyRow = 0, assignmentSnapshots = [];
     try {
       historyRow = staffAppendRecord_(context.spreadsheet, 'Staff_Status_History', history);
-      if (record.Staff_Category === 'TEACHING') staffSyncTeacher_(context.spreadsheet, record);
+      if (record.Staff_Category === 'TEACHING') {
+        assignmentSnapshots = staffAdjustAssignmentsForStatus_(context, id, previous, nextStatus, effectiveDate);
+        staffSyncTeacher_(context.spreadsheet, record);
+      }
       writeAcademicAudit_(context, 'CHANGE_STAFF_STATUS', 'STAFF', 'STAFF', id, 'Changed ' + record.Full_Name + ' from ' + previous + ' to ' + nextStatus + '. Reason: ' + reason);
     } catch (error) {
       sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
+      staffRestoreAssignmentSnapshots_(context.spreadsheet, assignmentSnapshots);
       if (historyRow) staffDeleteRow_(context.spreadsheet, 'Staff_Status_History', 'Status_History_ID', history.Status_History_ID, context.schoolId);
       if (record.Staff_Category === 'TEACHING') staffSyncTeacher_(context.spreadsheet, staffObject_(found.headers, before));
       throw error;
@@ -242,6 +246,42 @@ function endSchoolStaffAssignment_(params) {
     catch (error) { sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]); throw error; }
     return record;
   } finally { lock.releaseLock(); }
+}
+
+function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate) {
+  var sheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
+  var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
+  var schoolIndex = headers.indexOf('School_ID'), teacherIndex = headers.indexOf('Teacher_ID');
+  var statusIndex = headers.indexOf('Assignment_Status'), endIndex = headers.indexOf('End_Date');
+  if (schoolIndex < 0 || teacherIndex < 0 || statusIndex < 0 || endIndex < 0) {
+    throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The teacher assignment worksheet has an incompatible structure.');
+  }
+  var snapshots = [];
+  try {
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][schoolIndex] || '') !== context.schoolId || String(values[i][teacherIndex] || '') !== staffId) continue;
+      var current = String(values[i][statusIndex] || '').toUpperCase(), next = current, endDate = values[i][endIndex] || '';
+      if (nextStatus === 'ON_LEAVE' && current === 'ACTIVE') next = 'SUSPENDED';
+      else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) { next = 'ENDED'; endDate = effectiveDate; }
+      else if (nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED') { next = 'ACTIVE'; endDate = ''; }
+      if (next === current && endDate === values[i][endIndex]) continue;
+      snapshots.push({ rowNumber: i + 1, values: values[i].slice() });
+      var updated = values[i].slice(); updated[statusIndex] = next; updated[endIndex] = endDate;
+      sheet.getRange(i + 1, 1, 1, headers.length).setValues([updated]);
+    }
+    return snapshots;
+  } catch (error) {
+    staffRestoreAssignmentSnapshots_(context.spreadsheet, snapshots);
+    throw error;
+  }
+}
+
+function staffRestoreAssignmentSnapshots_(spreadsheet, snapshots) {
+  if (!snapshots || !snapshots.length) return;
+  var sheet = spreadsheet.getSheetByName('Teacher_Assignments');
+  snapshots.forEach(function (snapshot) {
+    sheet.getRange(snapshot.rowNumber, 1, 1, snapshot.values.length).setValues([snapshot.values]);
+  });
 }
 
 function staffMigrateLegacyTeachers_(context) {
