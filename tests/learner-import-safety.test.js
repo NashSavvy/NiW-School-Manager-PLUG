@@ -220,3 +220,30 @@ test('upload diagnostic log entries are idempotent for the same batch and issue'
   assert.equal(sheet.values[1][1], 'BATCH-1');
   assert.equal(sheet.values[1][6], 'OPTIONAL_FIELD_SKIPPED');
 });
+test('combined learner names are split into first, middle and last name components', () => {
+  const context = makeContext();
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.learnerNameParts_('Samuel Osei'))),
+    { firstName: 'Samuel', middleName: '', lastName: 'Osei', fullName: 'Samuel Osei' }
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.learnerNameParts_('Ama Serwaa Mensah'))),
+    { firstName: 'Ama', middleName: 'Serwaa', lastName: 'Mensah', fullName: 'Ama Serwaa Mensah' }
+  );
+});
+
+test('explicit learner name components take precedence and generate a consistent full name', () => {
+  const context = makeContext();
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.learnerNameParts_('ignored legacy value', 'Samuel', '', 'Osei'))),
+    { firstName: 'Samuel', middleName: '', lastName: 'Osei', fullName: 'Samuel Osei' }
+  );
+});
+
+test('combined guardian names are split for the two-column guardian contact schema', () => {
+  const context = makeContext();
+  const parts = context.learnerNameParts_('Prince Boateng');
+  assert.equal(parts.firstName, 'Prince');
+  assert.equal(parts.lastName, 'Boateng');
+  assert.equal([parts.middleName, parts.lastName].filter(Boolean).join(' '), 'Boateng');
+});
