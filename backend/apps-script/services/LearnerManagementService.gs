@@ -120,8 +120,8 @@ function learnerImportOptionalFields_(row) {
   try { admissionDate=learnerDate_(row.admissionDate); } catch(error) { errors.push('Admission date must use a valid YYYY-MM-DD date.'); }
   var gender=read('gender',30,'Gender');
   if(gender) {
-    var canonical={female:'Female',male:'Male',other:'Other'};
-    if(!canonical[gender.toLowerCase()]) errors.push('Gender must be Female, Male or Other.');
+    var canonical={female:'Female',f:'Female',male:'Male',m:'Male',other:'Other'};
+    if(!canonical[gender.toLowerCase()]) errors.push('Gender must be Female, Male (or F/M), or Other.');
     else gender=canonical[gender.toLowerCase()];
   }
   var admissionNumber=read('admissionNumber',60,'Admission number');
