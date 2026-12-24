@@ -168,3 +168,43 @@ test('learner date parser rejects impossible or ambiguous date formats', () => {
   assert.throws(() => context.learnerDate_('07-09-2024'), (error) => error.code === 'INVALID_LEARNER_DATE');
   assert.throws(() => context.learnerDate_('2024-13-01'), (error) => error.code === 'INVALID_LEARNER_DATE');
 });
+
+test('optional learner fields preserve valid Ghanaian dates and canonicalise gender', () => {
+  const context = makeContext();
+  const result = context.learnerImportOptionalFields_({
+    dateOfBirth: '09/07/2024',
+    admissionDate: '24/10/2026',
+    gender: 'Male ',
+    guardianName: 'Prince Boateng',
+    guardianPhone: '249040730',
+    guardianRelationship: 'Father',
+    guardianEmail: 'princeb001@gmail.com'
+  });
+  assert.equal(result.values.dateOfBirth, '2024-07-09');
+  assert.equal(result.values.admissionDate, '2026-10-24');
+  assert.equal(result.values.gender, 'Male');
+  assert.equal(result.values.guardianName, 'Prince Boateng');
+  assert.equal(result.values.guardianPhone, '249040730');
+  assert.equal(result.errors.length, 0);
+});
+
+test('invalid optional learner fields are skipped without discarding valid profile details', () => {
+  const context = makeContext();
+  const result = context.learnerImportOptionalFields_({
+    dateOfBirth: '31/02/2024',
+    gender: 'Unknown',
+    nationality: 'Ghanaian',
+    guardianName: 'Prince Boateng',
+    guardianPhone: 'bad-phone',
+    guardianRelationship: 'Father',
+    guardianEmail: 'not-an-email'
+  });
+  assert.equal(result.values.dateOfBirth, '');
+  assert.equal(result.values.gender, '');
+  assert.equal(result.values.nationality, 'Ghanaian');
+  assert.equal(result.values.guardianName, '');
+  assert.equal(result.values.guardianPhone, '');
+  assert.equal(result.values.guardianRelationship, '');
+  assert.equal(result.values.guardianEmail, '');
+  assert.ok(result.errors.length >= 3);
+});
