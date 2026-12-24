@@ -110,7 +110,7 @@ export default function LearnerManagementPanel(){
     try{
       for(let i=0;i<approved.length;i+=100){
         const chunk=approved.slice(i,i+100).map(x=>({sourceRowNumber:x.sourceRowNumber,fullName:x.fullName,classId:x.classId,dateOfBirth:x.dateOfBirth,gender:x.gender,admissionDate:x.admissionDate,admissionNumber:x.admissionNumber,nationality:x.nationality,residentialAddress:x.residentialAddress,previousSchool:x.previousSchool,guardianName:x.guardianName,guardianPhone:x.guardianPhone,guardianRelationship:x.guardianRelationship,guardianEmail:x.guardianEmail,warnings:x.warnings||[]}));
-        const result=await learnerApi('/api/school-admin/learner-import-commit','POST',{importBatchId:batchId,importKey,academicYearId,confirmPossibleDuplicates:confirmDuplicates,rows:chunk,totalRows:approved.length});
+        const result=await learnerApi('/api/school-admin/learner-import-commit','POST',{importBatchId:batchId,importKey,academicYearId,confirmPossibleDuplicates:confirmDuplicates,skipInvalidOptionalFields:diagnosticsAcknowledged,rows:chunk,totalRows:approved.length});
         created+=result.created?.length||0;failed+=result.failed?.length||0;completed+=result.completedCount||chunk.length;setImportProgress({done:completed,total:approved.length});
         setFeedback({status:'processing',title:'Importing learner records',message:completed+' of '+approved.length+' rows processed. Permanent IDs are issued only after server-side validation and save.'});
       }
