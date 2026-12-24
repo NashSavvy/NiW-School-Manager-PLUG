@@ -70,3 +70,35 @@ test('staff leave suspends teaching assignments, return restores them, and inact
   assert.equal(sheetRows[1][8],'2026-12-26');
   assert.equal(snapshots.length,1);
 });
+
+test('assignment conflict rules allow a class teacher to teach subjects and allow shared subject teachers',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const base={School_ID:'SCH-1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
+  const classTeacher={...base,Assignment_Type:'CLASS_TEACHER',Subject_ID:''};
+  const sameTeacherSubject={...base,Assignment_Type:'SUBJECT_TEACHER',Subject_ID:'SCI'};
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,classTeacher,year,null),false,'class responsibility and subject teaching coexist');
+  const otherTeacherSubject={...sameTeacherSubject,Teacher_ID:'STAFF-2'};
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,otherTeacherSubject,year,null),false,'two teachers may intentionally share one subject');
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,{...sameTeacherSubject},year,null),true,'the same teacher cannot receive an overlapping duplicate subject allocation');
+});
+test('assignment conflict rules prevent overlapping primary class teachers but permit separate periods',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const a={Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
+  assert.equal(context.staffAssignmentConflicts_({...a,Teacher_ID:'STAFF-2'},a,year,null),true);
+  assert.equal(context.staffAssignmentConflicts_({...a,Teacher_ID:'STAFF-2',Start_Date:'2027-01-01',End_Date:'2027-07-31'}, {...a,End_Date:'2026-12-31'},year,null),false);
+});
+test('term-specific assignments are scoped separately while year-wide assignments overlap terms',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const first={Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Subject_ID:'SCI',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE',Term_ID:'TERM-1'};
+  const second={...first,Start_Date:'2027-01-05',End_Date:'2027-04-15',Term_ID:'TERM-2'};
+  assert.equal(context.staffAssignmentConflicts_(first,second,year,null),false);
+  assert.equal(context.staffAssignmentConflicts_({...first,Term_ID:''},first,year,null),true,'a year-wide assignment overlaps the same term');
+});
+test('staff assignment service requires active class-subject offerings and supports term scope',()=>{
+  assert.match(source,/function createSchoolStaffAssignments_/);
+  assert.match(source,/readAcademicRows_\(context\.spreadsheet, 'Class_Subjects', context\.schoolId\)/);
+  assert.match(source,/SUBJECT_NOT_OFFERED/);
+  assert.match(source,/Term_ID: termId/);
+  assert.match(source,/function staffAssignmentConflicts_/);
+  assert.match(source,/complete batch is validated before the first workbook write/);
+});
