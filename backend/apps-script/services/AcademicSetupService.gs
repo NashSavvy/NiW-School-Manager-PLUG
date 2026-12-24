@@ -413,6 +413,8 @@ const ACADEMIC_REQUIRED_HEADERS_ = {
   Academic_Years: ['Academic_Year_ID', 'School_ID', 'Academic_Year_Name', 'Start_Date', 'End_Date', 'Academic_Year_Status', 'Is_Current', 'Created_At', 'Updated_At'],
   Academic_Terms: ['Term_ID', 'School_ID', 'Academic_Year_ID', 'Term_Name', 'Term_Order', 'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status', 'Created_At', 'Updated_At'],
   Classes: ['Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level', 'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'],
+  Subjects: ['Subject_ID', 'School_ID', 'Subject_Code', 'Subject_Name', 'Education_Level', 'Subject_Category', 'Display_Order', 'Subject_Status', 'Created_At', 'Updated_At'],
+  Class_Subjects: ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status'],
   School_Audit_Logs: ['Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type', 'Entity_ID', 'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID']
 };
 
