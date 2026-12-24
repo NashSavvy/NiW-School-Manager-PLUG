@@ -9,7 +9,7 @@ Staff Management is the school-scoped staff master and employment register. It i
 - Legacy `Teachers` rows are migrated idempotently into `Staff`; legacy IDs and rows are retained.
 - Profile updates never change permanent identifiers.
 - Staff status changes are retained in `Staff_Status_History`.
-- Going on leave suspends active teaching allocations. Returning restores only allocations still inside their effective academic period. Becoming inactive ends active or suspended allocations. Reactivating an inactive staff member does not revive ended allocations.
+- Going on leave suspends active teaching allocations. Returning restores only allocations still inside their effective academic period and only when restoration does not create a conflicting primary class-teacher allocation. Conflicting rows remain suspended and are surfaced to the administrator. Becoming inactive ends active or suspended allocations. Reactivating an inactive staff member does not revive ended allocations.
 
 ## Academic catalogues and allocations
 
