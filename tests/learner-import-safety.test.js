@@ -1,0 +1,137 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const source = fs.readFileSync(
+  path.join(__dirname, '..', 'backend', 'apps-script', 'services', 'LearnerManagementService.gs'),
+  'utf8'
+);
+
+function makeSheet(headers, rows = []) {
+  const values = [headers.slice(), ...rows.map((row) => row.slice())];
+  function range(row, column, rowCount = 1, columnCount = 1) {
+    return {
+      getValues: () => values.slice(row - 1, row - 1 + rowCount)
+        .map((entry) => entry.slice(column - 1, column - 1 + columnCount)),
+      getDisplayValues: () => values.slice(row - 1, row - 1 + rowCount)
+        .map((entry) => entry.slice(column - 1, column - 1 + columnCount).map(String)),
+      setValues: (incoming) => incoming.forEach((entry, r) => {
+        values[row - 1 + r] = entry.slice();
+      }),
+      setValue: (value) => { values[row - 1][column - 1] = value; }
+    };
+  }
+  return {
+    values,
+    getName: () => 'Test_Sheet',
+    getLastRow: () => values.length,
+    getLastColumn: () => headers.length,
+    getDataRange: () => range(1, 1, values.length, headers.length),
+    getRange: range,
+    appendRow: (row) => values.push(row.slice()),
+    deleteRow: (row) => { values.splice(row - 1, 1); }
+  };
+}
+
+function makeContext() {
+  const context = vm.createContext({
+    apiError_: (code, message) => {
+      const error = new Error(message);
+      error.code = code;
+      return error;
+    },
+    Utilities: {
+      getUuid: () => '00000000-0000-4000-8000-000000000001',
+      formatDate: (date) => date.toISOString().slice(0, 10)
+    }
+  });
+  new vm.Script(source).runInContext(context);
+  return context;
+}
+
+test('preflight rejects missing and duplicate required worksheet headers', () => {
+  const context = makeContext();
+  const missing = makeSheet(['Learner_ID']);
+  const duplicate = makeSheet(['Learner_ID', 'School_ID', 'School_ID']);
+  assert.throws(
+    () => context.learnerRequireHeaders_({ getSheetByName: () => missing }, 'Learners', ['Learner_ID', 'School_ID']),
+    (error) => error.code === 'SCHOOL_WORKBOOK_SCHEMA_MISMATCH'
+  );
+  assert.throws(
+    () => context.learnerRequireHeaders_({ getSheetByName: () => duplicate }, 'Learners', ['Learner_ID', 'School_ID']),
+    (error) => error.code === 'SCHOOL_WORKBOOK_SCHEMA_MISMATCH'
+  );
+});
+
+test('strict append rejects unknown record properties instead of silently dropping them', () => {
+  const context = makeContext();
+  const sheet = makeSheet(['Learner_ID', 'School_ID', 'Full_Name']);
+  assert.throws(
+    () => context.learnerAppend_(sheet, { Learner_ID: 'LRN-1', School_ID: 'SCH-1', Unexpected_Field: 'value' }),
+    (error) => error.code === 'SCHOOL_WORKBOOK_SCHEMA_MISMATCH'
+  );
+  context.learnerAppend_(sheet, { Learner_ID: 'LRN-1', School_ID: 'SCH-1', Full_Name: '=IMPORTXML("x")' });
+  assert.equal(sheet.values[1][2], "'=IMPORTXML(\"x\")");
+});
+
+test('rollback deletes only matching school rows and verifies the target ID is absent', () => {
+  const context = makeContext();
+  const sheet = makeSheet(
+    ['Learner_ID', 'School_ID', 'Full_Name'],
+    [
+      ['LRN-1', 'SCH-1', 'Test Learner'],
+      ['LRN-1', 'SCH-2', 'Other School Learner']
+    ]
+  );
+  const spreadsheet = { getSheetByName: () => sheet };
+  const result = context.learnerDeleteById_(spreadsheet, 'Learners', 'Learner_ID', 'LRN-1', 'SCH-1');
+  assert.equal(result.verified, true);
+  assert.equal(result.deleted, 1);
+  assert.equal(sheet.values.length, 2);
+  assert.equal(sheet.values[1][1], 'SCH-2');
+});
+
+test('rollback fails safely when identifier or School_ID headers are missing', () => {
+  const context = makeContext();
+  const sheet = makeSheet(['Learner_ID', 'Full_Name'], [['LRN-1', 'Test Learner']]);
+  assert.throws(
+    () => context.learnerDeleteById_({ getSheetByName: () => sheet }, 'Learners', 'Learner_ID', 'LRN-1', 'SCH-1'),
+    (error) => error.code === 'ROLLBACK_SCHEMA_INVALID'
+  );
+});
+
+test('rollback integrity status updates an existing import row rather than creating a duplicate', () => {
+  const context = makeContext();
+  const headers = ['Import_Row_ID', 'School_ID', 'Row_Status', 'Error_Details', 'Updated_At'];
+  const sheet = makeSheet(headers, [['LIR-1', 'SCH-1', 'SUCCEEDED', '', '2026-12-24T00:00:00.000Z']]);
+  context.learnerMarkImportRowRollbackFailed_(sheet, 'LIR-1', 'SCH-1', {
+    Import_Row_ID: 'LIR-1',
+    School_ID: 'SCH-1',
+    Row_Status: 'ROLLBACK_FAILED',
+    Error_Details: 'Could not verify rollback.',
+    Updated_At: '2026-12-24T01:00:00.000Z'
+  });
+  assert.equal(sheet.values.length, 2);
+  assert.equal(sheet.values[1][2], 'ROLLBACK_FAILED');
+  assert.match(sheet.values[1][3], /Could not verify/);
+});
+
+test('audit outcome is finalised only on the matching school-scoped log row', () => {
+  const context = makeContext();
+  const sheet = makeSheet(
+    ['Log_ID', 'School_ID', 'Outcome', 'Change_Summary'],
+    [
+      ['LOG-1', 'SCH-OTHER', 'PENDING', 'Other school'],
+      ['LOG-1', 'SCH-1', 'PENDING', 'Import pending']
+    ]
+  );
+  const auditContext = { spreadsheet: { getSheetByName: () => sheet }, schoolId: 'SCH-1' };
+  context.learnerSetImportAuditOutcome_(auditContext, 'LOG-1', 'SUCCESS', 'Imported learner.');
+  assert.equal(sheet.values[1][2], 'PENDING');
+  assert.equal(sheet.values[2][2], 'SUCCESS');
+  assert.equal(sheet.values[2][3], 'Imported learner.');
+});
