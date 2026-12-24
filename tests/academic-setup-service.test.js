@@ -49,6 +49,8 @@ function makeContext() {
       'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status',
       'Created_At', 'Updated_At'
     ]),
+    Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At']),
+    Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status']),
     Classes: makeSheet([
       'Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level',
       'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'
@@ -289,4 +291,32 @@ test('class row is restored when its deletion audit entry cannot be written', ()
   );
   assert.equal(sheets.Classes.values.length, 2);
   assert.equal(sheets.Classes.values[1][0], created.Class_ID);
+});
+
+test('creates a subject catalogue record with controlled education level and category',()=>{
+  const {context,sheets,schoolId}=makeContext();
+  const created=vm.runInContext("createSchoolSubject_({subject:{name:'Science',code:'SCI',educationLevel:'PRIMARY',category:'CORE',displayOrder:1}})",context);
+  assert.equal(created.School_ID,schoolId);
+  assert.equal(created.Subject_Name,'Science');
+  assert.equal(sheets.Subjects.values.length,2);
+  assert.equal(sheets.School_Audit_Logs.values.length,2);
+  assert.throws(()=>vm.runInContext("createSchoolSubject_({subject:{name:'Science',code:'SCI',educationLevel:'PRIMARY',category:'CORE'}})",context),/code already exists/i);
+});
+test('class-subject offering requires active same-level class, subject and academic year',()=>{
+  const {context,sheets,schoolId}=makeContext();
+  sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
+  sheets.Classes.appendRow(['CLASS-1',schoolId,'B4','Basic 4','PRIMARY',4,'','', 'ACTIVE','','']);
+  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','PRIMARY','CORE',1,'ACTIVE','','']);
+  const created=vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',isCompulsory:true})",context);
+  assert.equal(created.Class_ID,'CLASS-1');
+  assert.equal(created.Subject_ID,'SUB-1');
+  assert.equal(sheets.Class_Subjects.values.length,2);
+  assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/already offered/i);
+});
+test('class-subject offering rejects an education-level mismatch',()=>{
+  const {context,sheets,schoolId}=makeContext();
+  sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
+  sheets.Classes.appendRow(['CLASS-1',schoolId,'B4','Basic 4','PRIMARY',4,'','', 'ACTIVE','','']);
+  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','JHS','CORE',1,'ACTIVE','','']);
+  assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/education level/i);
 });
