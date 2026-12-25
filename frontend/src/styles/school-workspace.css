@@ -1148,3 +1148,5 @@
 .staff-workspace .staff-action-feedback{margin-top:4px}
 @media(max-width:760px){.staff-add-modal,.staff-profile-modal{width:calc(100vw - 16px);max-height:96vh;padding:13px}.staff-builder-grid{grid-template-columns:1fr}.staff-class-checks{grid-template-columns:repeat(3,minmax(0,1fr))}.staff-subject-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px){.staff-class-checks,.staff-subject-options{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-check-options{gap:8px}.staff-check-options label,.staff-class-checks label,.staff-subject-options label{font-size:8.5px}}
+
+.staff-status--suspended{background:#fde9e7;color:#9a3d35}
