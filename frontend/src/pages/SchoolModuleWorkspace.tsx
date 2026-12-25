@@ -130,7 +130,7 @@ type SchoolClassRecord = {
   Class_ID: string; Class_Code: string; Class_Name: string; Education_Level: string;
   Grade_Order: number | string; Section: string; Capacity: number | string; Class_Status: string;
 };
-type AcademicSubjectRecord = {Subject_ID:string;Subject_Code:string;Subject_Name:string;Education_Level:string;Applicable_Education_Levels?:string;Subject_Category:string;Subject_Status:string};
+type AcademicSubjectRecord = {Subject_ID:string;Subject_Code:string;Subject_Name:string;Education_Level:string;Applicable_Education_Levels?:string;Subject_Category:string;Subject_Status:string;Display_Order:number|string};
 type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Is_Compulsory:boolean|string;Status:string};
 type AcademicWorkspaceData = {
   academicYears: AcademicYearRecord[];
