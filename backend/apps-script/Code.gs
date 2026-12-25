@@ -41,7 +41,7 @@ function doGet() {
       'createSchoolAcademicTerm',
       'setSchoolCurrentAcademicPeriod',
       'createSchoolClass',
-      'deleteSchoolClass',
+      'updateSchoolClassStatus',
       'createSchoolSubject',
       'createSchoolClassSubject',
       'updateSchoolClassSubjectStatus',
