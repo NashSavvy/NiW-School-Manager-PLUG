@@ -144,3 +144,18 @@ test('schema 1.4.2 appends the subject applicability column without reordering l
   ]);
   assert.deepEqual(appended,['Applicable_Education_Levels']);
 });
+
+test('class-centred subject offerings support bulk activation and safe reactivation',()=>{
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(academics,/Activate selected subjects/);
+  assert.match(academics,/Previously deactivated offerings can be reactivated/);
+  assert.match(academics,/class-subject-status/);
+  assert.match(service,/REACTIVATE_CLASS_SUBJECT/);
+  assert.match(service,/existingOffering\.Class_Subject_ID/);
+});
+
+test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
+  const staffService=fs.readFileSync(path.join(root,'backend/apps-script/services/StaffManagementService.gs'),'utf8');
+  assert.match(staffService,/staffMap\[String\(x\.Staff_ID\)\] = x; if \(x\.Teacher_ID\) staffMap\[String\(x\.Teacher_ID\)\] = x;/);
+});
