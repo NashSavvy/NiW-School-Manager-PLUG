@@ -128,11 +128,18 @@ export default function StaffManagementPanel(){
       const classAssignments=eligible.filter(a=>a.Class_ID===cls.Class_ID);
       const classTeachers=classAssignments.filter(a=>a.Assignment_Type==='CLASS_TEACHER').map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
       const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE'&&curriculumSubjectAllowed(cls,subjects.find(subject=>subject.Subject_ID===x.Subject_ID)?.Subject_Name||x.Subject_Name||''));
-      const subjectRows=offered.map(item=>{
-        const subject=subjects.find(x=>x.Subject_ID===item.Subject_ID);
-        const assigned=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID===item.Subject_ID).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
-        return {id:item.Class_Subject_ID,subjectId:item.Subject_ID,name:subject?.Subject_Name||item.Subject_Name||item.Subject_ID,teachers:assigned};
-      });
+      // Include approved subject assignments even when an Academics class-subject offering
+      // is missing, so existing teacher allocations remain visible in this overview.
+      const assignedSubjectIds=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID).map(a=>a.Subject_ID);
+      const subjectIds=[...new Set([...offered.map(x=>x.Subject_ID),...assignedSubjectIds])];
+      const subjectRows=subjectIds.map(subjectId=>{
+        const item=offered.find(x=>x.Subject_ID===subjectId);
+        const subject=subjects.find(x=>x.Subject_ID===subjectId);
+        const name=subject?.Subject_Name||item?.Subject_Name||subjectId;
+        if(!curriculumSubjectAllowed(cls,name))return null;
+        const assigned=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID===subjectId).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
+        return {id:item?.Class_Subject_ID||('assigned-'+subjectId),subjectId,name,teachers:assigned};
+      }).filter((x):x is {id:string;subjectId:string;name:string;teachers:string[]}=>Boolean(x));
       return {id:cls.Class_ID,name:cls.Class_Name,classTeachers,subjects:subjectRows,unassigned:subjectRows.filter(x=>!x.teachers.length).map(x=>x.name)};
     });
   },[years,terms,classes,subjects,classSubjects,assignments,allocationYear,allocationTerm,allocationClass]);
@@ -282,7 +289,7 @@ export default function StaffManagementPanel(){
       <div className="school-panel-heading"><div><h2>Class-centred teaching overview</h2><p>Review each class teacher, subject allocation and subjects that still need a teacher. This view uses the same approved assignment records.</p></div></div>
       <div className="staff-overview-filters">
         <label>Academic year<select value={allocationYear} onChange={e=>{setAllocationYear(e.target.value);setAllocationTerm('');setAllocationClass('ALL');}}><option value="">Select academic year</option>{years.map(y=><option key={y.Academic_Year_ID} value={y.Academic_Year_ID}>{y.Academic_Year_Name}{y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE'?' · Current':''}</option>)}</select></label>
-        <label>Term scope<select value={allocationTerm} onChange={e=>setAllocationTerm(e.target.value)} disabled={!allocationYear}><option value="">All Term</option>{terms.filter(t=>t.Academic_Year_ID===allocationYear).map(t=><option key={t.Term_ID} value={t.Term_ID}>{termLabel(t)}</option>)}</select></label>
+        <label>Term scope<select value={allocationTerm} onChange={e=>setAllocationTerm(e.target.value)} disabled={!allocationYear}><option value="">All Terms</option>{terms.filter(t=>t.Academic_Year_ID===allocationYear).map(t=><option key={t.Term_ID} value={t.Term_ID}>{termLabel(t)}</option>)}</select></label>
         <label>Class<select value={allocationClass} onChange={e=>setAllocationClass(e.target.value)} disabled={!allocationYear}><option value="ALL">All Classes</option>{classes.map(cls=><option key={cls.Class_ID} value={cls.Class_ID}>{cls.Class_Name}</option>)}</select></label>
       </div>
       {classAssignmentDraft&&<form className="staff-allocation-row" onSubmit={saveClassAllocation}>
@@ -297,7 +304,7 @@ export default function StaffManagementPanel(){
         {classTeachingOverview.map(row=><tr key={row.id}>
           <td><strong>{row.name}</strong></td>
           <td>{row.classTeachers.length?<div className="staff-overview-assignees">{row.classTeachers.map(name=><span key={name}>{name}</span>)}</div>:<span className="staff-unassigned-label">Not assigned</span>}</td>
-          <td>{row.subjects.length?<ul className="staff-overview-subject-list">{row.subjects.filter(x=>x.teachers.length).map(x=><li key={x.id}><span>{x.name}</span><span className="staff-overview-assignees">{x.teachers.join(', ')}</span><span className="staff-allocated">Allocated</span></li>)}{!row.subjects.some(x=>x.teachers.length)&&<li className="staff-overview-muted">No subjects allocated yet</li>}</ul>:<span className="staff-overview-muted">No active curriculum subjects are configured for this class and academic year.</span>}</td>
+          <td>{row.subjects.length?<ul className="staff-overview-subject-list">{row.subjects.filter(x=>x.teachers.length).map(x=><li key={x.id}><span>{x.name}</span><span className="staff-overview-assignees">{x.teachers.join(', ')}</span><span className="staff-allocated">Allocated</span></li>)}{!row.subjects.some(x=>x.teachers.length)&&<li className="staff-overview-muted">No subjects allocated yet</li>}</ul>:<span className="staff-overview-muted">No subjects yet</span>}</td>
           <td>{row.unassigned.length?<ul className="staff-overview-unassigned-list">{row.subjects.filter(x=>!x.teachers.length).map(x=><li key={x.id}><span>{x.name}</span><button type="button" className="staff-allocate-link" disabled={saving} onClick={()=>setClassAssignmentDraft({classId:row.id,staffId:'',assignmentType:'SUBJECT_TEACHER',subjectId:x.subjectId})}>Allocate Teacher</button></li>)}</ul>:row.subjects.length?<span className="staff-allocated">All subjects allocated</span>:<span className="staff-overview-muted">—</span>}</td>
           <td>{row.classTeachers.length?<span className="staff-allocated">Allocated</span>:<button type="button" className="staff-allocate-link" disabled={saving} onClick={()=>setClassAssignmentDraft({classId:row.id,staffId:'',assignmentType:'CLASS_TEACHER',subjectId:''})}>Allocate Class Teacher</button>}</td>
         </tr>)}
