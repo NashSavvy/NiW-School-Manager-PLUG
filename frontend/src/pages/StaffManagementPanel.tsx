@@ -271,7 +271,7 @@ export default function StaffManagementPanel(){
           <label>First name *<input required maxLength={80} value={form.firstName} onChange={e=>setFormValue('firstName',e.target.value)}/></label>
           <label>Middle name<input maxLength={80} value={form.middleName} onChange={e=>setFormValue('middleName',e.target.value)}/></label>
           <label>Last name *<input required maxLength={80} value={form.lastName} onChange={e=>setFormValue('lastName',e.target.value)}/></label>
-          <label>Staff category *<select required value={form.category} onChange={e=>setFormValue('category',e.target.value)}><option value="TEACHING">Teaching staff</option><option value="NON_TEACHING">Non-teaching staff</option></select></label>
+          <label>Staff category *<select required value={form.category} onChange={e=>setFormValue('category',e.target.value)} disabled={Boolean(createdStaffId)}><option value="TEACHING">Teaching staff</option><option value="NON_TEACHING">Non-teaching staff</option></select></label>
           <label>Role / designation *<input required maxLength={100} placeholder="e.g. Teacher, Headteacher, Administrator" value={form.role} onChange={e=>setFormValue('role',e.target.value)}/></label>
           <label>Department<input maxLength={100} placeholder="e.g. Academic, Administration" value={form.department} onChange={e=>setFormValue('department',e.target.value)}/></label>
           <label>Phone number<input type="tel" maxLength={40} value={form.phone} onChange={e=>setFormValue('phone',e.target.value)}/></label>
