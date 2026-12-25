@@ -123,6 +123,7 @@ test('class removal is an audited status transition rather than a destructive AP
   assert.match(academic,/function updateSchoolClassStatus_\(params\)/);
   assert.match(academic,/ARCHIVE_CLASS/);
   assert.doesNotMatch(api,/'class-status':\s*\{\s*method:\s*'DELETE'/);
+  assert.doesNotMatch(academic,/function deleteSchoolClass_/);
 });
 
 test('schema 1.4.2 appends the subject applicability column without reordering legacy headers',()=>{
