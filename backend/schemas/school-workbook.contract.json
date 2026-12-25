@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
   "title": "NiW School Manager PLUG per-school workbook contract",
-  "version": "1.2.0",
+  "version": "1.4.2",
   "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
   "dateFormat": "YYYY-MM-DD",
   "timestampFormat": "ISO-8601 UTC",
   "moneyStorage": "Amounts are stored as integer Ghana pesewas; user-facing views format to GHS.",
-  "tabCount": 48,
+  "tabCount": 50,
   "tabs": {
     "School_Profile": {
       "headers": [
@@ -135,7 +135,8 @@
         "Display_Order",
         "Subject_Status",
         "Created_At",
-        "Updated_At"
+        "Updated_At",
+        "Applicable_Education_Levels"
       ],
       "primaryKey": "Subject_ID"
     },
@@ -164,7 +165,9 @@
         "End_Date",
         "Assignment_Status",
         "Assigned_By",
-        "Created_At"
+        "Created_At",
+        "Term_ID",
+        "Shared_Group_ID"
       ],
       "primaryKey": "Assignment_ID"
     },
@@ -814,6 +817,47 @@
         "Updated_At"
       ],
       "primaryKey": "Import_Row_ID"
+    },
+    "Staff": {
+      "headers": [
+        "Staff_ID",
+        "School_ID",
+        "First_Name",
+        "Middle_Name",
+        "Last_Name",
+        "Full_Name",
+        "Staff_Category",
+        "Role",
+        "Department",
+        "Phone_Number",
+        "Email_Address",
+        "Residential_Address",
+        "Highest_Qualification",
+        "Professional_Qualification",
+        "Specialisation",
+        "Employment_Type",
+        "Employment_Start_Date",
+        "Employment_End_Date",
+        "Staff_Status",
+        "Teacher_ID",
+        "Created_At",
+        "Updated_At"
+      ],
+      "primaryKey": "Staff_ID"
+    },
+    "Staff_Status_History": {
+      "headers": [
+        "Status_History_ID",
+        "School_ID",
+        "Staff_ID",
+        "Previous_Status",
+        "New_Status",
+        "Effective_Date",
+        "Reason",
+        "Changed_By",
+        "Created_At"
+      ],
+      "primaryKey": "Status_History_ID"
     }
   },
   "attendanceSummary": {

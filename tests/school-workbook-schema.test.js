@@ -3,8 +3,8 @@ const test=require('node:test'); const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
-test('school workbook schema contains the approved 48 tabs',()=>{
-  assert.equal(contract.tabCount,48); assert.equal(Object.keys(contract.tabs).length,48);
+test('school workbook schema contains the approved 50 tabs',()=>{
+  assert.equal(contract.version,'1.4.2'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -17,7 +17,7 @@ test('all worksheet headers are unique',()=>{
   for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
 });
 test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
-  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs']) {
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs']) {
     const source=fs.readFileSync(path.join(root,file),'utf8');
     assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
   }
@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.2.0';
+  let version='1.4.2';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -68,8 +68,131 @@ test('current workbook schema fast path skips migration; stale version migrates 
   const current=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
   assert.equal(current.migrated,false);
   assert.equal(migrations,0);
-  version='1.1.0';
+  version='1.3.0';
   const stale=context.ensureSchoolWorkbookSchemaForRequest_(spreadsheet,'SCH-TEST');
   assert.equal(stale.migrated,true);
   assert.equal(migrations,1);
+});
+
+test('staff workbook supports permanent staff profiles, status history and teacher assignment compatibility',()=>{
+  const staff=contract.tabs.Staff.headers;
+  for(const field of ['Staff_ID','School_ID','First_Name','Middle_Name','Last_Name','Full_Name','Staff_Category','Role','Phone_Number','Email_Address','Highest_Qualification','Employment_Type','Staff_Status','Teacher_ID']) assert.ok(staff.includes(field));
+  const history=contract.tabs.Staff_Status_History.headers;
+  for(const field of ['Staff_ID','Previous_Status','New_Status','Effective_Date','Reason','Changed_By']) assert.ok(history.includes(field));
+  assert.ok(contract.tabs.Subjects.headers.includes('Applicable_Education_Levels'),'subject catalogue must support multiple applicable education levels');
+  assert.ok(contract.tabs.Teachers.headers.includes('Teacher_ID'));
+  for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
+  assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
+  assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Shared_Group_ID'),'shared subject teaching must require an explicit group identifier');
+});
+test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
+  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
+  assert.doesNotMatch(api, /staff-delete|deleteSchoolStaff|getSchoolStaffAccountLink/, 'Staff Management must not expose destructive staff deletion');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
+  assert.match(api,/verifySchoolSession\(req\)/);
+  assert.match(api,/assertSchoolCsrf\(req\)/);
+});
+
+test('Academics owns teaching allocation controls and Staff exposes read-only assignment history',()=>{
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const staff=fs.readFileSync(path.join(root,'frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  assert.match(academics,/AcademicTeachingAllocationPanel/);
+  assert.match(academics,/academic-assignments/);
+  assert.match(academics,/Class-centred allocation overview/);
+  assert.match(staff,/Teaching allocations · read only/);
+  assert.doesNotMatch(staff,/staff-assignments|staff-assignment-status|createSchoolStaffAssignments/);
+  assert.match(api,/'academic-assignments':\s*\{\s*method:\s*'POST'/);
+  assert.match(api,/'academic-assignment-status':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(code,/'createSchoolStaffAssignments'/);
+  assert.match(code,/'endSchoolStaffAssignment'/);
+  assert.doesNotMatch(code,/'createSchoolStaffAssignment',/);
+});
+
+test('class removal is an audited status transition rather than a destructive API operation',()=>{
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  const academic=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(api,/'class-status':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(api,/scriptAction:\s*'updateSchoolClassStatus'/);
+  assert.match(code,/case 'updateSchoolClassStatus'/);
+  assert.match(academic,/function updateSchoolClassStatus_\(params\)/);
+  assert.match(academic,/ARCHIVE_CLASS/);
+  assert.doesNotMatch(api,/'class-status':\s*\{\s*method:\s*'DELETE'/);
+  assert.doesNotMatch(academic,/function deleteSchoolClass_/);
+});
+
+test('schema 1.4.2 appends the subject applicability column without reordering legacy headers',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(schemaSource).runInContext(context);
+  const existing=['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At'];
+  let appended=[];
+  const sheet={
+    getLastColumn:()=>existing.length,
+    getRange:(row,col,count)=>({
+      getDisplayValues:()=>[existing],
+      setValues:(rows)=>{appended=rows[0];}
+    }),
+    setFrozenRows:()=>{}
+  };
+  context.ensureWorkbookHeaderRow_(sheet,[
+    ...existing,'Applicable_Education_Levels'
+  ]);
+  assert.deepEqual(appended,['Applicable_Education_Levels']);
+});
+
+test('class-centred subject offerings support bulk activation and safe reactivation',()=>{
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(academics,/Activate selected subjects/);
+  assert.match(academics,/Previously deactivated offerings can be reactivated/);
+  assert.match(academics,/class-subject-status/);
+  assert.match(service,/REACTIVATE_CLASS_SUBJECT/);
+  assert.match(service,/existingOffering\.Class_Subject_ID/);
+});
+
+test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
+  const staffService=fs.readFileSync(path.join(root,'backend/apps-script/services/StaffManagementService.gs'),'utf8');
+  assert.match(staffService,/staffMap\[String\(x\.Staff_ID\)\] = x; if \(x\.Teacher_ID\) staffMap\[String\(x\.Teacher_ID\)\] = x;/);
+});
+
+test('existing subject records can be edited without creating a second catalogue identity',()=>{
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(academics,/setEditingSubjectId\(item\.Subject_ID\)/);
+  assert.match(academics,/educationLevels:String\(item\.Applicable_Education_Levels\|\|item\.Education_Level/);
+  assert.match(api,/'subject':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(api,/scriptAction:\s*'updateSchoolSubject'/);
+  assert.match(service,/function updateSchoolSubject_\(params\)/);
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  assert.match(code,/case 'updateSchoolSubject'/);
+  assert.match(service,/SUBJECT_HAS_INCOMPATIBLE_OFFERINGS/);
+});
+
+test('subject lifecycle actions are routed and dispatched only through Academics',()=>{
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  assert.match(api,/'subject-status':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(api,/scriptAction:\s*'updateSchoolSubjectStatus'/);
+  assert.match(code,/case 'updateSchoolSubjectStatus'/);
+  assert.match(service,/function updateSchoolSubjectStatus_\(params\)/);
+  assert.match(service,/SUBJECT_HAS_ACTIVE_OFFERINGS/);
+  assert.match(service,/SUBJECT_HAS_ACTIVE_ASSIGNMENTS/);
+  assert.match(academics,/subject-status/);
+});
+
+test('workspace navigation places Academics before Staff and Staff no longer owns curriculum lists',()=>{
+  const navigation=fs.readFileSync(path.join(root,'frontend/src/components/SchoolWorkspaceNavigation.tsx'),'utf8');
+  const staff=fs.readFileSync(path.join(root,'frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  assert.ok(navigation.indexOf("label: 'Academics'") < navigation.indexOf("label: 'Staff'"));
+  assert.doesNotMatch(staff,/PRESCHOOL_SUBJECTS|PRIMARY_SUBJECTS|JHS_SUBJECTS|curriculumSubjectAllowed/);
+  assert.match(staff,/Teaching allocations · read only/);
 });

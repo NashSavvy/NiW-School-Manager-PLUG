@@ -1,0 +1,197 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/services/StaffManagementService.gs'),'utf8');
+const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code}),readAcademicRows_:()=>[]});
+new vm.Script(source).runInContext(context);
+
+test('staff dates accept only real ISO calendar dates and preserve blank optional dates',()=>{
+  assert.equal(context.staffDate_('2026-12-24','Invalid date'),'2026-12-24');
+  assert.equal(context.staffDate_('','Invalid date'),'');
+  assert.throws(()=>context.staffDate_('24/12/2026','Invalid date'),/Invalid date/);
+  assert.throws(()=>context.staffDate_('2026-02-29','Invalid date'),/Invalid date/);
+});
+test('staff email validation normalises valid addresses and rejects malformed values',()=>{
+  assert.equal(context.staffEmail_(' STAFF@EXAMPLE.COM '),'staff@example.com');
+  assert.equal(context.staffEmail_(''),'');
+  assert.throws(()=>context.staffEmail_('not-an-email'),/valid email address/i);
+});
+test('staff status mapping preserves active, inactive and leave states',()=>{
+  assert.equal(context.staffStatus_('ACTIVE'),'ACTIVE');
+  assert.equal(context.staffStatus_('INACTIVE'),'INACTIVE');
+  assert.equal(context.staffStatus_('ON_LEAVE'),'ON_LEAVE');
+  assert.equal(context.staffStatus_('ON LEAVE'),'ON_LEAVE');
+  assert.equal(context.staffStatus_('SUSPENDED'),'SUSPENDED');
+});
+test('staff names and profile text are trimmed and bounded',()=>{
+  assert.equal(context.staffText_('  Ama  ',20,''),'Ama');
+  assert.throws(()=>context.staffText_('x'.repeat(21),20,''),/too long/i);
+});
+test('staff service retains existing teacher IDs and links staff assignment references through Teacher_ID',()=>{
+  assert.match(source,/Staff_ID: id[\s\S]*Teacher_ID: id/);
+  assert.match(source,/Teacher_ID: staff\.Teacher_ID \|\| staff\.Staff_ID/);
+  assert.match(source,/function staffMigrateLegacyTeachers_/);
+  assert.match(source,/function updateSchoolStaffStatus_/);
+  assert.match(source,/function staffAdjustAssignmentsForStatus_/);
+  assert.match(source,/\(nextStatus === 'ON_LEAVE' \|\| nextStatus === 'SUSPENDED'\) && current === 'ACTIVE'/);
+  assert.match(source,/nextStatus === 'INACTIVE' && \(current === 'ACTIVE' \|\| current === 'SUSPENDED'\)/);
+  assert.match(source,/nextStatus === 'ACTIVE' && \(previousStatus === 'ON_LEAVE' \|\| previousStatus === 'SUSPENDED'\) && current === 'SUSPENDED'/);
+});
+
+test('staff leave suspends teaching assignments, return restores them, and inactive status ends them',()=>{
+  const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At'];
+  const rows=[
+    headers,
+    ['A1','SCH-1','STAFF-1','CLASS-1','SUB-1','SUBJECT_TEACHER','AY-1','2026-09-01','','ACTIVE','',''],
+    ['A2','SCH-1','STAFF-1','CLASS-2','','CLASS_TEACHER','AY-1','2026-09-01','','ENDED','',''],
+    ['A3','SCH-2','STAFF-1','CLASS-3','','CLASS_TEACHER','AY-1','2026-09-01','','ACTIVE','',''],
+    ['A4','SCH-1','STAFF-2','CLASS-4','','CLASS_TEACHER','AY-1','2026-09-01','','ACTIVE','','']
+  ];
+  const sheetRows=rows.map(row=>row.slice());
+  const sheet={
+    getLastRow:()=>sheetRows.length,
+    getLastColumn:()=>headers.length,
+    getDataRange:()=>({getValues:()=>sheetRows.map(row=>row.slice())}),
+    getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(values)=>{sheetRows[row-1]=values[0].slice();}})
+  };
+  const spreadsheet={getSheetByName:()=>sheet};
+  const contextData={schoolId:'SCH-1',spreadsheet};
+  const snapshots=context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ACTIVE','ON_LEAVE','2026-12-24');
+  assert.equal(sheetRows[1][9],'SUSPENDED');
+  assert.equal(sheetRows[1][8],'');
+  assert.equal(sheetRows[3][9],'ACTIVE','other schools are untouched');
+  assert.equal(sheetRows[4][9],'ACTIVE','other staff are untouched');
+  context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ON_LEAVE','ACTIVE','2026-12-25');
+  assert.equal(sheetRows[1][9],'ACTIVE');
+  context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ACTIVE','INACTIVE','2026-12-26');
+  assert.equal(sheetRows[1][9],'ENDED');
+  assert.equal(sheetRows[1][8],'2026-12-26');
+  assert.equal(snapshots.length,1);
+});
+
+test('assignment conflict rules keep class and subject responsibilities separate and require explicit shared groups',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const base={School_ID:'SCH-1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
+  const classTeacher={...base,Assignment_Type:'CLASS_TEACHER',Subject_ID:''};
+  const sameTeacherSubject={...base,Assignment_Type:'SUBJECT_TEACHER',Subject_ID:'SCI'};
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,classTeacher,year,null),false,'class responsibility and subject teaching coexist');
+  const otherTeacherSubject={...sameTeacherSubject,Teacher_ID:'STAFF-2'};
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,otherTeacherSubject,year,null),true,'sharing is rejected unless an explicit shared group is configured');
+  const sharedA={...sameTeacherSubject,Shared_Group_ID:'SHARED-SCI-B4'};
+  const sharedB={...otherTeacherSubject,Shared_Group_ID:'SHARED-SCI-B4'};
+  assert.equal(context.staffAssignmentConflicts_(sharedA,sharedB,year,null),false,'the same explicit shared group permits distinct teachers to share an allocation');
+  assert.equal(context.staffAssignmentConflicts_(sharedA,{...sharedB,Shared_Group_ID:'SHARED-SCI-B5'},year,null),true,'different shared group IDs do not authorise sharing');
+  assert.equal(context.staffAssignmentConflicts_(sameTeacherSubject,{...sameTeacherSubject},year,null),true,'the same teacher cannot receive an overlapping duplicate subject allocation');
+});
+test('assignment conflict rules prevent overlapping primary class teachers but permit separate periods',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const a={Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
+  assert.equal(context.staffAssignmentConflicts_({...a,Teacher_ID:'STAFF-2'},a,year,null),true);
+  assert.equal(context.staffAssignmentConflicts_({...a,Teacher_ID:'STAFF-2',Start_Date:'2027-01-01',End_Date:'2027-07-31'}, {...a,End_Date:'2026-12-31'},year,null),false);
+});
+test('term-specific assignments are scoped separately while year-wide assignments overlap terms',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const first={Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Subject_ID:'SCI',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE',Term_ID:'TERM-1'};
+  const second={...first,Start_Date:'2027-01-05',End_Date:'2027-04-15',Term_ID:'TERM-2'};
+  assert.equal(context.staffAssignmentConflicts_(first,second,year,null),false);
+  assert.equal(context.staffAssignmentConflicts_({...first,Term_ID:''},first,year,null),true,'a year-wide assignment overlaps the same term');
+});
+
+test('teacher access guard enforces active staff, class, subject, term and effective assignment dates',()=>{
+  const contextData={schoolId:'SCH-1',spreadsheet:{}};
+  let staff={Staff_ID:'STF-1',Teacher_ID:'TCH-1',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'};
+  const years=[{Academic_Year_ID:'AY-1',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
+  const terms=[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'},{Term_ID:'TERM-2',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2027-01-05',End_Date:'2027-04-15'}];
+  const classes=[{Class_ID:'CLS-1',Class_Status:'ACTIVE'}];
+  const subjects=[{Subject_ID:'SCI',Subject_Status:'ACTIVE'},{Subject_ID:'HIST',Subject_Status:'ACTIVE'}];
+  const offerings=[{Class_ID:'CLS-1',Subject_ID:'SCI',Academic_Year_ID:'AY-1',Status:'ACTIVE'}];
+  const assignments=[
+    {Assignment_ID:'A-SCI',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'SCI',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE'},
+    {Assignment_ID:'A-CLASS',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE'}
+  ];
+  context.staffReadRows_=(spreadsheet,name,schoolId)=>name==='Staff'?[staff]:[];
+  context.readAcademicRows_=(spreadsheet,name)=>({Academic_Years:years,Academic_Terms:terms,Classes:classes,Subjects:subjects,Class_Subjects:offerings,Teacher_Assignments:assignments}[name]||[]);
+  const params={teacherId:'TCH-1',classId:'CLS-1',subjectId:'SCI',academicYearId:'AY-1',termId:'TERM-1',accessDate:'2026-11-01'};
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,params).assignment.Assignment_ID,'A-SCI');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,classId:'CLS-2'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'HIST'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,accessDate:'2027-01-05'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,termId:'TERM-2',accessDate:'2027-02-01'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','a term-one assignment must not grant access in term two');
+  const classAssignment=assignments.pop();
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','subject teaching alone must not grant class-level access');
+  assignments.push(classAssignment);
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}).assignment.Assignment_ID,'A-CLASS','class-teacher responsibility is a separate class-level permission');
+  assignments[0].Assignment_Status='SUSPENDED';
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','suspended assignments must not grant access');
+  assignments[0].Assignment_Status='ACTIVE';
+  assignments[0].Assignment_Type='ROTATIONAL_TEACHER';
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,params).assignment.Assignment_ID,'A-SCI','rotational teachers receive only the explicitly assigned subject scope');
+  assignments[0].Assignment_Type='SUBJECT_TEACHER';
+  staff={...staff,Staff_Status:'ON_LEAVE'};
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
+});
+
+test('staff assignment service requires active class-subject offerings and supports term scope',()=>{
+  assert.match(source,/function createSchoolStaffAssignments_/);
+  assert.match(source,/readAcademicRows_\(context\.spreadsheet, 'Class_Subjects', context\.schoolId\)/);
+  assert.match(source,/SUBJECT_NOT_OFFERED/);
+  assert.match(source,/Term_ID: termId/);
+  assert.match(source,/function staffAssignmentConflicts_/);
+  assert.match(source,/complete batch is validated before the first workbook write/);
+});
+
+test('returning from leave does not restore a class-teacher allocation that conflicts with a replacement teacher',()=>{
+  const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Term_ID'];
+  const rows=[headers,['A1','SCH-1','STAFF-1','CLASS-1','','CLASS_TEACHER','AY-1','2026-09-01','','SUSPENDED','','','']];
+  const sheetRows=rows.map(row=>row.slice());
+  const sheet={getLastRow:()=>sheetRows.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>sheetRows.map(row=>row.slice())}),getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(values)=>{sheetRows[row-1]=values[0].slice();}})};
+  const contextData={schoolId:'SCH-1',spreadsheet:{getSheetByName:()=>sheet}};
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Teacher_Assignments'?
+    [{Assignment_ID:'A1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'SUSPENDED',Term_ID:''},{Assignment_ID:'A2',Teacher_ID:'STAFF-2',Class_ID:'CLASS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-10-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''}]:
+    name==='Academic_Years'?[{Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31'}]:[];
+  const snapshots=context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ON_LEAVE','ACTIVE','2026-12-25');
+  assert.equal(sheetRows[1][9],'SUSPENDED');
+  assert.equal(snapshots.length,0);
+  assert.equal(snapshots.restorationConflicts.length,1);
+});
+
+
+test('rotational teaching uses the same exact subject scope and conflict protections',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const rotational={Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Subject_ID:'SCI',Assignment_Type:'ROTATIONAL_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
+  const other={...rotational,Teacher_ID:'STAFF-2',Assignment_Type:'SUBJECT_TEACHER'};
+  assert.equal(context.staffAssignmentConflicts_(rotational,other,year,null),true);
+  assert.equal(context.staffAssignmentConflicts_({...rotational,Shared_Group_ID:'G1'},{...other,Shared_Group_ID:'G1'},year,null),false);
+  assert.match(source,/ROTATIONAL_TEACHER/);
+});
+test('staff suspension suspends assignments and reactivation restores eligible assignments',()=>{
+  const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Term_ID'];
+  const rows=[headers,['A1','SCH-1','STAFF-1','CLASS-1','SCI','ROTATIONAL_TEACHER','AY-1','2026-09-01','','ACTIVE','','','']];
+  const sheetRows=rows.map(row=>row.slice());
+  const sheet={getLastRow:()=>sheetRows.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>sheetRows.map(row=>row.slice())}),getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(values)=>{sheetRows[row-1]=values[0].slice();}})};
+  const data={schoolId:'SCH-1',spreadsheet:{getSheetByName:()=>sheet}};
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Teacher_Assignments'?
+    [{Assignment_ID:'A1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-1',Subject_ID:'SCI',Assignment_Type:'ROTATIONAL_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''}]:
+    name==='Academic_Years'?[{Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31'}]:[];
+  context.staffAdjustAssignmentsForStatus_(data,'STAFF-1','ACTIVE','SUSPENDED','2026-12-25');
+  assert.equal(sheetRows[1][9],'SUSPENDED');
+  context.staffAdjustAssignmentsForStatus_(data,'STAFF-1','SUSPENDED','ACTIVE','2026-12-26');
+  assert.equal(sheetRows[1][9],'ACTIVE');
+});
+
+
+test('staff service contains no destructive staff deletion operation',()=>{
+  assert.doesNotMatch(source,/deleteSchoolStaff_|staffDeleteRowsById_|getSchoolStaffAccountLink_/);
+});
+
+test('staff assignment and teacher access share multi-level subject applicability',()=>{
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','CRECHE'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','NURSERY'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','KINDERGARTEN'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','PRIMARY'),false);
+  assert.equal(context.staffSubjectAppliesToClass_('GENERAL','JHS'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('PRIMARY','JHS'),false);
+});

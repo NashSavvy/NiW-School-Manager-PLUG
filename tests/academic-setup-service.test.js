@@ -49,10 +49,14 @@ function makeContext() {
       'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status',
       'Created_At', 'Updated_At'
     ]),
+    Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At','Applicable_Education_Levels']),
+    Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status']),
     Classes: makeSheet([
       'Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level',
       'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'
     ]),
+    Teacher_Assignments: makeSheet(['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status']),
+    Learners: makeSheet(['Learner_ID','School_ID','Current_Class_ID','Learner_Status']),
     School_Audit_Logs: makeSheet([
       'Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type',
       'Entity_ID', 'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID'
@@ -242,41 +246,43 @@ test('rejects a client-supplied different School_ID and isolates listed rows', (
 });
 
 
-test('permanently deletes the class row from its school workbook and records the deletion', () => {
+test('archives a class without deleting its permanent row or identifier', () => {
   const { context, sheets, schoolId } = makeContext();
   const created = vm.runInContext(
     "createSchoolClass_({schoolClass:{code:'BASIC-2',name:'Basic 2',educationLevel:'PRIMARY',gradeOrder:2}})",
     context
   );
   const result = vm.runInContext(
-    "deleteSchoolClass_({classId:'" + created.Class_ID + "',schoolId:'" + schoolId + "'})",
+    "updateSchoolClassStatus_({classId:'" + created.Class_ID + "',status:'INACTIVE',schoolId:'" + schoolId + "'})",
     context
   );
-  assert.equal(result.deleted, true);
-  assert.equal(sheets.Classes.values.length, 1);
-  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'DELETE_CLASS');
-  assert.equal(sheets.School_Audit_Logs.values.at(-1)[6], created.Class_ID);
-  assert.match(sheets.School_Audit_Logs.values.at(-1)[8], /permanently removed/);
+  assert.equal(result.archived, true);
+  assert.equal(result.status, 'INACTIVE');
+  assert.equal(sheets.Classes.values.length, 2);
+  assert.equal(sheets.Classes.values[1][0], created.Class_ID);
+  assert.equal(sheets.Classes.values[1][8], 'INACTIVE');
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'ARCHIVE_CLASS');
   const workspace = vm.runInContext("getSchoolAcademicWorkspace_({schoolId:'" + schoolId + "'})", context);
-  assert.equal(workspace.classes.length, 0);
+  assert.equal(workspace.classes.length, 1);
   assert.equal(workspace.activeClasses.length, 0);
 });
 
-test('class deletion cannot remove a class belonging to another school', () => {
+test('class lifecycle cannot change a class belonging to another school', () => {
   const { context, sheets } = makeContext();
   sheets.Classes.values.push(
     ['CLASS-OTHER', 'SCH-000002', 'BASIC-4', 'Basic 4', 'PRIMARY', 4, '', 30, 'ACTIVE', '', '']
   );
   assert.throws(
-    () => vm.runInContext("deleteSchoolClass_({classId:'CLASS-OTHER'})", context),
+    () => vm.runInContext("updateSchoolClassStatus_({classId:'CLASS-OTHER',status:'INACTIVE'})", context),
     /could not be found/i
   );
   assert.equal(sheets.Classes.values.length, 2);
   assert.equal(sheets.Classes.values[1][0], 'CLASS-OTHER');
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
   assert.equal(sheets.School_Audit_Logs.values.length, 1);
 });
 
-test('class row is restored when its deletion audit entry cannot be written', () => {
+test('class status is restored when its audit entry cannot be written', () => {
   const { context, sheets } = makeContext();
   const created = vm.runInContext(
     "createSchoolClass_({schoolClass:{code:'BASIC-5',name:'Basic 5',educationLevel:'PRIMARY'}})",
@@ -284,9 +290,212 @@ test('class row is restored when its deletion audit entry cannot be written', ()
   );
   sheets.School_Audit_Logs.appendRow = () => { throw new Error('Audit store unavailable'); };
   assert.throws(
-    () => vm.runInContext("deleteSchoolClass_({classId:'" + created.Class_ID + "'})", context),
+    () => vm.runInContext("updateSchoolClassStatus_({classId:'" + created.Class_ID + "',status:'INACTIVE'})", context),
     /Audit store unavailable/
   );
   assert.equal(sheets.Classes.values.length, 2);
   assert.equal(sheets.Classes.values[1][0], created.Class_ID);
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
+});
+
+test('creates a subject catalogue record with controlled education level and category',()=>{
+  const {context,sheets,schoolId}=makeContext();
+  const created=vm.runInContext("createSchoolSubject_({subject:{name:'Science',code:'SCI',educationLevel:'PRIMARY',category:'CORE',displayOrder:1}})",context);
+  assert.equal(created.School_ID,schoolId);
+  assert.equal(created.Subject_Name,'Science');
+  assert.equal(sheets.Subjects.values.length,2);
+  assert.equal(sheets.School_Audit_Logs.values.length,2);
+  assert.throws(()=>vm.runInContext("createSchoolSubject_({subject:{name:'Science',code:'SCI',educationLevel:'PRIMARY',category:'CORE'}})",context),/code already exists/i);
+});
+test('class-subject offering requires active same-level class, subject and academic year',()=>{
+  const {context,sheets,schoolId}=makeContext();
+  sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
+  sheets.Classes.appendRow(['CLASS-1',schoolId,'B4','Basic 4','PRIMARY',4,'','', 'ACTIVE','','']);
+  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','PRIMARY','CORE',1,'ACTIVE','','','PRIMARY']);
+  const created=vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',isCompulsory:true})",context);
+  assert.equal(created.Class_ID,'CLASS-1');
+  assert.equal(created.Subject_ID,'SUB-1');
+  assert.equal(sheets.Class_Subjects.values.length,2);
+  assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/already offered/i);
+});
+test('class-subject offering rejects an education-level mismatch',()=>{
+  const {context,sheets,schoolId}=makeContext();
+  sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
+  sheets.Classes.appendRow(['CLASS-1',schoolId,'B4','Basic 4','PRIMARY',4,'','', 'ACTIVE','','']);
+  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','JHS','CORE',1,'ACTIVE','','','JHS']);
+  assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/education level/i);
+});
+
+test('one subject can apply to Creche, Nursery and Kindergarten without duplicate subject records', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-C', schoolId, 'CRECHE', 'Creche', 'CRECHE', 1, '', '', 'ACTIVE', '', '']);
+  sheets.Classes.appendRow(['CLASS-N', schoolId, 'NUR1', 'Nursery 1', 'NURSERY', 2, '', '', 'ACTIVE', '', '']);
+  sheets.Classes.appendRow(['CLASS-K', schoolId, 'KG1', 'KG 1', 'KINDERGARTEN', 3, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE','NURSERY','KINDERGARTEN'],category:'CORE',displayOrder:1}})",
+    context
+  );
+  assert.equal(subject.Education_Level, 'CRECHE');
+  assert.equal(subject.Applicable_Education_Levels, 'CRECHE,NURSERY,KINDERGARTEN');
+  for (const classId of ['CLASS-C', 'CLASS-N', 'CLASS-K']) {
+    const offering = vm.runInContext(
+      "createSchoolClassSubject_({classId:'" + classId + "',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})",
+      context
+    );
+    assert.equal(offering.Subject_ID, subject.Subject_ID);
+  }
+  sheets.Classes.appendRow(['CLASS-P', schoolId, 'B1', 'Basic 1', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  assert.throws(
+    () => vm.runInContext("createSchoolClassSubject_({classId:'CLASS-P',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})", context),
+    /configured for the selected class level/i
+  );
+  assert.equal(sheets.Subjects.values.length, 2);
+  assert.throws(
+    () => vm.runInContext("createSchoolSubject_({subject:{name:'Penmanship',code:'PEN2',educationLevels:['NURSERY'],category:'CORE'}})", context),
+    /already exists/i
+  );
+  assert.throws(
+    () => vm.runInContext("createSchoolSubject_({subject:{name:'Penmanship',code:'PEN3',educationLevels:['GENERAL'],category:'CORE'}})", context),
+    /already exists/i
+  );
+});
+
+test('legacy single-level and GENERAL subject records remain compatible', () => {
+  const { context } = makeContext();
+  assert.equal(vm.runInContext("academicSubjectAppliesToClass_('PRIMARY','PRIMARY')", context), true);
+  assert.equal(vm.runInContext("academicSubjectAppliesToClass_('GENERAL','JHS')", context), true);
+  assert.equal(vm.runInContext("academicSubjectAppliesToClass_('JHS','PRIMARY')", context), false);
+});
+
+test('class archive is blocked while active teaching assignments or current learners depend on it', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-6',name:'Basic 6',educationLevel:'PRIMARY'}})",
+    context
+  );
+  sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', created.Class_ID, 'SUB-1', 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolClassStatus_({classId:'" + created.Class_ID + "',status:'INACTIVE'})", context),
+    /active or suspended teaching assignment/i
+  );
+  sheets.Teacher_Assignments.values.pop();
+  sheets.Learners.appendRow(['LRN-1', schoolId, created.Class_ID, 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolClassStatus_({classId:'" + created.Class_ID + "',status:'INACTIVE'})", context),
+    /currently placed learner/i
+  );
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
+});
+
+test('class-subject offering cannot be deactivated while active or suspended teacher assignments depend on it', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '', 'PRIMARY']);
+  const offering = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})", context);
+  sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', 'CLASS-1', 'SUB-1', 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolClassSubjectStatus_({classSubjectId:'" + offering.Class_Subject_ID + "',status:'INACTIVE'})", context),
+    /active or suspended teaching assignment/i
+  );
+  assert.equal(sheets.Class_Subjects.values[1][6], 'ACTIVE');
+});
+
+test('class archive is blocked until active class-subject offerings are deactivated', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-7',name:'Basic 7',educationLevel:'PRIMARY'}})",
+    context
+  );
+  sheets.Class_Subjects.appendRow(['CSO-1', schoolId, created.Class_ID, 'SUB-1', 'AY-1', true, 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolClassStatus_({classId:'" + created.Class_ID + "',status:'INACTIVE'})", context),
+    /active class-subject offering/i
+  );
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
+});
+
+test('reactivating a class-subject offering preserves its original permanent ID', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '', 'PRIMARY']);
+  const first = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})", context);
+  vm.runInContext("updateSchoolClassSubjectStatus_({classSubjectId:'" + first.Class_Subject_ID + "',status:'INACTIVE'})", context);
+  const restored = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',isCompulsory:true})", context);
+  assert.equal(restored.Class_Subject_ID, first.Class_Subject_ID);
+  assert.equal(restored.Status, 'ACTIVE');
+  assert.equal(restored.Is_Compulsory, true);
+  assert.equal(sheets.Class_Subjects.values.length, 2);
+});
+
+test('subject updates preserve the permanent Subject_ID while expanding applicable levels', () => {
+  const { context, sheets } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE'],category:'CORE',displayOrder:1}})",
+    context
+  );
+  const updated = vm.runInContext(
+    "updateSchoolSubject_({subjectId:'" + created.Subject_ID + "',subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE','NURSERY','KINDERGARTEN'],category:'CORE',displayOrder:1}})",
+    context
+  );
+  assert.equal(updated.Subject_ID, created.Subject_ID);
+  assert.equal(updated.Education_Level, 'CRECHE');
+  assert.equal(updated.Applicable_Education_Levels, 'CRECHE,NURSERY,KINDERGARTEN');
+  assert.equal(sheets.Subjects.values.length, 2);
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'UPDATE_SUBJECT');
+});
+
+test('subject update is blocked if revised applicability would invalidate an active class offering', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-N', schoolId, 'NUR1', 'Nursery 1', 'NURSERY', 2, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Numeracy',code:'NUM',educationLevels:['CRECHE','NURSERY'],category:'CORE'}})",
+    context
+  );
+  vm.runInContext("createSchoolClassSubject_({classId:'CLASS-N',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})", context);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubject_({subjectId:'" + subject.Subject_ID + "',subject:{name:'Numeracy',code:'NUM',educationLevels:['CRECHE'],category:'CORE'}})", context),
+    /active class-subject offerings/i
+  );
+  assert.equal(sheets.Subjects.values[1][10], 'CRECHE,NURSERY');
+});
+
+test('subject update is blocked if revised applicability would invalidate active teaching assignments', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Classes.appendRow(['CLASS-C', schoolId, 'CRECHE', 'Creche', 'CRECHE', 1, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE'],category:'CORE'}})",
+    context
+  );
+  sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', 'CLASS-C', subject.Subject_ID, 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubject_({subjectId:'" + subject.Subject_ID + "',subject:{name:'Penmanship',code:'PEN',educationLevels:['PRIMARY'],category:'CORE'}})", context),
+    /active or suspended teaching assignments/i
+  );
+  assert.equal(sheets.Subjects.values[1][10], 'CRECHE');
+});
+
+test('subject deactivation is blocked until active offerings and teaching assignments are resolved', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext("createSchoolSubject_({subject:{name:'Science',code:'SCI',educationLevels:['PRIMARY'],category:'CORE'}})", context);
+  const offering = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})", context);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubjectStatus_({subjectId:'" + subject.Subject_ID + "',status:'INACTIVE'})", context),
+    /active class-subject offering/i
+  );
+  vm.runInContext("updateSchoolClassSubjectStatus_({classSubjectId:'" + offering.Class_Subject_ID + "',status:'INACTIVE'})", context);
+  sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', 'CLASS-1', subject.Subject_ID, 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubjectStatus_({subjectId:'" + subject.Subject_ID + "',status:'INACTIVE'})", context),
+    /active or suspended teaching assignment/i
+  );
+  sheets.Teacher_Assignments.values.pop();
+  const inactive = vm.runInContext("updateSchoolSubjectStatus_({subjectId:'" + subject.Subject_ID + "',status:'INACTIVE'})", context);
+  assert.equal(inactive.Subject_Status, 'INACTIVE');
+  assert.equal(sheets.Subjects.values[1][7], 'INACTIVE');
 });

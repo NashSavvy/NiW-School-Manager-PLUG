@@ -41,13 +41,24 @@ function doGet() {
       'createSchoolAcademicTerm',
       'setSchoolCurrentAcademicPeriod',
       'createSchoolClass',
-      'deleteSchoolClass',
+      'updateSchoolClassStatus',
+      'createSchoolSubject',
+      'updateSchoolSubject',
+      'updateSchoolSubjectStatus',
+      'createSchoolClassSubject',
+      'updateSchoolClassSubjectStatus',
       'revokeSchoolAdminInvitation',
       'getSchoolLearnerWorkspace',
       'createSchoolLearner',
       'updateSchoolLearner',
       'previewSchoolLearnerImport',
       'commitSchoolLearnerImport',
+      'getSchoolStaffWorkspace',
+      'createSchoolStaff',
+      'updateSchoolStaff',
+      'updateSchoolStaffStatus',
+      'createSchoolStaffAssignments',
+      'endSchoolStaffAssignment',
     ],
   });
 }
@@ -133,8 +144,23 @@ function doPost(event) {
         case 'createSchoolClass':
           data = createSchoolClass_(params);
           break;
-        case 'deleteSchoolClass':
-          data = deleteSchoolClass_(params);
+        case 'updateSchoolClassStatus':
+          data = updateSchoolClassStatus_(params);
+          break;
+        case 'createSchoolSubject':
+          data = createSchoolSubject_(params);
+          break;
+        case 'updateSchoolSubject':
+          data = updateSchoolSubject_(params);
+          break;
+        case 'updateSchoolSubjectStatus':
+          data = updateSchoolSubjectStatus_(params);
+          break;
+        case 'createSchoolClassSubject':
+          data = createSchoolClassSubject_(params);
+          break;
+        case 'updateSchoolClassSubjectStatus':
+          data = updateSchoolClassSubjectStatus_(params);
           break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
@@ -154,6 +180,27 @@ function doPost(event) {
         case 'commitSchoolLearnerImport':
           data = commitSchoolLearnerImport_(params);
           break;
+        case 'getSchoolStaffWorkspace':
+          data = getSchoolStaffWorkspace_(params);
+          break;
+        case 'createSchoolStaff':
+          data = createSchoolStaff_(params);
+          break;
+        case 'updateSchoolStaff':
+          data = updateSchoolStaff_(params);
+          break;
+        case 'updateSchoolStaffStatus':
+          data = updateSchoolStaffStatus_(params);
+          break;
+
+        case 'createSchoolStaffAssignments':
+          data = createSchoolStaffAssignments_(params);
+          break;
+        case 'endSchoolStaffAssignment':
+          data = endSchoolStaffAssignment_(params);
+          break;
+
+
         default:
           throw apiError_(
             'ACTION_NOT_IMPLEMENTED',

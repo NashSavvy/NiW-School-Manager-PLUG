@@ -95,11 +95,67 @@ module.exports = async function schoolAdminAction(req,res){
         params: (body) => ({ schoolClass: body.schoolClass || {} })
       },
       'class-status': {
-        method: 'DELETE',
-        scriptAction: 'deleteSchoolClass',
-        params: (body) => ({ classId: body.classId })
+        method: 'PATCH',
+        scriptAction: 'updateSchoolClassStatus',
+        params: (body) => ({ classId: body.classId, status: body.status })
+      },
+      'subjects': {
+        method: 'POST',
+        scriptAction: 'createSchoolSubject',
+        params: (body) => ({ subject: body.subject || {} })
+      },
+      'subject': {
+        method: 'PATCH',
+        scriptAction: 'updateSchoolSubject',
+        params: (body) => ({ subjectId: body.subjectId, subject: body.subject || {} })
+      },
+      'subject-status': {
+        method: 'PATCH',
+        scriptAction: 'updateSchoolSubjectStatus',
+        params: (body) => ({ subjectId: body.subjectId, status: body.status })
+      },
+      'class-subjects': {
+        method: 'POST',
+        scriptAction: 'createSchoolClassSubject',
+        params: (body) => ({ classId: body.classId, subjectId: body.subjectId, academicYearId: body.academicYearId, isCompulsory: body.isCompulsory === true })
+      },
+      'class-subject-status': {
+        method: 'PATCH',
+        scriptAction: 'updateSchoolClassSubjectStatus',
+        params: (body) => ({ classSubjectId: body.classSubjectId, status: body.status })
+      },
+      'academic-teaching': {
+        method: 'GET',
+        scriptAction: 'getSchoolStaffWorkspace',
+        params: () => ({})
+      },
+      'academic-assignments': {
+        method: 'POST',
+        scriptAction: 'createSchoolStaffAssignments',
+        params: (body) => ({ staffId: body.staffId, assignments: body.assignments || [] })
+      },
+      'academic-assignment-status': {
+        method: 'PATCH',
+        scriptAction: 'endSchoolStaffAssignment',
+        params: (body) => ({ assignmentId: body.assignmentId, endDate: body.endDate })
       }
     };
+
+    const staffRoutes = {
+      staff: { method: 'GET', scriptAction: 'getSchoolStaffWorkspace', params: () => ({}) },
+      'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
+      'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
+      'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
+    };
+    const staffRoute = staffRoutes[action];
+    if (staffRoute) {
+      if (req.method !== staffRoute.method) { res.setHeader('Allow', staffRoute.method); return res.status(405).json({ ok:false, message:'Method not allowed.' }); }
+      if (staffRoute.method !== 'GET') assertSchoolCsrf(req);
+      const user = await verifySchoolSession(req);
+      const input = staffRoute.params(req.body || {});
+      const data = await callCentralAppsScript(staffRoute.scriptAction, Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId }), systemActor());
+      return res.status(staffRoute.method === 'POST' ? 201 : 200).json({ok:true,data});
+    }
 
     const learnerRoutes = {
       learners: { method: 'GET', scriptAction: 'getSchoolLearnerWorkspace', params: () => ({}) },
