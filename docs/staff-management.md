@@ -21,7 +21,12 @@ The Academics module maintains:
 
 A subject must be actively offered to a class in `Class_Subjects` before a teacher can be allocated to teach it. Subject education level must match the class level unless the subject is explicitly general.
 
-NaCCA curriculum alignment is applied through the school subject catalogue and class-offering map rather than a hard-coded list in Staff. NaCCA publishes separate curriculum phases for KG1–KG2, Basic 1–3, Basic 4–6 and JHS 1–3. The official Standards-Based Curriculum resources cover the KG and primary learning areas, while the JHS Common Core Programme identifies nine learning areas. The school must configure the applicable subject records and class offerings for its adopted curriculum; the Staff form displays only those active offerings. Creche and Nursery are school-defined early-years classes rather than separate NaCCA curriculum phases.
+The Staff allocation controls recognise the school's prescribed subject set by class phase and intersect it with active `Subjects` and `Class_Subjects`. This keeps the requested curriculum visible without creating duplicate subject records or bypassing the Academics catalogue. The prescribed subject set is:
+- Preschool (Creche, Nursery and KG): Penmanship; Numeracy; Language and Literacy; Our World & Our People; Creative Arts.
+- Primary (Basic 1–6): Mathematics; English Language; Science; Religious & Moral Education; History; Computing; Our World & Our People; Creative Arts; Ghanaian Language; French; Physical Education.
+- JHS (JHS 1–3): Mathematics; English Language; Science; Social Studies; Religious & Moral Education; Computing; Creative Arts & Design; Career Technology; Ghanaian Language; French; Physical Education.
+
+The school must ensure these subject records are present and actively offered to the relevant classes in Academics. Staff Management only allows allocation against the matching active class/year offerings. Creche and Nursery remain within the school's Preschool phase for this allocation experience.
 
 The existing `Teacher_Assignments` table remains the canonical teaching allocation ledger:
 - `CLASS_TEACHER` has a blank Subject_ID and grants class responsibility only.
@@ -38,7 +43,7 @@ Schema v1.4.1 appends `Term_ID` and `Shared_Group_ID` to the existing assignment
 
 ## UI and reliability
 
-Add Staff and Manage Staff open substantial overlays over the register. Teaching allocations use academic-year selection, exclusive All Terms or specific term checkboxes, responsibility checkboxes, multi-class checkboxes and subject checkboxes filtered by active class/year offerings. The register provides search, All Classes, All Categories and All Status filters. Action feedback is shown beside the control that initiated the operation.
+Add Staff and Manage Staff open substantial overlays over the register. Role/designation, department, highest qualification, professional qualification and specialisation use controlled dropdowns with an optional Other text entry. Teaching allocations use academic-year selection, a single All Terms / First Term / Second Term / Third Term scope dropdown, responsibility checkboxes, multi-class checkboxes and subject checkboxes filtered by both the prescribed class-phase subject set and active class/year offerings. The class-centred overview provides Academic Year (defaulting to the current year), Term Scope and Class dropdowns. It lists assigned subjects and teachers separately from unassigned subjects; each unassigned subject has an Allocate Teacher action, while assigned items show a non-interactive green Allocated state. The register provides search, All Classes, All Categories and All Status filters. Action feedback is shown beside the control that initiated the operation.
 
 Every mutation displays processing feedback at its initiating action. Staff can be marked Active, On Leave, Suspended or Inactive; suspension and leave suspend active assignments, while inactive ends them. Batch allocations are validated completely before any write. A success check is shown only after the server response succeeds and a fresh workspace read confirms every saved assignment. Failed batches retain their draft rows for correction.
 
