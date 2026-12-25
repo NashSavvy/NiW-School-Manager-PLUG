@@ -143,12 +143,12 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Subject_Code",
     "Subject_Name",
     "Education_Level",
-    "Applicable_Education_Levels",
     "Subject_Category",
     "Display_Order",
     "Subject_Status",
     "Created_At",
-    "Updated_At"
+    "Updated_At",
+    "Applicable_Education_Levels"
   ],
   "Class_Subjects": [
     "Class_Subject_ID",
