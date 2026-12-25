@@ -60,3 +60,22 @@ Use the existing NiW workspace CSS, font family, colour variables, button/form/t
 ## Verification note
 
 This audit is based on source inspection of the feature branch. It does not certify runtime behaviour or workbook contents. Automated tests and TEST-environment verification remain required after each implementation slice.
+
+
+## Implementation record (feature branch)
+
+- Subject applicability is stored in the additive `Subjects.Applicable_Education_Levels` column. The legacy `Education_Level` field remains a single level for compatibility. The workbook schema and contract are versioned at `1.4.2`; the new column is appended after the existing subject headers so the current header migration can add it without reordering legacy columns.
+- Academics now supports selecting multiple applicable levels for one subject, and class offering filters use the explicit applicability field with a legacy fallback.
+- Class-subject activation is class-centred and supports bulk activation. Previously deactivated offerings are reactivated using their original `Class_Subject_ID`; they are not recreated as duplicate rows. Each offering is individually validated and audited. Partial batch completion is surfaced to the administrator for safe retry.
+- Class and offering lifecycle changes are status transitions with audit records. Class archiving is blocked while active offerings, active/suspended teaching assignments, or current learner placements depend on the class. Offering deactivation is blocked while active/suspended assignments depend on it. Reactivation revalidates the class, subject, year, applicability and duplicate constraints.
+- Teaching allocation creation and ending are exposed through Academics routes and UI, reusing the existing assignment service and IDs. Staff Management displays the linked assignments read-only. Legacy teacher IDs are resolved back to permanent staff profiles for display.
+- Staff Management no longer exposes allocation write endpoints or permanent staff deletion through the workspace API. Staff lifecycle is managed through status transitions, preserving staff, teacher, assignment and history records.
+- Academics appears before Staff in the existing workspace navigation. New controls use the existing workspace CSS, Source Sans 3 inheritance, original dark/green/off-white palette, and compact label sizing.
+
+## Remaining verification
+
+- Complete CI API/security tests, frontend type-check and production build on the latest feature-branch commit.
+- Review the final branch diff for accidental unrelated changes.
+- Verify the schema 1.4.2 additive migration against a copy of a TEST workbook before asking the user to paste the updated Apps Script files into the live project.
+- Perform authenticated Preview UI checks for subject applicability, bulk offering activation/reactivation, assignment create/end, read-only Staff allocation display, class archive protections and navigation.
+- No TEST deployment, Production deployment or PR merge is authorized by this implementation record.
