@@ -985,6 +985,12 @@
 }
 
 
+.academic-inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
 .academic-allocation-actions {
   display: flex;
   flex-wrap: wrap;
