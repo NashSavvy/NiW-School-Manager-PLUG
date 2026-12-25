@@ -132,6 +132,39 @@ module.exports = async function schoolAdminAction(req,res){
       if (staffRoute.method !== 'GET') assertSchoolCsrf(req);
       const user = await verifySchoolSession(req);
       const input = staffRoute.params(req.body || {});
+      if (action === 'staff-delete') {
+        const trustedParams = Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId });
+        const link = await callCentralAppsScript('getSchoolStaffAccountLink', trustedParams, systemActor());
+        const auth = link.firebaseUid ? getFirebaseAdminAuth() : null;
+        let disabledUid = '';
+        if (auth && link.firebaseUid) {
+          await auth.updateUser(link.firebaseUid, { disabled: true });
+          disabledUid = link.firebaseUid;
+        }
+        try {
+          const data = await callCentralAppsScript('deleteSchoolStaff', trustedParams, systemActor());
+          let authRevocationStatus = 'NOT_LINKED';
+          if (auth && disabledUid) {
+            try {
+              await auth.deleteUser(disabledUid);
+              authRevocationStatus = 'REVOKED';
+            } catch (authError) {
+              if (authError && authError.code === 'auth/user-not-found') authRevocationStatus = 'REVOKED';
+              else authRevocationStatus = 'DISABLED_PENDING_DELETE';
+            }
+          }
+          data.authRevocationStatus = authRevocationStatus;
+          return res.status(200).json({ok:true,data});
+        } catch (deleteError) {
+          if (auth && disabledUid) {
+            try { await auth.updateUser(disabledUid, { disabled: false }); }
+            catch (restoreError) {
+              deleteError.message = 'Staff workbook deletion failed and the linked login could not be automatically re-enabled. Contact NiW support before restoring access.';
+            }
+          }
+          throw deleteError;
+        }
+      }
       const data = await callCentralAppsScript(staffRoute.scriptAction, Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId }), systemActor());
       return res.status(staffRoute.method === 'POST' ? 201 : 200).json({ok:true,data});
     }
