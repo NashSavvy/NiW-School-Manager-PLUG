@@ -21,7 +21,7 @@ type ClassAssignmentDraft = {classId:string;staffId:string;assignmentType:'CLASS
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
 type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Created_At:string};
 type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string};
-type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'};
+type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
 const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:''};
 function csrf(){const item=document.cookie.split('; ').find(x=>x.startsWith('niw_school_csrf='));return item?decodeURIComponent(item.split('=').slice(1).join('=')):'';}
 async function staffApi(url:string,method='GET',body?:Record<string,unknown>){
@@ -113,7 +113,7 @@ export default function StaffManagementPanel(){
       const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE');
       const subjectRows=offered.map(item=>{
         const subject=subjects.find(x=>x.Subject_ID===item.Subject_ID);
-        const assigned=classAssignments.filter(a=>a.Assignment_Type==='SUBJECT_TEACHER'&&a.Subject_ID===item.Subject_ID).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
+        const assigned=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID===item.Subject_ID).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
         return {id:item.Class_Subject_ID,name:subject?.Subject_Name||item.Subject_Name||item.Subject_ID,teachers:assigned};
       });
       return {id:cls.Class_ID,name:cls.Class_Name,classTeachers,subjects:subjectRows,unassigned:subjectRows.filter(x=>!x.teachers.length).map(x=>x.name)};
@@ -147,7 +147,7 @@ export default function StaffManagementPanel(){
     event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:createdStaffId?'Completing teaching allocations…':'Saving staff profile and generating its permanent Staff ID…'});
     try{
       let id=createdStaffId;
-      if(!id){const created=await staffApi('/api/school-admin/staff-register','POST',{staff:form}) as StaffRecord;id=created.Staff_ID;setCreatedStaffId(id);}
+      if(!id){const created=await staffApi('/api/school-admin/staff-register','POST',{staff:form}) as StaffRecord;id=created.Staff_ID;setCreatedStaffId(id);}else{await staffApi('/api/school-admin/staff-profile','PATCH',{staffId:id,staff:form});}
       const rows=form.category==='TEACHING'?buildAllocationPayload():[];
       if(rows.length>60)throw new Error('This setup creates more than 60 allocations. The staff profile is saved as '+id+'; reduce the batch and complete allocations from Manage.');
       if(rows.length){setFeedback({kind:'processing',scope:'register',message:'Profile saved. Saving '+rows.length+' explicit teaching allocation(s)…'});await staffApi('/api/school-admin/staff-assignments','POST',{staffId:id,assignments:rows});}
