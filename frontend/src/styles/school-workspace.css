@@ -1,6 +1,6 @@
 /* School administrator workspace dashboard. */
 .school-sidebar-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.school-sidebar-nav { display: flex; flex-direction: column; min-width: 0; }
+.school-sidebar-nav { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .school-mobile-menu-toggle { display: none; }
 
 .school-shell {
