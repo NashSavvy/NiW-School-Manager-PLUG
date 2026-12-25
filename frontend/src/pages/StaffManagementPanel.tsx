@@ -160,7 +160,7 @@ export default function StaffManagementPanel(){
     return rows;
   }
   function openAddForm(){setForm(emptyForm);setCreatedStaffId('');setAllocationSetup(defaultAllocationSetup());setShowForm(true);setFeedback(null);}
-  function openAddStaffForClassAllocation(){if(!classAssignmentDraft)return;const pending=classAssignmentDraft;const setup=defaultAllocationSetup();setForm(emptyForm);setCreatedStaffId('');setAllocationSetup({...setup,classIds:[pending.classId],responsibilities:[pending.assignmentType==='CLASS_TEACHER'?'CLASS_TEACHER':'SUBJECT_TEACHER'],subjectIdsByClass:pending.subjectId?{[pending.classId]:[pending.subjectId]}:{}});setClassAssignmentDraft(null);setShowForm(true);setFeedback(null);}
+  function openAddStaffForClassAllocation(){if(!classAssignmentDraft)return;const pending=classAssignmentDraft;const setup=defaultAllocationSetup();setForm(emptyForm);setCreatedStaffId('');setAllocationSetup({...setup,academicYearId:allocationYear||setup.academicYearId,termIds:[allocationTerm],classIds:[pending.classId],responsibilities:[pending.assignmentType==='CLASS_TEACHER'?'CLASS_TEACHER':'SUBJECT_TEACHER'],subjectIdsByClass:pending.subjectId?{[pending.classId]:[pending.subjectId]}:{}});setClassAssignmentDraft(null);setShowForm(true);setFeedback(null);}
   function closeAddForm(){if(saving)return;setShowForm(false);setCreatedStaffId('');setForm(emptyForm);}
   async function register(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:createdStaffId?'Completing teaching allocations…':'Saving staff profile and generating its permanent Staff ID…'});
