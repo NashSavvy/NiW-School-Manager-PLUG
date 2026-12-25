@@ -270,7 +270,7 @@ function updateSchoolClassStatus_(params) {
         var learners = readAcademicRows_(context.spreadsheet, 'Learners', context.schoolId);
         var placedLearners = learners.filter(function (item) {
           return String(item.Current_Class_ID || '') === classId &&
-            ['ACTIVE','PENDING'].indexOf(String(item.Learner_Status || '').toUpperCase()) >= 0;
+            ['ACTIVE','PENDING','PENDING_PLACEMENT'].indexOf(String(item.Learner_Status || '').toUpperCase()) >= 0;
         });
         if (placedLearners.length) {
           throw apiError_('CLASS_HAS_CURRENT_LEARNERS', 'Move or update the ' + placedLearners.length + ' currently placed learner(s) before archiving this class.');
