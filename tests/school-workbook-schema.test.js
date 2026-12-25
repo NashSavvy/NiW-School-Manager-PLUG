@@ -187,3 +187,11 @@ test('subject lifecycle actions are routed and dispatched only through Academics
   assert.match(service,/SUBJECT_HAS_ACTIVE_ASSIGNMENTS/);
   assert.match(academics,/subject-status/);
 });
+
+test('workspace navigation places Academics before Staff and Staff no longer owns curriculum lists',()=>{
+  const navigation=fs.readFileSync(path.join(root,'frontend/src/components/SchoolWorkspaceNavigation.tsx'),'utf8');
+  const staff=fs.readFileSync(path.join(root,'frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  assert.ok(navigation.indexOf("label: 'Academics'") < navigation.indexOf("label: 'Staff'"));
+  assert.doesNotMatch(staff,/PRESCHOOL_SUBJECTS|PRIMARY_SUBJECTS|JHS_SUBJECTS|curriculumSubjectAllowed/);
+  assert.match(staff,/Teaching allocations · read only/);
+});
