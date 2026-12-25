@@ -109,6 +109,11 @@ module.exports = async function schoolAdminAction(req,res){
         scriptAction: 'updateSchoolSubject',
         params: (body) => ({ subjectId: body.subjectId, subject: body.subject || {} })
       },
+      'subject-status': {
+        method: 'PATCH',
+        scriptAction: 'updateSchoolSubjectStatus',
+        params: (body) => ({ subjectId: body.subjectId, status: body.status })
+      },
       'class-subjects': {
         method: 'POST',
         scriptAction: 'createSchoolClassSubject',
