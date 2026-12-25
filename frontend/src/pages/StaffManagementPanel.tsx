@@ -34,11 +34,11 @@ const PRESCHOOL_SUBJECTS=['Penmanship','Numeracy','Language and Literacy','Our W
 const PRIMARY_SUBJECTS=['Mathematics','English Language','Science','Religious & Moral Education','History','Computing','Our World & Our People','Creative Arts','Ghanaian Language','French','Physical Education'];
 const JHS_SUBJECTS=['Mathematics','English Language','Science','Social Studies','Religious & Moral Education','Computing','Creative Arts & Design','Career Technology','Ghanaian Language','French','Physical Education'];
 function serializeStaffForm(form:FormState){return Object.fromEntries(Object.entries(form).map(([key,value])=>[key,String(value).startsWith('__OTHER__:')?String(value).slice(10):value]));}
-function curriculumLevel(cls:ClassRecord){const value=(cls.Education_Level+' '+cls.Class_Name).toLowerCase();if(/preschool|pre-school|creche|nursery|kindergarten|\bkg\b/.test(value))return 'preschool';if(/jhs|junior high/.test(value))return 'jhs';return 'primary';}
+function curriculumLevel(cls:ClassRecord){const value=(cls.Education_Level+' '+cls.Class_Name).toLowerCase();if(/preschool|pre-school|early childhood|creche|nursery|kindergarten|(^|[^a-z])kg([_ -]?\d)?($|[^a-z])/.test(value))return 'preschool';if(/jhs|junior high/.test(value))return 'jhs';return 'primary';}
 function curriculumSubjectAllowed(cls:ClassRecord,name:string){const level=curriculumLevel(cls);const list=level==='preschool'?PRESCHOOL_SUBJECTS:level==='jhs'?JHS_SUBJECTS:PRIMARY_SUBJECTS;const normalise=(value:string)=>value.toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,' ').trim();return list.some(item=>normalise(item)===normalise(name));}
 function StaffChoiceField({label,value,options,onChange,required=false}:{label:string;value:string;options:string[];onChange:(value:string)=>void;required?:boolean}){
-  const other=value.startsWith('__OTHER__:')||Boolean(value&&!options.includes(value));
-  const otherText=value.startsWith('__OTHER__:')?value.slice(10):other?value:'';
+  const other=value.startsWith('__OTHER__:')||value==='Other'||Boolean(value&&!options.includes(value));
+  const otherText=value.startsWith('__OTHER__:')?value.slice(10):value==='Other'?'':other?value:'';
   return <label>{label}<select required={required&&!other} value={other?'__OTHER__':value} onChange={event=>onChange(event.target.value==='__OTHER__'?'__OTHER__:':event.target.value)}><option value="">Select {label.toLowerCase()}</option>{options.filter(option=>option!=='Other').map(option=><option key={option} value={option}>{option}</option>)}<option value="__OTHER__">Other</option></select>{other&&<input required={required} maxLength={160} value={otherText} placeholder={'Specify '+label.toLowerCase()} aria-label={'Other '+label} onChange={event=>onChange('__OTHER__:'+event.target.value)}/>}</label>;
 }
 function csrf(){const item=document.cookie.split('; ').find(x=>x.startsWith('niw_school_csrf='));return item?decodeURIComponent(item.split('=').slice(1).join('=')):'';}
