@@ -88,7 +88,7 @@ test('staff workbook supports permanent staff profiles, status history and teach
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
-  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
   assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
   assert.doesNotMatch(api, /'staff-delete'\s*:/, 'Staff Management must not expose destructive staff deletion');
   for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
@@ -172,4 +172,18 @@ test('existing subject records can be edited without creating a second catalogue
   const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
   assert.match(code,/case 'updateSchoolSubject'/);
   assert.match(service,/SUBJECT_HAS_INCOMPATIBLE_OFFERINGS/);
+});
+
+test('subject lifecycle actions are routed and dispatched only through Academics',()=>{
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  assert.match(api,/'subject-status':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(api,/scriptAction:\s*'updateSchoolSubjectStatus'/);
+  assert.match(code,/case 'updateSchoolSubjectStatus'/);
+  assert.match(service,/function updateSchoolSubjectStatus_\(params\)/);
+  assert.match(service,/SUBJECT_HAS_ACTIVE_OFFERINGS/);
+  assert.match(service,/SUBJECT_HAS_ACTIVE_ASSIGNMENTS/);
+  assert.match(academics,/subject-status/);
 });
