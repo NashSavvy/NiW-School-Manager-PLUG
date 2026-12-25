@@ -53,7 +53,7 @@ function makeDashboardContext(overrides) {
       []
     ),
     Subjects: makeSheet(
-      ['Subject_ID', 'School_ID', 'Subject_Code', 'Subject_Name', 'Education_Level', 'Subject_Category', 'Display_Order', 'Subject_Status', 'Created_At', 'Updated_At'],
+      ['Subject_ID', 'School_ID', 'Subject_Code', 'Subject_Name', 'Education_Level', 'Subject_Category', 'Display_Order', 'Subject_Status', 'Created_At', 'Updated_At', 'Applicable_Education_Levels'],
       []
     ),
     Class_Subjects: makeSheet(
