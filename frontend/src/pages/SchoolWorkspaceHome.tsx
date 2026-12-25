@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Brand from '../components/Brand';
+import SchoolWorkspaceNavigation from '../components/SchoolWorkspaceNavigation';
 import '../styles/school-workspace.css';
 
 type DashboardActivity = {
@@ -141,53 +141,7 @@ export default function SchoolWorkspaceHome() {
 
   return (
     <div className="school-shell">
-      <aside className="school-sidebar">
-        <div className="school-sidebar-brand">
-          <Brand />
-        </div>
-
-        <div className="school-sidebar-label">WORKSPACE</div>
-        <a className="school-nav-item is-active" href="/school">
-          <span aria-hidden="true">⌂</span>
-          Dashboard
-        </a>
-
-        <div className="school-sidebar-label school-sidebar-label--spaced">SCHOOL MANAGEMENT</div>
-        <a className="school-nav-item" href="/school/learners">
-          <span aria-hidden="true">♧</span>
-          Learners
-        </a>
-        <a className="school-nav-item" href="/school/staff">
-          <span aria-hidden="true">♙</span>
-          Staff
-        </a>
-        <a className="school-nav-item" href="/school/academics">
-          <span aria-hidden="true">▤</span>
-          Academics
-        </a>
-        <a className="school-nav-item" href="/school/attendance">
-          <span aria-hidden="true">◷</span>
-          Attendance
-        </a>
-        <a className="school-nav-item" href="/school/finance">
-          <span aria-hidden="true">₵</span>
-          Fees and Finance
-        </a>
-        <a className="school-nav-item" href="/school/reports">
-          <span aria-hidden="true">▥</span>
-          Reports
-        </a>
-
-        <div className="school-sidebar-footer">
-          <span className="school-user-avatar">
-            {dashboard?.school.administratorEmail.slice(0, 1).toUpperCase() || 'A'}
-          </span>
-          <div className="school-user-details">
-            <strong>{dashboard?.school.administratorEmail || 'School Administrator'}</strong>
-            <small>School Administrator</small>
-          </div>
-        </div>
-      </aside>
+      <SchoolWorkspaceNavigation activePath="/school" administratorEmail={dashboard?.school.administratorEmail || ""} />
 
       <main className="school-main">
         <header className="school-topbar">
