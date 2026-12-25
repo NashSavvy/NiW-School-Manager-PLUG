@@ -300,8 +300,11 @@ function createSchoolSubject_(params) {
     if (subjects.some(function (x) { return String(x.Subject_Code).toUpperCase() === code; })) {
       throw apiError_('DUPLICATE_SUBJECT_CODE', 'This subject code already exists in the school catalogue.');
     }
-    if (subjects.some(function (x) { return String(x.Subject_Name).trim().toLowerCase() === name.toLowerCase() && String(x.Education_Level).toUpperCase() === level; })) {
-      throw apiError_('DUPLICATE_SUBJECT', 'This subject already exists for the selected education level.');
+    if (subjects.some(function (x) {
+      return String(x.Subject_Name).trim().toLowerCase() === name.toLowerCase() &&
+        levels.some(function (candidateLevel) { return academicSubjectAppliesToClass_(x.Education_Level, candidateLevel); });
+    })) {
+      throw apiError_('DUPLICATE_SUBJECT', 'This subject already exists for at least one selected education level.');
     }
     var record = {
       Subject_ID: academicId_('SUB'), School_ID: context.schoolId, Subject_Code: code,
