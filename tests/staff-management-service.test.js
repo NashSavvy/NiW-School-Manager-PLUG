@@ -193,3 +193,12 @@ test('staff deletion resolves a unique linked school login and records cascade d
   assert.match(source,/User_Role_Assignments/);
   assert.match(source,/staffDeleteRowsById_/);
 });
+
+test('staff assignment and teacher access share multi-level subject applicability',()=>{
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','CRECHE'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','NURSERY'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','KINDERGARTEN'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('CRECHE,NURSERY,KINDERGARTEN','PRIMARY'),false);
+  assert.equal(context.staffSubjectAppliesToClass_('GENERAL','JHS'),true);
+  assert.equal(context.staffSubjectAppliesToClass_('PRIMARY','JHS'),false);
+});
