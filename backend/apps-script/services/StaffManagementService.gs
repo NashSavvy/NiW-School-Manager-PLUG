@@ -212,6 +212,15 @@ function createSchoolStaffAssignment_(params) {
   return result.assignments[0];
 }
 
+function staffSubjectAppliesToClass_(configuredLevels, classLevel) {
+  var selected = String(classLevel || '').trim().toUpperCase();
+  var applicable = String(configuredLevels || '').split(/[;,|]/).map(function (value) {
+    return value.trim().toUpperCase();
+  }).filter(Boolean);
+  if (!applicable.length || applicable.indexOf('GENERAL') >= 0) return true;
+  return applicable.indexOf(selected) >= 0;
+}
+
 function createSchoolStaffAssignments_(params) {
   var staffId = staffText_(params.staffId, 100, 'Select a teaching staff member.');
   var inputs = Array.isArray(params.assignments) ? params.assignments : [];
@@ -266,9 +275,7 @@ function createSchoolStaffAssignments_(params) {
       if (subjectId) {
         subject = subjects.find(function (x) { return String(x.Subject_ID) === subjectId && String(x.Subject_Status).toUpperCase() === 'ACTIVE'; });
         if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active subject.');
-        var subjectLevel = String(subject.Education_Level || '').toUpperCase();
-        var classLevel = String(cls.Education_Level || '').toUpperCase();
-        if (subjectLevel && subjectLevel !== 'GENERAL' && subjectLevel !== classLevel) {
+        if (!staffSubjectAppliesToClass_(subject.Education_Level, cls.Education_Level)) {
           throw apiError_('SUBJECT_LEVEL_MISMATCH', 'Allocation ' + rowNumber + ': the subject is not configured for this class level.');
         }
         var offered = offerings.some(function (x) {
