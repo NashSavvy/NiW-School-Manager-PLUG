@@ -147,9 +147,16 @@ export default function StaffManagementPanel(){
       if(!id){const created=await staffApi('/api/school-admin/staff-register','POST',{staff:form}) as StaffRecord;id=created.Staff_ID;setCreatedStaffId(id);}else{await staffApi('/api/school-admin/staff-profile','PATCH',{staffId:id,staff:form});}
       const rows=form.category==='TEACHING'?buildAllocationPayload():[];
       if(rows.length>60)throw new Error('This setup creates more than 60 allocations. The staff profile is saved as '+id+'; reduce the batch and complete allocations from Manage.');
-      if(rows.length){setFeedback({kind:'processing',scope:'register',message:'Profile saved. Saving '+rows.length+' explicit teaching allocation(s)…'});await staffApi('/api/school-admin/staff-assignments','POST',{staffId:id,assignments:rows});}
+      let expectedAssignmentIds:string[]=[];
+      if(rows.length){
+        setFeedback({kind:'processing',scope:'register',message:'Profile saved. Saving '+rows.length+' explicit teaching allocation(s)…'});
+        const saved=await staffApi('/api/school-admin/staff-assignments','POST',{staffId:id,assignments:rows}) as {assignments:Assignment[]};
+        expectedAssignmentIds=(saved.assignments||[]).map(x=>x.Assignment_ID);
+        if(expectedAssignmentIds.length!==rows.length)throw new Error('The server did not confirm every requested teaching allocation. The staff profile is saved; review and complete allocations from Manage.');
+      }
       const refreshed=await load(false);
       if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===id))throw new Error('The staff record was saved but could not be verified after refresh.');
+      if(expectedAssignmentIds.length&&!expectedAssignmentIds.every(aid=>refreshed.assignments?.some((x:Assignment)=>x.Assignment_ID===aid)))throw new Error('The staff profile is saved, but one or more teaching allocations could not be verified after refresh. Review the staff member in Manage.');
       setForm(emptyForm);setShowForm(false);setCreatedStaffId('');setFeedback({kind:'success',scope:'general',message:'Staff member and '+rows.length+' allocation(s) saved and verified. Permanent Staff ID: '+id});
     }catch(error){setFeedback({kind:'error',scope:'register',message:(createdStaffId?'Staff profile '+createdStaffId+' is saved, but allocation completion needs attention: ':'')+(error instanceof Error?error.message:'Staff registration failed.')});if(createdStaffId)void load(false);}
     finally{setSaving(false);}
