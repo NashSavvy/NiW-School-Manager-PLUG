@@ -21,6 +21,8 @@ The Academics module maintains:
 
 A subject must be actively offered to a class in `Class_Subjects` before a teacher can be allocated to teach it. Subject education level must match the class level unless the subject is explicitly general.
 
+NaCCA curriculum alignment is applied through the school subject catalogue and class-offering map rather than a hard-coded list in Staff. NaCCA publishes separate curriculum phases for KG1–KG2, Basic 1–3, Basic 4–6 and JHS 1–3. The official Standards-Based Curriculum resources cover the KG and primary learning areas, while the JHS Common Core Programme identifies nine learning areas. The school must configure the applicable subject records and class offerings for its adopted curriculum; the Staff form displays only those active offerings. Creche and Nursery are school-defined early-years classes rather than separate NaCCA curriculum phases.
+
 The existing `Teacher_Assignments` table remains the canonical teaching allocation ledger:
 - `CLASS_TEACHER` has a blank Subject_ID and grants class responsibility only.
 - `SUBJECT_TEACHER` requires one active subject offering for the selected class/year.
@@ -36,7 +38,7 @@ Schema v1.4.1 appends `Term_ID` and `Shared_Group_ID` to the existing assignment
 
 ## UI and reliability
 
-Class, subject, year, term and assignment type are dropdown selections populated from the authenticated school workspace. Subject choices are filtered by the selected class and year. Changing year/class clears dependent selections to prevent stale combinations.
+Add Staff and Manage Staff open substantial overlays over the register. Teaching allocations use academic-year selection, exclusive All Terms or specific term checkboxes, responsibility checkboxes, multi-class checkboxes and subject checkboxes filtered by active class/year offerings. The register provides search, All Classes, All Categories and All Status filters. Action feedback is shown beside the control that initiated the operation.
 
 Every mutation displays processing feedback at its initiating action. Staff can be marked Active, On Leave, Suspended or Inactive; suspension and leave suspend active assignments, while inactive ends them. Batch allocations are validated completely before any write. A success check is shown only after the server response succeeds and a fresh workspace read confirms every saved assignment. Failed batches retain their draft rows for correction.
 
