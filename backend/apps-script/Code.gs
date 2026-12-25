@@ -43,6 +43,7 @@ function doGet() {
       'createSchoolClass',
       'updateSchoolClassStatus',
       'createSchoolSubject',
+      'updateSchoolSubject',
       'createSchoolClassSubject',
       'updateSchoolClassSubjectStatus',
       'revokeSchoolAdminInvitation',
