@@ -110,14 +110,7 @@ const MODULES: Record<ModuleKey, ModuleDefinition> = {
   }
 };
 
-const NAVIGATION: Array<{ key: ModuleKey; label: string; icon: string }> = [
-  { key: 'learners', label: 'Learners', icon: '♧' },
-  { key: 'staff', label: 'Staff', icon: '♙' },
-  { key: 'academics', label: 'Academics', icon: '▤' },
-  { key: 'attendance', label: 'Attendance', icon: '◷' },
-  { key: 'finance', label: 'Fees and Finance', icon: '₵' },
-  { key: 'reports', label: 'Reports', icon: '▥' }
-];
+
 
 function isModuleKey(value: string): value is ModuleKey {
   return Object.prototype.hasOwnProperty.call(MODULES, value);
