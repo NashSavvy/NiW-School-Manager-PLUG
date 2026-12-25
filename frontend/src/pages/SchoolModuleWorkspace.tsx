@@ -195,6 +195,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     code: 'BASIC-1', name: 'Basic 1', educationLevel: 'PRIMARY', gradeOrder: '1', section: '', capacity: ''
   });
   const [subjectForm, setSubjectForm] = useState({code:'',name:'',educationLevels:['PRIMARY'] as string[],category:'CORE',displayOrder:'1'});
+  const [editingSubjectId, setEditingSubjectId] = useState('');
   const [classOfferingForm, setClassOfferingForm] = useState({classId:'',academicYearId:'',subjectIds:[] as string[],isCompulsory:true});
   const levels = [
     { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
@@ -509,12 +510,23 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       </section>
 
       <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Subject catalogue</h2><p>Create the school's approved subjects. Assignments can only use active subjects.</p></div><span className="school-module-count">{data.subjects.length} records</span></div>
+        <div className="school-panel-heading"><div><h2>Subject catalogue</h2><p>Configure approved subjects and their applicable education levels. Existing subject IDs and class offerings are preserved when a subject is updated.</p></div><span className="school-module-count">{data.subjects.length} records</span></div>
         <form className="academic-form-grid" onSubmit={(event) => {
           event.preventDefault();
           void (async () => {
-            const saved = await submit('/api/school-admin/subjects', 'POST', {subject:{...subjectForm,displayOrder:Number(subjectForm.displayOrder||1)}}, 'Subject created.');
-            if(saved)setSubjectForm({code:'',name:'',educationLevels:['PRIMARY'],category:'CORE',displayOrder:String(data.subjects.length+2)});
+            const editing = Boolean(editingSubjectId);
+            const saved = await submit(
+              editing ? '/api/school-admin/subject' : '/api/school-admin/subjects',
+              editing ? 'PATCH' : 'POST',
+              editing
+                ? { subjectId: editingSubjectId, subject: { ...subjectForm, displayOrder: Number(subjectForm.displayOrder || 1) } }
+                : { subject: { ...subjectForm, displayOrder: Number(subjectForm.displayOrder || 1) } },
+              editing ? 'Subject updated.' : 'Subject created.'
+            );
+            if(saved) {
+              setSubjectForm({code:'',name:'',educationLevels:['PRIMARY'],category:'CORE',displayOrder:String(data.subjects.length+2)});
+              setEditingSubjectId('');
+            }
           })();
         }}>
           <label>Subject name<input required maxLength={100} value={subjectForm.name} onChange={event=>setSubjectForm({...subjectForm,name:event.target.value})} placeholder="e.g. Science"/></label>
@@ -522,10 +534,10 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           <fieldset className="academic-level-options"><legend>Applicable education levels *</legend><div className="academic-level-options__grid">{[{value:'CRECHE',label:'Creche'},{value:'NURSERY',label:'Nursery'},{value:'KINDERGARTEN',label:'Kindergarten (KG)'},{value:'PRIMARY',label:'Primary / Basic'},{value:'JHS',label:'JHS'},{value:'GENERAL',label:'All levels'}].map(level=><label key={level.value}><input type="checkbox" checked={subjectForm.educationLevels.includes(level.value)} onChange={event=>setSubjectForm(previous=>({...previous,educationLevels:event.target.checked?(level.value==='GENERAL'?['GENERAL']:[...previous.educationLevels.filter(value=>value!=='GENERAL'),level.value]):previous.educationLevels.filter(value=>value!==level.value)}))}/>{level.label}</label>)}</div><small>Select every level that follows this subject curriculum. Preschool subjects can be shared across Creche, Nursery and KG.</small></fieldset>
           <label>Subject category<select required value={subjectForm.category} onChange={event=>setSubjectForm({...subjectForm,category:event.target.value})}><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="CO_CURRICULAR">Co-curricular</option><option value="OTHER">Other</option></select></label>
           <label>Display order<input type="number" min="1" max="999" value={subjectForm.displayOrder} onChange={event=>setSubjectForm({...subjectForm,displayOrder:event.target.value})}/></label>
-          <button className="button button--primary" type="submit" disabled={saving||subjectForm.educationLevels.length===0}>{saving&&operation==='Subject created.'?'Saving…':'Add subject'}</button>
+          <div className="academic-allocation-actions"><button className="button button--primary" type="submit" disabled={saving||subjectForm.educationLevels.length===0}>{saving?'Saving…':editingSubjectId?'Save subject changes':'Add subject'}</button>{editingSubjectId&&<button className="button button--outline" type="button" disabled={saving} onClick={()=>{setEditingSubjectId('');setSubjectForm({code:'',name:'',educationLevels:['PRIMARY'],category:'CORE',displayOrder:String(data.subjects.length+2)});}}>Cancel edit</button>}</div>
         </form>
-        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Subject</th><th>Code</th><th>Education level</th><th>Category</th><th>Status</th></tr></thead><tbody>
-          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{String(item.Applicable_Education_Levels||item.Education_Level||'').split(/[;,|]/).map(level=>({CRECHE:'Creche',NURSERY:'Nursery',KINDERGARTEN:'Kindergarten (KG)',PRIMARY:'Primary / Basic',JHS:'JHS',GENERAL:'All levels'} as Record<string,string>)[level.trim().toUpperCase()]||level.trim()).filter(Boolean).join(', ')}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td></tr>):<tr><td colSpan={5}>No subjects configured yet.</td></tr>}
+        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Subject</th><th>Code</th><th>Applicable education levels</th><th>Category</th><th>Status</th><th>Action</th></tr></thead><tbody>
+          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{String(item.Applicable_Education_Levels||item.Education_Level||'').split(/[;,|]/).map(level=>({CRECHE:'Creche',NURSERY:'Nursery',KINDERGARTEN:'Kindergarten (KG)',PRIMARY:'Primary / Basic',JHS:'JHS',GENERAL:'All levels'} as Record<string,string>)[level.trim().toUpperCase()]||level.trim()).filter(Boolean).join(', ')}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td><td><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>{setEditingSubjectId(item.Subject_ID);setSubjectForm({code:item.Subject_Code,name:item.Subject_Name,educationLevels:String(item.Applicable_Education_Levels||item.Education_Level||'GENERAL').split(/[;,|]/).map(value=>value.trim().toUpperCase()).filter(Boolean),category:item.Subject_Category,displayOrder:String(item.Display_Order||1)});}}>Edit</button></td></tr>):<tr><td colSpan={6}>No subjects configured yet.</td></tr>}
         </tbody></table></div>
       </section>
 
