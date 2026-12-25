@@ -15,7 +15,6 @@ type SubjectRecord = {Subject_ID:string;Subject_Name:string;Subject_Code:string;
 type YearRecord = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current:boolean|string};
 type TermRecord = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
 type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Status:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string};
-type AssignmentDraft = {key:number;assignmentType:'CLASS_TEACHER'|'SUBJECT_TEACHER'|'ROTATIONAL_TEACHER';academicYearId:string;termId:string;classId:string;subjectId:string;startDate:string;endDate:string};
 type AllocationSetup = {academicYearId:string;termIds:string[];classIds:string[];responsibilities:string[];subjectIdsByClass:Record<string,string[]>};
 type ClassAssignmentDraft = {classId:string;staffId:string;assignmentType:'CLASS_TEACHER'|'SUBJECT_TEACHER';subjectId:string};
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
@@ -31,8 +30,6 @@ async function staffApi(url:string,method='GET',body?:Record<string,unknown>){
   return payload.data;
 }
 function dateToday(){return new Date().toISOString().slice(0,10);}
-let nextAssignmentDraftKey=1;
-function newAssignmentDraft(yearId='',startDate=dateToday()):AssignmentDraft{return {key:nextAssignmentDraftKey++,assignmentType:'SUBJECT_TEACHER',academicYearId:yearId,termId:'',classId:'',subjectId:'',startDate,endDate:''};}
 function csvCell(value:unknown){return '"'+String(value??'').replace(/"/g,'""')+'"';}
 
 export default function StaffManagementPanel(){
@@ -54,7 +51,6 @@ export default function StaffManagementPanel(){
   const [status,setStatus]=useState('ACTIVE');
   const [effectiveDate,setEffectiveDate]=useState(dateToday());
   const [statusReason,setStatusReason]=useState('');
-  const [assignmentDrafts,setAssignmentDrafts]=useState<AssignmentDraft[]>([]);
   const [search,setSearch]=useState('');
   const [categoryFilter,setCategoryFilter]=useState('ALL');
   const [statusFilter,setStatusFilter]=useState('ALL');
@@ -125,13 +121,13 @@ export default function StaffManagementPanel(){
     setSelected(record);setDraft({firstName:record.First_Name||'',middleName:record.Middle_Name||'',lastName:record.Last_Name||'',category:record.Staff_Category,role:record.Role||'',department:record.Department||'',phone:record.Phone_Number||'',email:record.Email_Address||'',address:record.Residential_Address||'',highestQualification:record.Highest_Qualification||'',professionalQualification:record.Professional_Qualification||'',specialisation:record.Specialisation||'',employmentType:record.Employment_Type||'',employmentStartDate:record.Employment_Start_Date||'',employmentEndDate:record.Employment_End_Date||''});
     setStatus(record.Staff_Status);setEffectiveDate(dateToday());setStatusReason('');
     const currentYear=years.find(y=>y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE')||years[0];
-    setAssignmentDrafts([newAssignmentDraft(currentYear?.Academic_Year_ID||'',currentYear?.Start_Date||dateToday())]);
     setAllocationSetup({academicYearId:currentYear?.Academic_Year_ID||'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}});setDeleteReason('');
   }
   function defaultAllocationSetup():AllocationSetup{const y=years.find(x=>x.Is_Current===true||String(x.Is_Current).toUpperCase()==='TRUE')||years[0];return {academicYearId:y?.Academic_Year_ID||'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}};}
   function toggleValue(values:string[],value:string){return values.includes(value)?values.filter(x=>x!==value):[...values,value];}
   function buildAllocationPayload():Array<Record<string,string>>{
-    const setup=allocationSetup,year=years.find(x=>x.Academic_Year_ID===setup.academicYearId),termIds=setup.termIds.length?setup.termIds:[''];
+    const setup=allocationSetup,year=years.find(x=>x.Academic_Year_ID===setup.academicYearId),termIds=setup.termIds;
+    if(!termIds.length)return [];
     const rows:Array<Record<string,string>>=[];
     setup.classIds.forEach(classId=>termIds.forEach(termId=>{
       const term=terms.find(x=>x.Term_ID===termId),startDate=term?.Start_Date||year?.Start_Date||dateToday();
@@ -179,36 +175,6 @@ export default function StaffManagementPanel(){
       const conflicts=statusResult.assignmentRestorationConflicts||[];
       setFeedback({kind:'success',scope:'status',message:'✓ Staff status saved and verified.'+(conflicts.length?' '+conflicts.length+' previous assignment(s) remain suspended because a conflicting class-teacher allocation now exists. Review and reassign them if required.':' Related teaching assignments were also updated.')});
     }catch(error){setFeedback({kind:'error',scope:'status',message:error instanceof Error?error.message:'Status update failed.'});}
-    finally{setSaving(false);}
-  }
-  function updateAssignmentDraft(key:number,patch:Partial<AssignmentDraft>){
-    setAssignmentDrafts(rows=>rows.map(row=>row.key===key?{...row,...patch}:row));
-  }
-  function addAssignmentDraft(){
-    const currentYear=years.find(y=>y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE')||years[0];
-    setAssignmentDrafts(rows=>[...rows,newAssignmentDraft(currentYear?.Academic_Year_ID||'',currentYear?.Start_Date||dateToday())]);
-  }
-  function addAllOfferedSubjects(row:AssignmentDraft){
-    const offered=classSubjects.filter(x=>x.Class_ID===row.classId&&x.Academic_Year_ID===row.academicYearId);
-    const existingKeys=new Set(assignmentDrafts.map(x=>x.classId+'|'+x.academicYearId+'|'+x.termId+'|'+x.subjectId));
-    const additions=offered.filter(x=>!existingKeys.has(x.Class_ID+'|'+x.Academic_Year_ID+'|'+row.termId+'|'+x.Subject_ID))
-      .map(x=>({...newAssignmentDraft(row.academicYearId,row.startDate),assignmentType:'SUBJECT_TEACHER' as const,classId:row.classId,termId:row.termId,subjectId:x.Subject_ID}));
-    if(additions.length)setAssignmentDrafts(rows=>[...rows,...additions]);
-    else setFeedback({kind:'success',scope:'assignment',message:'All offered subjects for this class are already in the draft.'});
-  }
-  async function saveAssignments(event:FormEvent){
-    event.preventDefault();if(!selected)return;
-    if(!assignmentDrafts.length){setFeedback({kind:'error',scope:'assignment',message:'Add at least one allocation.'});return;}
-    setSaving(true);setFeedback({kind:'processing',scope:'assignment',message:'Validating and saving '+assignmentDrafts.length+' teaching allocation(s)…'});
-    try{
-      const payload=assignmentDrafts.map(({assignmentType,academicYearId,termId,classId,subjectId,startDate,endDate})=>({assignmentType,academicYearId,termId,classId,subjectId:assignmentType==='CLASS_TEACHER'?'':subjectId,startDate,endDate}));
-      const result=await staffApi('/api/school-admin/staff-assignments','POST',{staffId:selected.Staff_ID,assignments:payload}) as {assignments:Assignment[];createdCount:number};
-      const refreshed=await load(false);
-      const ids=(result.assignments||[]).map(x=>x.Assignment_ID);
-      if(!refreshed||!ids.length||!ids.every(id=>refreshed.assignments?.some((x:Assignment)=>x.Assignment_ID===id)))throw new Error('The server accepted the allocation batch, but not every allocation was confirmed after refreshing the workspace.');
-      setAssignmentDrafts([]);
-      setFeedback({kind:'success',scope:'assignment',message:'✓ '+ids.length+' teaching allocation(s) saved and verified.'});
-    }catch(error){setFeedback({kind:'error',scope:'assignment',message:error instanceof Error?error.message:'Teaching allocations could not be saved. Drafts have been retained.'});}
     finally{setSaving(false);}
   }
   async function saveConfiguredAssignments(event:FormEvent){
@@ -268,7 +234,7 @@ export default function StaffManagementPanel(){
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='niw-staff-register.csv';document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  const selectedAssignments=selected?assignments.filter(x=>x.Teacher_ID===selected.Staff_ID):[];
+  const selectedAssignments=selected?assignments.filter(x=>x.Teacher_ID===(selected.Teacher_ID||selected.Staff_ID)):[];
   const selectedHistory=selected?history.filter(x=>x.Staff_ID===selected.Staff_ID).sort((a,b)=>String(b.Created_At).localeCompare(String(a.Created_At))):[];
 
   return <div className="staff-workspace">
