@@ -428,6 +428,62 @@ function updateSchoolSubject_(params) {
   } finally { lock.releaseLock(); }
 }
 
+function updateSchoolSubjectStatus_(params) {
+  var subjectId = academicText_(params.subjectId, 100, 'Select a subject.');
+  var status = academicText_(params.status, 20, 'Select a subject status.').toUpperCase();
+  if (['ACTIVE','INACTIVE'].indexOf(status) < 0) throw apiError_('INVALID_SUBJECT_STATUS', 'Choose Active or Inactive.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Subjects');
+    var found = academicFindRow_(sheet, 'Subject_ID', subjectId, context.schoolId);
+    if (!found) throw apiError_('SUBJECT_NOT_FOUND', 'The selected subject could not be found in this school catalogue.');
+    var before = found.values.slice(), record = academicObject_(found.headers, before);
+    if (String(record.Subject_Status).toUpperCase() === status) throw apiError_('SUBJECT_STATUS_UNCHANGED', 'The subject already has this status.');
+
+    var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
+    if (status === 'ACTIVE') {
+      if (subjects.some(function (item) { return String(item.Subject_ID) !== subjectId && String(item.Subject_Code).toUpperCase() === String(record.Subject_Code).toUpperCase(); })) {
+        throw apiError_('DUPLICATE_SUBJECT_CODE', 'Another subject already uses this subject code.');
+      }
+      var currentLevels = String(record.Applicable_Education_Levels || record.Education_Level || '').split(/[;,|]/).map(function (value) { return value.trim().toUpperCase(); }).filter(Boolean);
+      if (subjects.some(function (item) {
+        if (String(item.Subject_ID) === subjectId || String(item.Subject_Name).trim().toLowerCase() !== String(record.Subject_Name).trim().toLowerCase()) return false;
+        var otherLevels = String(item.Applicable_Education_Levels || item.Education_Level || '').split(/[;,|]/).map(function (value) { return value.trim().toUpperCase(); }).filter(Boolean);
+        return !otherLevels.length || !currentLevels.length || otherLevels.indexOf('GENERAL') >= 0 || currentLevels.indexOf('GENERAL') >= 0 ||
+          currentLevels.some(function (level) { return otherLevels.indexOf(level) >= 0; });
+      })) throw apiError_('DUPLICATE_SUBJECT', 'Another subject already exists for at least one of these education levels.');
+    } else {
+      var offeringSheet = context.spreadsheet.getSheetByName('Class_Subjects');
+      if (offeringSheet && offeringSheet.getLastRow() > 1) {
+        var activeOfferings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId).filter(function (item) {
+          return String(item.Subject_ID) === subjectId && String(item.Status).toUpperCase() === 'ACTIVE';
+        });
+        if (activeOfferings.length) {
+          throw apiError_('SUBJECT_HAS_ACTIVE_OFFERINGS', 'Deactivate the ' + activeOfferings.length + ' active class-subject offering(s) before deactivating this subject.');
+        }
+      }
+      var assignmentSheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
+      if (assignmentSheet && assignmentSheet.getLastRow() > 1) {
+        var activeAssignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).filter(function (item) {
+          return String(item.Subject_ID) === subjectId &&
+            ['ACTIVE','SUSPENDED'].indexOf(String(item.Assignment_Status || '').toUpperCase()) >= 0;
+        });
+        if (activeAssignments.length) {
+          throw apiError_('SUBJECT_HAS_ACTIVE_ASSIGNMENTS', 'End or resolve the ' + activeAssignments.length + ' active or suspended teaching assignment(s) before deactivating this subject.');
+        }
+      }
+    }
+
+    record.Subject_Status = status;
+    record.Updated_At = new Date().toISOString();
+    academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    try { writeAcademicAudit_(context, status === 'ACTIVE' ? 'REACTIVATE_SUBJECT' : 'DEACTIVATE_SUBJECT', 'ACADEMICS', 'SUBJECT', subjectId, 'Changed subject ' + record.Subject_Name + ' status to ' + status + '.'); }
+    catch (error) { sheet.getRange(found.rowNumber,1,1,found.headers.length).setValues([before]); throw error; }
+    return record;
+  } finally { lock.releaseLock(); }
+}
+
 function academicSubjectAppliesToClass_(configuredLevels, classLevel) {
   var selected = String(classLevel || '').trim().toUpperCase();
   var applicable = String(configuredLevels || '').split(/[;,|]/).map(function (value) {
