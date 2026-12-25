@@ -90,7 +90,7 @@ test('staff API routes require authenticated backend actions and do not expose w
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
   for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
   assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
-  assert.doesNotMatch(api, /'staff-delete'\s*:/, 'Staff Management must not expose destructive staff deletion');
+  assert.doesNotMatch(api, /staff-delete|deleteSchoolStaff|getSchoolStaffAccountLink/, 'Staff Management must not expose destructive staff deletion');
   for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
