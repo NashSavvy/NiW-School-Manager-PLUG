@@ -124,3 +124,23 @@ test('class removal is an audited status transition rather than a destructive AP
   assert.match(academic,/ARCHIVE_CLASS/);
   assert.doesNotMatch(api,/'class-status':\s*\{\s*method:\s*'DELETE'/);
 });
+
+test('schema 1.4.2 appends the subject applicability column without reordering legacy headers',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(schemaSource).runInContext(context);
+  const existing=['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At'];
+  let appended=[];
+  const sheet={
+    getLastColumn:()=>existing.length,
+    getRange:(row,col,count)=>({
+      getDisplayValues:()=>[existing],
+      setValues:(rows)=>{appended=rows[0];}
+    }),
+    setFrozenRows:()=>{}
+  };
+  context.ensureWorkbookHeaderRow_(sheet,[
+    ...existing,'Applicable_Education_Levels'
+  ]);
+  assert.deepEqual(appended,['Applicable_Education_Levels']);
+});
