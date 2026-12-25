@@ -370,10 +370,31 @@ function createSchoolClassSubject_(params) {
       throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level is not configured for the selected class level.');
     }
     var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
-    if (offerings.some(function (x) {
+    var existingOffering = offerings.find(function (x) {
       return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
-        String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE';
-    })) throw apiError_('DUPLICATE_CLASS_SUBJECT', 'This subject is already offered in the selected class and academic year.');
+        String(x.Academic_Year_ID) === yearId;
+    });
+    if (existingOffering && String(existingOffering.Status).toUpperCase() === 'ACTIVE') {
+      throw apiError_('DUPLICATE_CLASS_SUBJECT', 'This subject is already offered in the selected class and academic year.');
+    }
+    if (existingOffering) {
+      var offeringSheet = context.spreadsheet.getSheetByName('Class_Subjects');
+      var existingRow = academicFindRow_(offeringSheet, 'Class_Subject_ID', existingOffering.Class_Subject_ID, context.schoolId);
+      if (!existingRow) throw apiError_('CLASS_SUBJECT_NOT_FOUND', 'The existing class-subject offering could not be found.');
+      var previousValues = existingRow.values.slice();
+      var restored = academicObject_(existingRow.headers, previousValues);
+      restored.Status = 'ACTIVE';
+      restored.Is_Compulsory = compulsory;
+      academicWriteRecord_(offeringSheet, existingRow.rowNumber, existingRow.headers, restored);
+      try {
+        writeAcademicAudit_(context, 'REACTIVATE_CLASS_SUBJECT', 'ACADEMICS', 'CLASS_SUBJECT', restored.Class_Subject_ID,
+          subject.Subject_Name + ' reactivated for ' + cls.Class_Name + ' in ' + year.Academic_Year_Name + '.');
+      } catch (error) {
+        offeringSheet.getRange(existingRow.rowNumber, 1, 1, existingRow.headers.length).setValues([previousValues]);
+        throw error;
+      }
+      return restored;
+    }
     var record = {
       Class_Subject_ID: academicId_('CSO'), School_ID: context.schoolId, Class_ID: classId,
       Subject_ID: subjectId, Academic_Year_ID: yearId, Is_Compulsory: compulsory, Status: 'ACTIVE'
@@ -397,7 +418,30 @@ function updateSchoolClassSubjectStatus_(params) {
     if (!found) throw apiError_('CLASS_SUBJECT_NOT_FOUND', 'The class-subject offering was not found.');
     var before = found.values.slice(), record = academicObject_(found.headers, before);
     if (String(record.Status).toUpperCase() === status) throw apiError_('CLASS_SUBJECT_STATUS_UNCHANGED', 'The offering already has this status.');
-    if (status === 'INACTIVE') {
+
+    if (status === 'ACTIVE') {
+      var cls = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId).find(function (item) {
+        return String(item.Class_ID) === String(record.Class_ID) && String(item.Class_Status).toUpperCase() === 'ACTIVE';
+      });
+      var subject = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId).find(function (item) {
+        return String(item.Subject_ID) === String(record.Subject_ID) && String(item.Subject_Status).toUpperCase() === 'ACTIVE';
+      });
+      var year = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (item) {
+        return String(item.Academic_Year_ID) === String(record.Academic_Year_ID) && String(item.Academic_Year_Status).toUpperCase() === 'ACTIVE';
+      });
+      if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Reactivate the class before restoring this subject offering.');
+      if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'The subject is no longer active in the catalogue.');
+      if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'The academic year is no longer active.');
+      if (!academicSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
+        throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level is not configured for the selected class level.');
+      }
+      var duplicate = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId).some(function (item) {
+        return String(item.Class_Subject_ID) !== id && String(item.Class_ID) === String(record.Class_ID) &&
+          String(item.Subject_ID) === String(record.Subject_ID) && String(item.Academic_Year_ID) === String(record.Academic_Year_ID) &&
+          String(item.Status).toUpperCase() === 'ACTIVE';
+      });
+      if (duplicate) throw apiError_('DUPLICATE_CLASS_SUBJECT', 'Another active offering already exists for this class, subject and academic year.');
+    } else {
       var assignmentSheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
       if (assignmentSheet && assignmentSheet.getLastRow() > 1) {
         var dependencies = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).filter(function (item) {
@@ -411,9 +455,10 @@ function updateSchoolClassSubjectStatus_(params) {
         }
       }
     }
+
     record.Status = status;
     academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
-    try { writeAcademicAudit_(context, 'CHANGE_CLASS_SUBJECT_STATUS', 'ACADEMICS', 'CLASS_SUBJECT', id, 'Changed class-subject offering status to ' + status + '.'); }
+    try { writeAcademicAudit_(context, status === 'ACTIVE' ? 'REACTIVATE_CLASS_SUBJECT' : 'DEACTIVATE_CLASS_SUBJECT', 'ACADEMICS', 'CLASS_SUBJECT', id, 'Changed class-subject offering status to ' + status + '.'); }
     catch (error) { sheet.getRange(found.rowNumber,1,1,found.headers.length).setValues([before]); throw error; }
     return record;
   } finally { lock.releaseLock(); }
