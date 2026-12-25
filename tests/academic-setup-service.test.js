@@ -355,6 +355,10 @@ test('one subject can apply to Creche, Nursery and Kindergarten without duplicat
     () => vm.runInContext("createSchoolSubject_({subject:{name:'Penmanship',code:'PEN2',educationLevels:['NURSERY'],category:'CORE'}})", context),
     /already exists/i
   );
+  assert.throws(
+    () => vm.runInContext("createSchoolSubject_({subject:{name:'Penmanship',code:'PEN3',educationLevels:['GENERAL'],category:'CORE'}})", context),
+    /already exists/i
+  );
 });
 
 test('legacy single-level and GENERAL subject records remain compatible', () => {
