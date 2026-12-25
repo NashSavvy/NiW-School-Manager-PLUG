@@ -58,6 +58,7 @@ function doGet() {
       'createSchoolStaffAssignment',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
+      'deleteSchoolStaff',
     ],
   });
 }
@@ -193,6 +194,9 @@ function doPost(event) {
           break;
         case 'endSchoolStaffAssignment':
           data = endSchoolStaffAssignment_(params);
+          break;
+        case 'deleteSchoolStaff':
+          data = deleteSchoolStaff_(params);
           break;
         default:
           throw apiError_(
