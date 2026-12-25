@@ -1189,16 +1189,19 @@
 @media(max-width:760px){.staff-class-overview .staff-overview-filters{gap:12px 14px}}
 
 
-/* Mobile navigation: keep the brand header and menu trigger outside the collapsible panel. */
-.school-mobile-brandbar { display: none; }
-
+/* Mobile navigation: preserve the original NiW brand header and collapse only its menu. */
 @media (max-width: 820px) {
   .school-shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
 
-  .school-mobile-brandbar {
+  /* Let the existing sidebar header occupy the original top header row. */
+  .school-sidebar {
+    display: contents;
+  }
+
+  .school-sidebar-header {
     position: sticky;
     top: 0;
     z-index: 1302;
@@ -1212,14 +1215,14 @@
     border-bottom: 1px solid rgba(255,255,255,.12);
   }
 
-  .school-mobile-brand { min-width: 0; }
-  .school-mobile-brand .brand { min-width: 0; }
-  .school-mobile-brand .brand-mark { background: #304033; }
-  .school-mobile-brand .brand-copy strong { color: #fff; }
-  .school-mobile-brand .brand-copy small { color: #9eaa9e; }
+  .school-sidebar-brand {
+    min-width: 0;
+    padding: 0 5px;
+  }
+
+  .school-sidebar-brand .brand { min-width: 0; }
 
   .school-mobile-menu-toggle {
-    position: static;
     flex: 0 0 42px;
     width: 42px;
     min-width: 42px;
@@ -1239,9 +1242,9 @@
 
   .school-mobile-menu-toggle > span:first-child { font-size: 23px; line-height: 1; }
 
-  .school-sidebar { display: none; }
+  .school-sidebar-nav { display: none; }
 
-  .school-sidebar.is-open {
+  .school-sidebar.is-open .school-sidebar-nav {
     position: fixed;
     top: 66px;
     right: 12px;
@@ -1253,15 +1256,10 @@
     overflow-y: auto;
     border: 1px solid rgba(255,255,255,.12);
     border-radius: 12px;
+    background: var(--dark);
+    color: #d7dfd5;
     box-shadow: 0 16px 42px rgba(16, 29, 19, .28);
   }
-
-  .school-sidebar.is-open .school-sidebar-header { display: none; }
-  .school-sidebar.is-open .school-sidebar-nav { display: flex; padding-top: 0; }
-  .school-sidebar.is-open .school-sidebar-nav .school-sidebar-label,
-  .school-sidebar.is-open .school-sidebar-nav .school-nav-item,
-  .school-sidebar.is-open .school-sidebar-nav .school-sidebar-footer { display: flex; }
-  .school-sidebar.is-open .school-sidebar-nav .school-sidebar-label { display: block; }
 
   .school-topbar { padding: 0 20px; }
   .school-content { padding: 25px 20px 40px; }
