@@ -187,6 +187,7 @@ test('staff suspension suspends assignments and reactivation restores eligible a
 test('staff deletion resolves a unique linked school login and records cascade deletion support',()=>{
   assert.match(source,/function getSchoolStaffAccountLink_\(params\)/);
   assert.match(source,/function deleteSchoolStaff_\(params\)/);
+  assert.match(source,/AUTH_REVOCATION_REQUIRED/);
   assert.match(source,/School_Users/);
   assert.match(source,/User_Role_Assignments/);
   assert.match(source,/staffDeleteRowsById_/);
