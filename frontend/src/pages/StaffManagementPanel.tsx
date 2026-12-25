@@ -64,7 +64,6 @@ export default function StaffManagementPanel(){
   const [categoryFilter,setCategoryFilter]=useState('ALL');
   const [statusFilter,setStatusFilter]=useState('ALL');
   const [classFilter,setClassFilter]=useState('ALL');
-  const [deleteReason,setDeleteReason]=useState('');
   const [feedback,setFeedback]=useState<Feedback|null>(null);
 
   async function load(showLoading=true){
@@ -135,18 +134,6 @@ setDeleteReason('');
     }catch(error){setFeedback({kind:'error',scope:'status',message:error instanceof Error?error.message:'Status update failed.'});}
     finally{setSaving(false);}
   }
-  async function deleteStaff(){
-    if(!selected||!deleteReason.trim())return;
-    if(!window.confirm('PERMANENT DELETION\n\nThis removes the staff record, linked teacher row, teaching assignments and staff status history from this school workbook. This cannot be undone. Continue?'))return;
-    setSaving(true);setFeedback({kind:'processing',scope:'delete',message:'Removing staff and linked workbook records…'});
-    try{
-      const result=await staffApi('/api/school-admin/staff-delete','DELETE',{staffId:selected.Staff_ID,reason:deleteReason}) as {deleted:boolean;authRevocationStatus:string};
-      if(!result.deleted)throw new Error('The server did not confirm deletion.');
-      const refreshed=await load(false);if(!refreshed||refreshed.staff?.some((x:StaffRecord)=>x.Staff_ID===selected.Staff_ID))throw new Error('The delete request was accepted, but the refreshed register could not confirm that the staff record is absent. Recheck the register before retrying.');
-      setSelected(null);setFeedback({kind:'success',scope:'general',message:'Staff workbook records deleted and verified. '+(result.authRevocationStatus==='REVOKED'?'The linked Firebase login was also revoked.':result.authRevocationStatus==='DISABLED_PENDING_DELETE'?'The linked Firebase login is disabled; final Auth cleanup needs administrator follow-up.':'No linked staff login was found.')});
-    }catch(error){setFeedback({kind:'error',scope:'delete',message:error instanceof Error?error.message:'Staff deletion failed.'});}
-    finally{setSaving(false);}
-  }
 
   function exportCsv(){
     const rows=[['Staff ID','Staff name','Category','Role','Department','Phone','Email','Assigned classes','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,x.Department,x.Phone_Number,x.Email_Address,x.Assigned_Classes,x.Staff_Status])];
@@ -215,7 +202,7 @@ setDeleteReason('');
           <label className="staff-wide">Residential address<textarea rows={2} value={draft.address} onChange={e=>setDraft(v=>({...v,address:e.target.value}))}/></label>
           <div className="staff-form-actions"><button type="submit" className="button button--primary" disabled={saving}>{saving&&feedback?.scope==='profile'?'Saving…':'Save profile changes'}</button></div>{feedback?.scope==='profile'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ':'! '}{feedback.message}</p>}
         </form>
-        <div className="staff-section-divider staff-danger-zone"><h3>Danger Zone</h3><p>Suspension and deactivation affect staff status and teaching assignments. Permanent deletion removes linked workbook records and cannot be undone.</p></div>
+        <div className="staff-section-divider staff-danger-zone"><h3>Danger Zone</h3><p>Suspension and deactivation affect staff status and teaching assignments. Staff status changes are audited and preserve linked workbook records and history.</p></div>
         <form className="staff-inline-form" onSubmit={changeStatus}>
           <label>New status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option></select></label>
           <label>Effective date<input type="date" required value={effectiveDate} onChange={e=>setEffectiveDate(e.target.value)}/></label>
@@ -223,7 +210,7 @@ setDeleteReason('');
           <button type="submit" className="button button--outline" disabled={saving||status===selected.Staff_Status}>{saving&&feedback?.scope==='status'?'Updating…':'Update status'}</button>
           {feedback?.scope==='status'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ':'! '}{feedback.message}</p>}
         </form>
-        <div className="staff-delete-panel"><strong>Delete staff permanently</strong><p>The staff record, linked teacher row, assignments, school-user link, role assignments and staff status history will be removed from this workbook. A permanent audit event will be retained. Any linked Firebase login will be disabled and revoked.</p><label>Deletion note *<input maxLength={300} value={deleteReason} onChange={e=>setDeleteReason(e.target.value)} placeholder="Brief reason for permanent deletion"/></label><button type="button" className="button button--danger" disabled={saving||!deleteReason.trim()} onClick={()=>void deleteStaff()}>{saving&&feedback?.scope==='delete'?'Deleting staff…':'Delete staff permanently'}</button>{feedback?.scope==='delete'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}</div>
+        <p className="staff-delete-panel">Staff records are retained. Use the status controls above to suspend, place on leave or deactivate a staff member; status history and linked teaching records remain available.</p>
         <div className="staff-history-list">{selectedHistory.length?selectedHistory.map(x=><div key={x.Status_History_ID}><strong>{x.Previous_Status} → {x.New_Status}</strong><span>{x.Effective_Date} · {x.Reason}</span></div>):<p>No status changes recorded.</p>}</div>
         {selected.Staff_Category==='TEACHING'&&<div className="staff-section-divider">
           <h3>Teaching allocations · read only</h3>
