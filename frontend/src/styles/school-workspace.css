@@ -1180,3 +1180,21 @@
 .staff-allocate-link:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:760px){.staff-overview-filters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:520px){.staff-overview-filters{grid-template-columns:1fr}}
+
+
+/* Class-centred teaching overview: restore the workspace typography and compact detail scale. */
+.staff-class-overview .staff-overview-filters{gap:16px 20px;margin:18px 0 20px;max-width:100%;align-items:end}
+.staff-class-overview .staff-overview-filters label{font-family:inherit;font-size:9px;font-weight:600;line-height:1.4;gap:7px;color:var(--text-secondary,#56675a)}
+.staff-class-overview .staff-overview-filters select{font-family:inherit;font-size:9px;font-weight:400;min-height:34px;padding:7px 10px}
+.staff-class-overview .staff-overview-table{font-family:inherit;font-size:9px}
+.staff-class-overview .staff-overview-table th{font-family:inherit;font-size:9px;font-weight:650;padding:8px 9px}
+.staff-class-overview .staff-overview-table td{font-family:inherit;font-size:9px;line-height:1.45;padding:8px 9px}
+.staff-class-overview .staff-overview-table td strong{font:inherit;font-weight:650}
+.staff-class-overview .staff-overview-subject-list,.staff-class-overview .staff-overview-unassigned-list{gap:7px}
+.staff-class-overview .staff-overview-assignees,.staff-class-overview .staff-overview-muted,.staff-class-overview .staff-unassigned-label,.staff-class-overview .staff-allocated{font-family:inherit;font-size:9px}
+.staff-class-overview .staff-allocated{color:#23733b;font-weight:650}
+.staff-class-overview .staff-allocate-link{font-family:inherit;font-size:9px;font-weight:600;padding:5px 8px;background:#fff1f0;border:1px solid #f0d0cd;color:#a34740}
+.staff-class-overview .staff-allocate-link:hover:not(:disabled),.staff-class-overview .staff-allocate-link:focus-visible{background:#f7dedb;border-color:#e7b8b3;color:#8f3933}
+.staff-class-overview .staff-allocate-link:active:not(:disabled){background:#f1d1cd}
+.staff-class-overview .staff-overview-table td{overflow-wrap:anywhere}
+@media(max-width:760px){.staff-class-overview .staff-overview-filters{gap:12px 14px}}
