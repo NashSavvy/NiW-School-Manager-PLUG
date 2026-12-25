@@ -75,21 +75,14 @@ export default function StaffManagementPanel(){
   const [categoryFilter,setCategoryFilter]=useState('ALL');
   const [statusFilter,setStatusFilter]=useState('ALL');
   const [classFilter,setClassFilter]=useState('ALL');
-  const [allocationSetup,setAllocationSetup]=useState<AllocationSetup>({academicYearId:'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}});
-  const [createdStaffId,setCreatedStaffId]=useState('');
   const [deleteReason,setDeleteReason]=useState('');
-  const [allocationYear,setAllocationYear]=useState('');
-  const [allocationTerm,setAllocationTerm]=useState('');
-  const [allocationClass,setAllocationClass]=useState('ALL');
-  const [classAssignmentDraft,setClassAssignmentDraft]=useState<ClassAssignmentDraft|null>(null);
   const [feedback,setFeedback]=useState<Feedback|null>(null);
 
   async function load(showLoading=true){
     if(showLoading)setLoading(true);
     try{
       const data=await staffApi('/api/school-admin/staff');
-      setStaff(data.staff||[]);setClasses(data.classes||[]);setSubjects(data.subjects||[]);setYears(data.academicYears||[]);
-      setTerms(data.academicTerms||[]);setClassSubjects(data.classSubjects||[]);
+      setStaff(data.staff||[]);setClasses(data.classes||[]);
       setAssignments(data.assignments||[]);setHistory(data.statusHistory||[]);setSummary(data.summary||{total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
       return data;
     }catch(error){setFeedback({kind:'error',scope:'general',message:error instanceof Error?error.message:'Could not load staff records.'});return null;}
@@ -105,43 +98,7 @@ export default function StaffManagementPanel(){
     return matches&&inClass&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
   }),[staff,search,categoryFilter,statusFilter,classFilter,assignments]);
 
-  useEffect(()=>{
-    if(allocationYear||!years.length)return;
-    const current=years.find(y=>y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE')||years[0];
-    setAllocationYear(current.Academic_Year_ID);
-  },[allocationYear,years]);
 
-  const classTeachingOverview=useMemo(()=>{
-    const year=years.find(y=>y.Academic_Year_ID===allocationYear);
-    if(!year)return [];
-    const term=terms.find(t=>t.Term_ID===allocationTerm&&t.Academic_Year_ID===allocationYear);
-    const periodStart=term?.Start_Date||year.Start_Date;
-    const periodEnd=term?.End_Date||year.End_Date;
-    const eligible=assignments.filter(a=>{
-      if(a.Academic_Year_ID!==allocationYear||String(a.Assignment_Status).toUpperCase()!=='ACTIVE')return false;
-      if(allocationTerm&&a.Term_ID&&a.Term_ID!==allocationTerm)return false;
-      const start=a.Start_Date||periodStart;
-      const end=a.End_Date||(a.Term_ID?(terms.find(t=>t.Term_ID===a.Term_ID)?.End_Date||year.End_Date):year.End_Date);
-      return start<=periodEnd&&end>=periodStart;
-    });
-    return classes.filter(cls=>allocationClass==='ALL'||cls.Class_ID===allocationClass).map(cls=>{
-      const classAssignments=eligible.filter(a=>a.Class_ID===cls.Class_ID);
-      const classTeachers=classAssignments.filter(a=>a.Assignment_Type==='CLASS_TEACHER').map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
-      const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE');
-      // Include approved subject assignments even when an Academics class-subject offering
-      // is missing, so existing teacher allocations remain visible in this overview.
-      const assignedSubjectIds=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID).map(a=>a.Subject_ID);
-      const subjectIds=[...new Set([...offered.map(x=>x.Subject_ID),...assignedSubjectIds])];
-      const subjectRows=subjectIds.map(subjectId=>{
-        const item=offered.find(x=>x.Subject_ID===subjectId);
-        const subject=subjects.find(x=>x.Subject_ID===subjectId);
-        const name=subject?.Subject_Name||item?.Subject_Name||subjectId;
-        const assigned=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID===subjectId).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
-        return {id:item?.Class_Subject_ID||('assigned-'+subjectId),subjectId,name,teachers:assigned};
-      }).filter((x):x is {id:string;subjectId:string;name:string;teachers:string[]}=>Boolean(x));
-      return {id:cls.Class_ID,name:cls.Class_Name,classTeachers,subjects:subjectRows,unassigned:subjectRows.filter(x=>!x.teachers.length).map(x=>x.name)};
-    });
-  },[years,terms,classes,subjects,classSubjects,assignments,allocationYear,allocationTerm,allocationClass]);
 
   function setFormValue<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
   function openProfile(record:StaffRecord){
@@ -152,41 +109,18 @@ export default function StaffManagementPanel(){
   }
   function defaultAllocationSetup():AllocationSetup{const y=years.find(x=>x.Is_Current===true||String(x.Is_Current).toUpperCase()==='TRUE')||years[0];return {academicYearId:y?.Academic_Year_ID||'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}};}
   function toggleValue(values:string[],value:string){return values.includes(value)?values.filter(x=>x!==value):[...values,value];}
-  function toggleResponsibility(role:string){setAllocationSetup(v=>{let next=toggleValue(v.responsibilities,role);if(role==='SUBJECT_TEACHER'&&next.includes(role))next=next.filter(x=>x!=='ROTATIONAL_TEACHER');if(role==='ROTATIONAL_TEACHER'&&next.includes(role))next=next.filter(x=>x!=='SUBJECT_TEACHER');return {...v,responsibilities:next};});}
-  function buildAllocationPayload():Array<Record<string,string>>{
-    const setup=allocationSetup,year=years.find(x=>x.Academic_Year_ID===setup.academicYearId),termIds=setup.termIds;
-    if(!termIds.length)return [];
-    const rows:Array<Record<string,string>>=[];
-    setup.classIds.forEach(classId=>termIds.forEach(termId=>{
-      const term=terms.find(x=>x.Term_ID===termId),startDate=term?.Start_Date||year?.Start_Date||dateToday();
-      if(setup.responsibilities.includes('CLASS_TEACHER'))rows.push({assignmentType:'CLASS_TEACHER',academicYearId:setup.academicYearId,termId,classId,subjectId:'',startDate,endDate:''});
-      const type=setup.responsibilities.includes('ROTATIONAL_TEACHER')?'ROTATIONAL_TEACHER':'SUBJECT_TEACHER';
-      if(setup.responsibilities.includes('SUBJECT_TEACHER')||setup.responsibilities.includes('ROTATIONAL_TEACHER'))(setup.subjectIdsByClass[classId]||[]).forEach(subjectId=>rows.push({assignmentType:type,academicYearId:setup.academicYearId,termId,classId,subjectId,startDate,endDate:''}));
-    }));
-    return rows;
-  }
-  function openAddForm(){setForm(emptyForm);setCreatedStaffId('');setAllocationSetup(defaultAllocationSetup());setShowForm(true);setFeedback(null);}
+  function openAddForm(){setForm(emptyForm);setShowForm(true);setFeedback(null);}
   function openAddStaffForClassAllocation(){if(!classAssignmentDraft)return;const pending=classAssignmentDraft;const setup=defaultAllocationSetup();setForm(emptyForm);setCreatedStaffId('');setAllocationSetup({...setup,academicYearId:allocationYear||setup.academicYearId,termIds:[allocationTerm],classIds:[pending.classId],responsibilities:[pending.assignmentType==='CLASS_TEACHER'?'CLASS_TEACHER':'SUBJECT_TEACHER'],subjectIdsByClass:pending.subjectId?{[pending.classId]:[pending.subjectId]}:{}});setClassAssignmentDraft(null);setShowForm(true);setFeedback(null);}
-  function closeAddForm(){if(saving)return;setShowForm(false);setCreatedStaffId('');setForm(emptyForm);}
+  function closeAddForm(){if(saving)return;setShowForm(false);setForm(emptyForm);}
   async function register(event:FormEvent){
-    event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:createdStaffId?'Completing teaching allocations…':'Saving staff profile and generating its permanent Staff ID…'});
+    event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:'Saving staff profile and generating its permanent Staff ID…'});
     try{
-      let id=createdStaffId;
-      if(!id){const created=await staffApi('/api/school-admin/staff-register','POST',{staff:serializeStaffForm(form)}) as StaffRecord;id=created.Staff_ID;setCreatedStaffId(id);}else{await staffApi('/api/school-admin/staff-profile','PATCH',{staffId:id,staff:serializeStaffForm(form)});}
-      const rows=form.category==='TEACHING'?buildAllocationPayload():[];
-      if(rows.length>60)throw new Error('This setup creates more than 60 allocations. The staff profile is saved as '+id+'; reduce the batch and complete allocations from Manage.');
-      let expectedAssignmentIds:string[]=[];
-      if(rows.length){
-        setFeedback({kind:'processing',scope:'register',message:'Profile saved. Saving '+rows.length+' explicit teaching allocation(s)…'});
-        const saved=await staffApi('/api/school-admin/staff-assignments','POST',{staffId:id,assignments:rows}) as {assignments:Assignment[]};
-        expectedAssignmentIds=(saved.assignments||[]).map(x=>x.Assignment_ID);
-        if(expectedAssignmentIds.length!==rows.length)throw new Error('The server did not confirm every requested teaching allocation. The staff profile is saved; review and complete allocations from Manage.');
-      }
+      const created=await staffApi('/api/school-admin/staff-register','POST',{staff:serializeStaffForm(form)}) as StaffRecord;
       const refreshed=await load(false);
-      if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===id))throw new Error('The staff record was saved but could not be verified after refresh.');
-      if(expectedAssignmentIds.length&&!expectedAssignmentIds.every(aid=>refreshed.assignments?.some((x:Assignment)=>x.Assignment_ID===aid)))throw new Error('The staff profile is saved, but one or more teaching allocations could not be verified after refresh. Review the staff member in Manage.');
-      setForm(emptyForm);setShowForm(false);setCreatedStaffId('');setFeedback({kind:'success',scope:'general',message:'Staff member and '+rows.length+' allocation(s) saved and verified. Permanent Staff ID: '+id});
-    }catch(error){setFeedback({kind:'error',scope:'register',message:(createdStaffId?'Staff profile '+createdStaffId+' is saved, but allocation completion needs attention: ':'')+(error instanceof Error?error.message:'Staff registration failed.')});if(createdStaffId)void load(false);}
+      if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===created.Staff_ID))throw new Error('The staff record was saved but could not be verified after refresh.');
+      setForm(emptyForm);setShowForm(false);
+      setFeedback({kind:'success',scope:'general',message:'Staff profile saved and verified. Permanent Staff ID: '+created.Staff_ID});
+    }catch(error){setFeedback({kind:'error',scope:'register',message:error instanceof Error?error.message:'Staff registration failed.'});}
     finally{setSaving(false);}
   }
   async function saveProfile(event:FormEvent){
@@ -242,33 +176,7 @@ export default function StaffManagementPanel(){
     }catch(error){setFeedback({kind:'error',scope:'delete',message:error instanceof Error?error.message:'Staff deletion failed.'});}
     finally{setSaving(false);}
   }
-  async function saveClassAllocation(event:FormEvent){
-    event.preventDefault();
-    if(!classAssignmentDraft||!allocationYear)return;
-    if(classAssignmentDraft.assignmentType==='SUBJECT_TEACHER'&&!classAssignmentDraft.subjectId){setFeedback({kind:'error',scope:'assignment',message:'Select a subject for this subject-teacher allocation.'});return;}
-    const year=years.find(x=>x.Academic_Year_ID===allocationYear);
-    const term=terms.find(x=>x.Term_ID===allocationTerm);
-    const startDate=term?.Start_Date||year?.Start_Date||dateToday();
-    setSaving(true);setFeedback({kind:'processing',scope:'assignment',message:'Saving class teaching allocation…'});
-    try{
-      const result=await staffApi('/api/school-admin/staff-assignments','POST',{staffId:classAssignmentDraft.staffId,assignments:[{assignmentType:classAssignmentDraft.assignmentType,academicYearId:allocationYear,termId:allocationTerm,classId:classAssignmentDraft.classId,subjectId:classAssignmentDraft.assignmentType==='CLASS_TEACHER'?'':classAssignmentDraft.subjectId,startDate,endDate:''}]}) as {assignments:Assignment[]};
-      const refreshed=await load(false);const id=result.assignments?.[0]?.Assignment_ID;
-      if(!refreshed||!id||!refreshed.assignments?.some((x:Assignment)=>x.Assignment_ID===id))throw new Error('The allocation was accepted, but it could not be confirmed after refreshing the class overview.');
-      setClassAssignmentDraft(null);setFeedback({kind:'success',scope:'assignment',message:'✓ Class teaching allocation saved and verified.'});
-    }catch(error){setFeedback({kind:'error',scope:'assignment',message:error instanceof Error?error.message:'Class teaching allocation failed.'});}
-    finally{setSaving(false);}
-  }
-  async function endAssignment(id:string){
-    if(!window.confirm('End this teaching assignment? The historical record will be retained.'))return;
-    setSaving(true);setFeedback({kind:'processing',scope:'assignment',message:'Ending teaching assignment…'});
-    try{
-      await staffApi('/api/school-admin/staff-assignment-status','PATCH',{assignmentId:id,endDate:dateToday()});
-      const refreshed=await load(false);const ended=refreshed?.assignments?.find((x:Assignment)=>x.Assignment_ID===id);
-      if(!ended||ended.Assignment_Status!=='ENDED')throw new Error('The assignment end was accepted, but its new status was not confirmed.');
-      setFeedback({kind:'success',scope:'assignment',message:'✓ Teaching assignment ended and verified. Its history remains available.'});
-    }catch(error){setFeedback({kind:'error',scope:'assignment',message:error instanceof Error?error.message:'Assignment could not be ended.'});}
-    finally{setSaving(false);}
-  }
+
   function exportCsv(){
     const rows=[['Staff ID','Staff name','Category','Role','Department','Phone','Email','Assigned classes','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,x.Department,x.Phone_Number,x.Email_Address,x.Assigned_Classes,x.Staff_Status])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
@@ -284,41 +192,14 @@ export default function StaffManagementPanel(){
     <section className="school-module-stat-grid" aria-label="Staff summary">
       {[['Total staff',summary.total],['Active teachers',summary.activeTeachers],['Non-teaching staff',summary.nonTeachingStaff],['On leave',summary.onLeave],['Suspended',summary.suspended||0],['Inactive staff',summary.inactive]].map(([label,value])=><article className="school-module-stat" key={String(label)}><small>{label}</small><strong>{Number(value).toLocaleString('en-GH')}</strong><span>From the school staff register</span></article>)}
     </section>
-    <section className="school-panel staff-class-overview">
-      <div className="school-panel-heading"><div><h2>Class-centred teaching overview</h2><p>Review each class teacher, subject allocation and subjects that still need a teacher. This view uses the same approved assignment records.</p></div></div>
-      <div className="staff-overview-filters">
-        <label>Academic year<select value={allocationYear} onChange={e=>{setAllocationYear(e.target.value);setAllocationTerm('');setAllocationClass('ALL');}}><option value="">Select academic year</option>{years.map(y=><option key={y.Academic_Year_ID} value={y.Academic_Year_ID}>{y.Academic_Year_Name}{y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE'?' · Current':''}</option>)}</select></label>
-        <label>Term scope<select value={allocationTerm} onChange={e=>setAllocationTerm(e.target.value)} disabled={!allocationYear}><option value="">All Terms</option>{terms.filter(t=>t.Academic_Year_ID===allocationYear).map(t=><option key={t.Term_ID} value={t.Term_ID}>{termLabel(t)}</option>)}</select></label>
-        <label>Class<select value={allocationClass} onChange={e=>setAllocationClass(e.target.value)} disabled={!allocationYear}><option value="ALL">All Classes</option>{classes.map(cls=><option key={cls.Class_ID} value={cls.Class_ID}>{cls.Class_Name}</option>)}</select></label>
-      </div>
-      {classAssignmentDraft&&<form className="staff-allocation-row" onSubmit={saveClassAllocation}>
-        <div className="staff-allocation-row-heading"><strong>{classAssignmentDraft.assignmentType==='CLASS_TEACHER'?'Allocate class teacher':'Allocate '+(subjects.find(x=>x.Subject_ID===classAssignmentDraft.subjectId)?.Subject_Name||'subject')+' teacher'} · {classes.find(x=>x.Class_ID===classAssignmentDraft.classId)?.Class_Name||'selected class'}</strong><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>setClassAssignmentDraft(null)}>Cancel</button></div>
-        <label>Teaching staff<select required value={classAssignmentDraft.staffId} onChange={e=>setClassAssignmentDraft(x=>x?({...x,staffId:e.target.value}):x)}><option value="">Select active teacher</option>{staff.filter(x=>x.Staff_Category==='TEACHING'&&x.Staff_Status==='ACTIVE').map(x=><option key={x.Staff_ID} value={x.Staff_ID}>{x.Full_Name} · {x.Staff_ID}</option>)}</select></label>
-        <label>Responsibility<select value={classAssignmentDraft.assignmentType} onChange={e=>setClassAssignmentDraft(x=>x?({...x,assignmentType:e.target.value as ClassAssignmentDraft['assignmentType'],subjectId:''}):x)}><option value="CLASS_TEACHER">Class teacher</option><option value="SUBJECT_TEACHER">Subject teacher</option></select></label>
-        <label>Subject<select required={classAssignmentDraft.assignmentType==='SUBJECT_TEACHER'} disabled={classAssignmentDraft.assignmentType==='CLASS_TEACHER'} value={classAssignmentDraft.subjectId} onChange={e=>setClassAssignmentDraft(x=>x?({...x,subjectId:e.target.value}):x)}><option value="">Select offered subject</option>{classSubjects.filter(x=>x.Class_ID===classAssignmentDraft.classId&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE').map(x=>subjects.find(s=>s.Subject_ID===x.Subject_ID)).filter((x):x is SubjectRecord=>Boolean(x)).map(x=><option key={x.Subject_ID} value={x.Subject_ID}>{x.Subject_Name}</option>)}</select></label>
-        <div className="staff-form-actions"><button type="submit" className="button button--primary" disabled={saving||!classAssignmentDraft.staffId}>{saving&&feedback?.scope==='assignment'?'Saving allocation…':'Save allocation'}</button><button type="button" className="button button--outline" disabled={saving} onClick={openAddStaffForClassAllocation}>Add new staff member</button></div>
-        {feedback?.scope==='assignment'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ':'! '}{feedback.message}</p>}
-      </form>}
-      {!allocationYear?<p className="school-module-empty">Select an academic year to review class teaching allocations.</p>:<div className="staff-overview-table-wrap"><table className="staff-overview-table"><thead><tr><th>Class</th><th>Class teacher</th><th>Subject allocations</th><th>Unassigned subjects</th><th>Action</th></tr></thead><tbody>
-        {classTeachingOverview.map(row=><tr key={row.id}>
-          <td><strong>{row.name}</strong></td>
-          <td>{row.classTeachers.length?<div className="staff-overview-assignees">{row.classTeachers.map(name=><span key={name}>{name}</span>)}</div>:<span className="staff-unassigned-label">Not assigned</span>}</td>
-          <td>{row.subjects.length?<ul className="staff-overview-subject-list">{row.subjects.filter(x=>x.teachers.length).map(x=><li key={x.id}><span>{x.name}</span><span className="staff-overview-assignees">{x.teachers.join(', ')}</span><span className="staff-allocated">Allocated</span></li>)}{!row.subjects.some(x=>x.teachers.length)&&<li className="staff-overview-muted">No subjects allocated yet</li>}</ul>:<span className="staff-overview-muted">No subjects yet</span>}</td>
-          <td>{row.unassigned.length?<ul className="staff-overview-unassigned-list">{row.subjects.filter(x=>!x.teachers.length).map(x=><li key={x.id}><span>{x.name}</span><button type="button" className="staff-allocate-link" disabled={saving} onClick={()=>setClassAssignmentDraft({classId:row.id,staffId:'',assignmentType:'SUBJECT_TEACHER',subjectId:x.subjectId})}>Allocate Teacher</button></li>)}</ul>:row.subjects.length?<span className="staff-allocated">All subjects allocated</span>:<span className="staff-overview-muted">—</span>}</td>
-          <td>{row.classTeachers.length?<span className="staff-allocated">Allocated</span>:<button type="button" className="staff-allocate-link" disabled={saving} onClick={()=>setClassAssignmentDraft({classId:row.id,staffId:'',assignmentType:'CLASS_TEACHER',subjectId:''})}>Allocate Class Teacher</button>}</td>
-        </tr>)}
-        {!classTeachingOverview.length&&<tr><td colSpan={5}>No active classes are available for this selection.</td></tr>}
-      </tbody></table></div>}
-    </section>
-
     {showForm&&<div className="learner-modal-backdrop staff-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeAddForm();}}>
       <section className="learner-edit-modal staff-profile-modal staff-add-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-add-title">
-        <div className="school-panel-heading"><div><span className="school-eyebrow">STAFF REGISTER / NEW RECORD</span><h2 id="staff-add-title">Add staff member</h2><p>{createdStaffId?'Profile saved · '+createdStaffId+' · complete teaching allocations below.':'Complete the staff profile and, where applicable, the teaching allocation.'}</p></div><button type="button" className="button button--outline button--small" onClick={closeAddForm} disabled={saving}>Close</button></div>
+        <div className="school-panel-heading"><div><span className="school-eyebrow">STAFF REGISTER / NEW RECORD</span><h2 id="staff-add-title">Add staff member</h2><p>Register the permanent staff profile here. Teaching responsibilities are assigned centrally in Academics.</p></div><button type="button" className="button button--outline button--small" onClick={closeAddForm} disabled={saving}>Close</button></div>
         <form className="staff-form-grid" onSubmit={register}>
           <label>First name *<input required maxLength={80} value={form.firstName} onChange={e=>setFormValue('firstName',e.target.value)}/></label>
           <label>Middle name<input maxLength={80} value={form.middleName} onChange={e=>setFormValue('middleName',e.target.value)}/></label>
           <label>Last name *<input required maxLength={80} value={form.lastName} onChange={e=>setFormValue('lastName',e.target.value)}/></label>
-          <label>Staff category *<select required value={form.category} onChange={e=>setFormValue('category',e.target.value)} disabled={Boolean(createdStaffId)}><option value="TEACHING">Teaching staff</option><option value="NON_TEACHING">Non-teaching staff</option></select></label>
+          <label>Staff category *<select required value={form.category} onChange={e=>setFormValue('category',e.target.value)}><option value="TEACHING">Teaching staff</option><option value="NON_TEACHING">Non-teaching staff</option></select></label>
           <StaffChoiceField label="Role / designation *" value={form.role} options={STAFF_ROLE_OPTIONS[form.category as keyof typeof STAFF_ROLE_OPTIONS]} required onChange={value=>setFormValue('role',value)}/>
           <StaffChoiceField label="Department" value={form.department} options={DEPARTMENT_OPTIONS} onChange={value=>setFormValue('department',value)}/>
           <label>Phone number<input type="tel" maxLength={40} value={form.phone} onChange={e=>setFormValue('phone',e.target.value)}/></label>
@@ -330,16 +211,6 @@ export default function StaffManagementPanel(){
           <label>Employment start date<input type="date" value={form.employmentStartDate} onChange={e=>setFormValue('employmentStartDate',e.target.value)}/></label>
           <label>Employment end date<input type="date" value={form.employmentEndDate} onChange={e=>setFormValue('employmentEndDate',e.target.value)}/></label>
           <label className="staff-wide">Residential address<textarea rows={2} maxLength={300} value={form.address} onChange={e=>setFormValue('address',e.target.value)}/></label>
-          {form.category==='TEACHING'&&<div className="staff-allocation-builder staff-wide">
-            <div className="staff-section-divider"><h3>Teaching responsibility and allocation</h3><p>Select the academic period, applicable responsibilities, classes and offered subjects. The class-subject list is drawn from this school's active academic setup, not a hard-coded subject list.</p></div>
-            <div className="staff-builder-grid">
-              <label>Academic year *<select required value={allocationSetup.academicYearId} onChange={e=>setAllocationSetup(v=>({...v,academicYearId:e.target.value,termIds:[''],classIds:[],subjectIdsByClass:{}}))}><option value="">Select academic year</option>{years.map(y=><option key={y.Academic_Year_ID} value={y.Academic_Year_ID}>{y.Academic_Year_Name}</option>)}</select></label>
-              <label>Term scope<select value={allocationSetup.termIds[0]||''} onChange={e=>setAllocationSetup(v=>({...v,termIds:[e.target.value]}))}><option value="">All Term</option>{terms.filter(t=>t.Academic_Year_ID===allocationSetup.academicYearId).map(t=><option key={t.Term_ID} value={t.Term_ID}>{termLabel(t)}</option>)}</select></label>
-              <div className="staff-check-group"><strong>Responsibility</strong><div className="staff-check-options">{['CLASS_TEACHER','SUBJECT_TEACHER','ROTATIONAL_TEACHER'].map(role=><label key={role}><input type="checkbox" checked={allocationSetup.responsibilities.includes(role)} onChange={()=>toggleResponsibility(role)}/>{role==='CLASS_TEACHER'?'Class Teacher':role==='SUBJECT_TEACHER'?'Subject Teacher':'Rotational Teacher'}</label>)}</div><small>Rotational teaching is still restricted to the subjects explicitly selected below.</small></div>
-              <div className="staff-check-group staff-check-group--wide"><strong>Class assignment <small>Check as many classes as applicable</small></strong><div className="staff-class-checks">{classes.map(c=><label key={c.Class_ID}><input type="checkbox" checked={allocationSetup.classIds.includes(c.Class_ID)} onChange={()=>setAllocationSetup(v=>({...v,classIds:toggleValue(v.classIds,c.Class_ID),subjectIdsByClass:{...v.subjectIdsByClass,[c.Class_ID]:v.subjectIdsByClass[c.Class_ID]||[]}}))}/>{c.Class_Name}</label>)}</div></div>
-              {(allocationSetup.responsibilities.includes('SUBJECT_TEACHER')||allocationSetup.responsibilities.includes('ROTATIONAL_TEACHER'))&&allocationSetup.classIds.map(classId=>{const cls=classes.find(c=>c.Class_ID===classId),offered=classSubjects.filter(x=>x.Class_ID===classId&&x.Academic_Year_ID===allocationSetup.academicYearId&&String(x.Status).toUpperCase()==='ACTIVE');return <div className="staff-check-group staff-subject-checks" key={classId}><strong>Subjects · {cls?.Class_Name}</strong><div className="staff-subject-options">{offered.map(x=>{const subject=subjects.find(q=>q.Subject_ID===x.Subject_ID);return subject?<label key={x.Subject_ID}><input type="checkbox" checked={(allocationSetup.subjectIdsByClass[classId]||[]).includes(x.Subject_ID)} onChange={()=>setAllocationSetup(v=>({...v,subjectIdsByClass:{...v.subjectIdsByClass,[classId]:toggleValue(v.subjectIdsByClass[classId]||[],x.Subject_ID)}}))}/>{subject.Subject_Name}</label>:null;})}</div>{!offered.length&&<small>No active subjects are configured for this class and academic year.</small>}</div>;})}
-            </div>
-          </div>}
           <div className="staff-form-actions"><button className="button button--primary" type="submit" disabled={saving}>{saving?'Saving staff and allocations…':createdStaffId?'Complete allocations':'Save staff member'}</button><button className="button button--outline" type="button" onClick={closeAddForm} disabled={saving}>Cancel</button></div>
           {feedback?.scope==='register'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}
         </form>
@@ -383,21 +254,11 @@ export default function StaffManagementPanel(){
         </form>
         <div className="staff-delete-panel"><strong>Delete staff permanently</strong><p>The staff record, linked teacher row, assignments, school-user link, role assignments and staff status history will be removed from this workbook. A permanent audit event will be retained. Any linked Firebase login will be disabled and revoked.</p><label>Deletion note *<input maxLength={300} value={deleteReason} onChange={e=>setDeleteReason(e.target.value)} placeholder="Brief reason for permanent deletion"/></label><button type="button" className="button button--danger" disabled={saving||!deleteReason.trim()} onClick={()=>void deleteStaff()}>{saving&&feedback?.scope==='delete'?'Deleting staff…':'Delete staff permanently'}</button>{feedback?.scope==='delete'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}</div>
         <div className="staff-history-list">{selectedHistory.length?selectedHistory.map(x=><div key={x.Status_History_ID}><strong>{x.Previous_Status} → {x.New_Status}</strong><span>{x.Effective_Date} · {x.Reason}</span></div>):<p>No status changes recorded.</p>}</div>
-        {selected.Staff_Category==='TEACHING'&&<><div className="staff-section-divider"><h3>Class and subject assignments</h3><p>Assignments are saved in the existing Teacher_Assignments register for use by academic workflows.</p></div>
-          <form className="staff-allocation-form" onSubmit={saveConfiguredAssignments}>
-            <p className="staff-allocation-help">Use the same allocation controls as Add Staff. Each subject is explicitly selected for a class and period; class-teacher responsibility does not automatically grant subject permissions.</p>
-            <div className="staff-builder-grid">
-              <label>Academic year *<select required value={allocationSetup.academicYearId} onChange={e=>setAllocationSetup(v=>({...v,academicYearId:e.target.value,termIds:[''],classIds:[],subjectIdsByClass:{}}))}><option value="">Select academic year</option>{years.map(y=><option key={y.Academic_Year_ID} value={y.Academic_Year_ID}>{y.Academic_Year_Name}</option>)}</select></label>
-              <label>Term scope<select value={allocationSetup.termIds[0]||''} onChange={e=>setAllocationSetup(v=>({...v,termIds:[e.target.value]}))}><option value="">All Term</option>{terms.filter(t=>t.Academic_Year_ID===allocationSetup.academicYearId).map(t=><option key={t.Term_ID} value={t.Term_ID}>{termLabel(t)}</option>)}</select></label>
-              <div className="staff-check-group"><strong>Responsibility</strong><div className="staff-check-options">{['CLASS_TEACHER','SUBJECT_TEACHER','ROTATIONAL_TEACHER'].map(role=><label key={role}><input type="checkbox" checked={allocationSetup.responsibilities.includes(role)} onChange={()=>setAllocationSetup(v=>({...v,responsibilities:toggleValue(v.responsibilities,role)}))}/>{role==='CLASS_TEACHER'?'Class Teacher':role==='SUBJECT_TEACHER'?'Subject Teacher':'Rotational Teacher'}</label>)}</div><small>Rotational teaching remains restricted to the subjects explicitly selected.</small></div>
-              <div className="staff-check-group staff-check-group--wide"><strong>Class assignment <small>Check as many classes as applicable</small></strong><div className="staff-class-checks">{classes.map(c=><label key={c.Class_ID}><input type="checkbox" checked={allocationSetup.classIds.includes(c.Class_ID)} onChange={()=>setAllocationSetup(v=>({...v,classIds:toggleValue(v.classIds,c.Class_ID),subjectIdsByClass:{...v.subjectIdsByClass,[c.Class_ID]:v.subjectIdsByClass[c.Class_ID]||[]}}))}/>{c.Class_Name}</label>)}</div></div>
-              {(allocationSetup.responsibilities.includes('SUBJECT_TEACHER')||allocationSetup.responsibilities.includes('ROTATIONAL_TEACHER'))&&allocationSetup.classIds.map(classId=>{const cls=classes.find(c=>c.Class_ID===classId),offered=classSubjects.filter(x=>x.Class_ID===classId&&x.Academic_Year_ID===allocationSetup.academicYearId&&String(x.Status).toUpperCase()==='ACTIVE'&&curriculumSubjectAllowed(cls as ClassRecord,subjects.find(subject=>subject.Subject_ID===x.Subject_ID)?.Subject_Name||x.Subject_Name||''));return <div className="staff-check-group staff-subject-checks" key={classId}><strong>Subjects · {cls?.Class_Name}</strong><div className="staff-subject-options">{offered.map(x=>{const subject=subjects.find(q=>q.Subject_ID===x.Subject_ID);return subject?<label key={x.Subject_ID}><input type="checkbox" checked={(allocationSetup.subjectIdsByClass[classId]||[]).includes(x.Subject_ID)} onChange={()=>setAllocationSetup(v=>({...v,subjectIdsByClass:{...v.subjectIdsByClass,[classId]:toggleValue(v.subjectIdsByClass[classId]||[],x.Subject_ID)}}))}/>{subject.Subject_Name}</label>:null;})}</div>{!offered.length&&<small>No active subjects are configured for this class and year.</small>}</div>;})}
-            </div>
-            <div className="staff-form-actions"><button type="submit" className="button button--primary" disabled={saving||selected.Staff_Status!=='ACTIVE'}>{saving&&feedback?.scope==='assignment'?'Saving allocations…':'Save allocations'}</button></div>
-            {feedback?.scope==='assignment'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}
-          </form>
-          <div className="staff-assignment-list">{selectedAssignments.map(x=><div key={x.Assignment_ID}><div><strong>{x.Class_Name||'Class unavailable'}{x.Assignment_Type==='CLASS_TEACHER'?' · Class teacher':x.Assignment_Type==='ROTATIONAL_TEACHER'?' · Rotational teacher · '+(x.Subject_Name||'Subject unavailable'):(x.Subject_Name?' · '+x.Subject_Name:' · Subject unavailable')}</strong><span>{x.Academic_Year_Name}{x.Term_Name?' · '+x.Term_Name:' · Entire academic year'} · {x.Start_Date}{x.End_Date?' to '+x.End_Date:''} · {x.Assignment_Status}</span></div>{['ACTIVE','SUSPENDED'].includes(x.Assignment_Status)&&<button type="button" className="button button--outline button--small" onClick={()=>void endAssignment(x.Assignment_ID)} disabled={saving}>{saving&&feedback?.scope==='assignment'?'Updating…':'End assignment'}</button>}</div>)}{!selectedAssignments.length&&<p>No teaching assignments recorded.</p>}</div>
-        </>}
+        {selected.Staff_Category==='TEACHING'&&<div className="staff-section-divider">
+          <h3>Teaching allocations · read only</h3>
+          <p>Teaching allocations are created, changed and ended in Academics. This panel displays the approved records linked to this permanent Staff ID.</p>
+          <div className="staff-assignment-list">{selectedAssignments.length?selectedAssignments.map(x=><div key={x.Assignment_ID}><div><strong>{x.Class_Name||'Class unavailable'}{x.Assignment_Type==='CLASS_TEACHER'?' · Class teacher':x.Assignment_Type==='ROTATIONAL_TEACHER'?' · Rotational teacher · '+(x.Subject_Name||'Subject unavailable'):(x.Subject_Name?' · '+x.Subject_Name:' · Subject unavailable')}</strong><span>{x.Academic_Year_Name}{x.Term_Name?' · '+x.Term_Name:' · All Terms'} · {x.Start_Date}{x.End_Date?' to '+x.End_Date:''} · {x.Assignment_Status}</span></div></div>):<p>No teaching allocations are recorded for this staff member.</p>}</div>
+        </div>}
       </section>
     </div>}
   </div>;
