@@ -148,6 +148,7 @@ module.exports = async function schoolAdminAction(req,res){
             else throw authError;
           }
         }
+        trustedParams.authRevocationConfirmed = true;
         try {
           const data = await callCentralAppsScript('deleteSchoolStaff', trustedParams, systemActor());
           let authRevocationStatus = authAlreadyMissing ? 'REVOKED' : 'NOT_LINKED';
