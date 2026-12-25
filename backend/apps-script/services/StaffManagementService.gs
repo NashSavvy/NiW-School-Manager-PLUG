@@ -501,7 +501,7 @@ function deleteSchoolStaff_(params) {
       snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Staff_Status_History', 'Staff_ID', id, context.schoolId));
       writeAcademicAudit_(context, 'DELETE_STAFF', 'STAFF', 'STAFF', id,
         'Permanently deleted ' + record.Full_Name + ' (' + id + '). Reason: ' + reason +
-        '. Related teacher, assignment and status-history workbook rows were removed. No linked authentication UID is currently stored in the staff schema.');
+        '. Related teacher, assignment, school-user, role-assignment and status-history rows were removed. Firebase Auth revocation is performed by the trusted Vercel server route.');
     } catch (error) {
       snapshots.slice().reverse().forEach(function (snapshot) { staffRestoreDeletedRows_(snapshot); });
       throw error;
