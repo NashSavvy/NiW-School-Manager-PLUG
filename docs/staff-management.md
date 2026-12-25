@@ -9,7 +9,7 @@ Staff Management is the school-scoped staff master and employment register. It i
 - Legacy `Teachers` rows are migrated idempotently into `Staff`; legacy IDs and rows are retained.
 - Profile updates never change permanent identifiers.
 - Staff status changes are retained in `Staff_Status_History`.
-- Going on leave suspends active teaching allocations. Returning restores only allocations still inside their effective academic period and only when restoration does not create a conflicting primary class-teacher allocation. Conflicting rows remain suspended and are surfaced to the administrator. Becoming inactive ends active or suspended allocations. Reactivating an inactive staff member does not revive ended allocations.
+- Going on leave or an explicit `SUSPENDED` status suspends active teaching allocations. Returning restores only allocations still inside their effective academic period and only when restoration does not create a conflicting primary class-teacher allocation. Conflicting rows remain suspended and are surfaced to the administrator. Becoming inactive ends active or suspended allocations. Reactivating an inactive staff member does not revive ended allocations.
 
 ## Academic catalogues and allocations
 
@@ -24,25 +24,25 @@ A subject must be actively offered to a class in `Class_Subjects` before a teach
 The existing `Teacher_Assignments` table remains the canonical teaching allocation ledger:
 - `CLASS_TEACHER` has a blank Subject_ID and grants class responsibility only.
 - `SUBJECT_TEACHER` requires one active subject offering for the selected class/year.
-- A class teacher may also receive independent subject-teacher allocations.
-- Rotational teaching is represented by multiple explicit class-subject allocations, never a wildcard.
+- `ROTATIONAL_TEACHER` also requires one active subject offering and grants only that exact class-subject scope; multiple rows express the rotation.
+- A class teacher may also receive independent subject-teacher or rotational allocations.
 - Generalist allocation convenience expands to one explicit row per subject offered to that class.
 - Multiple teachers may share a class-subject allocation; overlapping duplicate allocation for the same teacher is blocked.
 - One active primary class teacher is allowed for an overlapping class period.
 - Optional `Term_ID` scopes an allocation to one term; blank means the whole academic year.
 - Start and end dates must fall inside the selected year/term.
 
-Schema v1.4.0 appends `Term_ID` to the existing assignment header. Existing columns, tabs, rows and Teacher_ID values are retained. Legacy assignments with blank Term_ID remain year-wide.
+Schema v1.4.1 appends `Term_ID` and `Shared_Group_ID` to the existing assignment header. Existing columns, tabs, rows and Teacher_ID values are retained. Legacy assignments with blank Term_ID remain year-wide.
 
 ## UI and reliability
 
 Class, subject, year, term and assignment type are dropdown selections populated from the authenticated school workspace. Subject choices are filtered by the selected class and year. Changing year/class clears dependent selections to prevent stale combinations.
 
-Every mutation displays processing feedback at its initiating action. Batch allocations are validated completely before any write. A success check is shown only after the server response succeeds and a fresh workspace read confirms every saved assignment. Failed batches retain their draft rows for correction.
+Every mutation displays processing feedback at its initiating action. Staff can be marked Active, On Leave, Suspended or Inactive; suspension and leave suspend active assignments, while inactive ends them. Batch allocations are validated completely before any write. A success check is shown only after the server response succeeds and a fresh workspace read confirms every saved assignment. Failed batches retain their draft rows for correction.
 
-## Future teacher access
+## Staff account lifecycle
 
-Teacher login is not implemented in this PR. A future `School_Users` record will link to the staff master using `Linked_Person_Type=STAFF` and `Linked_Person_ID=Staff_ID`. Staff_ID is not a password; credentials and sessions must remain in the selected authentication provider, never in Google Sheets.
+Staff login provisioning is not yet part of this workflow. If a `School_Users` row already links a staff member using `Linked_Person_Type=STAFF` or `TEACHER` and `Linked_Person_ID=Staff_ID`, permanent deletion disables and then deletes that Firebase Auth user through the trusted Vercel server route. The workbook cascade removes the Staff row, Teachers compatibility row, Teacher_Assignments, Staff_Status_History, School_Users row and User_Role_Assignments. The immutable school audit event is retained. If Firebase deletion fails after the account is disabled, the UI reports `DISABLED_PENDING_DELETE` for follow-up. If no linked account exists, no login is available to revoke. Staff_ID is not a password; credentials and sessions remain in Firebase, never in Google Sheets.
 
 Effective teacher access will be the intersection of an active authenticated account, role permission capability, active teaching assignment scope, and the learner's class placement for the requested academic period.
 
@@ -64,3 +64,5 @@ See [Teaching Assignment and Teacher Access Architecture](teaching-assignment-an
 - `createSchoolStaffAssignment` (backward-compatible single-row action)
 - `createSchoolStaffAssignments` (atomic batch action)
 - `endSchoolStaffAssignment`
+- `getSchoolStaffAccountLink` (trusted server-side deletion preflight)
+- `deleteSchoolStaff` (audited cascade deletion; linked Firebase account revocation is orchestrated by Vercel)
