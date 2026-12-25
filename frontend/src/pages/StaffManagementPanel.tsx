@@ -126,7 +126,7 @@ export default function StaffManagementPanel(){
     return classes.filter(cls=>allocationClass==='ALL'||cls.Class_ID===allocationClass).map(cls=>{
       const classAssignments=eligible.filter(a=>a.Class_ID===cls.Class_ID);
       const classTeachers=classAssignments.filter(a=>a.Assignment_Type==='CLASS_TEACHER').map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
-      const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE');
+      const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE'&&curriculumSubjectAllowed(cls,subjects.find(subject=>subject.Subject_ID===x.Subject_ID)?.Subject_Name||x.Subject_Name||''));
       const subjectRows=offered.map(item=>{
         const subject=subjects.find(x=>x.Subject_ID===item.Subject_ID);
         const assigned=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID===item.Subject_ID).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
