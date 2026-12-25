@@ -88,10 +88,10 @@ test('staff workbook supports permanent staff profiles, status history and teach
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
-  for(const route of ['staff-register','staff-profile','staff-status','subjects','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
   assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
   assert.doesNotMatch(api, /'staff-delete'\s*:/, 'Staff Management must not expose destructive staff deletion');
-  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
 });
@@ -158,4 +158,16 @@ test('class-centred subject offerings support bulk activation and safe reactivat
 test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
   const staffService=fs.readFileSync(path.join(root,'backend/apps-script/services/StaffManagementService.gs'),'utf8');
   assert.match(staffService,/staffMap\[String\(x\.Staff_ID\)\] = x; if \(x\.Teacher_ID\) staffMap\[String\(x\.Teacher_ID\)\] = x;/);
+});
+
+test('existing subject records can be edited without creating a second catalogue identity',()=>{
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(academics,/setEditingSubjectId\(item\.Subject_ID\)/);
+  assert.match(academics,/educationLevels:String\(item\.Applicable_Education_Levels\|\|item\.Education_Level/);
+  assert.match(api,/'subject':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(api,/scriptAction:\s*'updateSchoolSubject'/);
+  assert.match(service,/function updateSchoolSubject_\(params\)/);
+  assert.match(service,/SUBJECT_HAS_INCOMPATIBLE_OFFERINGS/);
 });
