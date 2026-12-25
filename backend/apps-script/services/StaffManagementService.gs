@@ -492,6 +492,7 @@ function deleteSchoolStaff_(params) {
     var record = staffObject_(staff.headers, staff.values);
     var teacherId = String(record.Teacher_ID || (record.Staff_Category === 'TEACHING' ? id : ''));
     var accountLink = getSchoolStaffAccountLink_({staffId:id,firebaseUid:params.firebaseUid,schoolId:context.schoolId});
+    if (accountLink.firebaseUid && params.authRevocationConfirmed !== true) throw apiError_('AUTH_REVOCATION_REQUIRED', 'The linked Firebase login must be disabled by the trusted server before staff deletion.');
     try {
       snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId));
       if (teacherId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Teachers', 'Teacher_ID', teacherId, context.schoolId));
