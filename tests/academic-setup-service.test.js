@@ -462,3 +462,18 @@ test('subject update is blocked if revised applicability would invalidate an act
   );
   assert.equal(sheets.Subjects.values[1][10], 'CRECHE,NURSERY');
 });
+
+test('subject update is blocked if revised applicability would invalidate active teaching assignments', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Classes.appendRow(['CLASS-C', schoolId, 'CRECHE', 'Creche', 'CRECHE', 1, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE'],category:'CORE'}})",
+    context
+  );
+  sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', 'CLASS-C', subject.Subject_ID, 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubject_({subjectId:'" + subject.Subject_ID + "',subject:{name:'Penmanship',code:'PEN',educationLevels:['PRIMARY'],category:'CORE'}})", context),
+    /active or suspended teaching assignments/i
+  );
+  assert.equal(sheets.Subjects.values[1][10], 'CRECHE');
+});
