@@ -36,9 +36,9 @@ test('staff service retains existing teacher IDs and links staff assignment refe
   assert.match(source,/function staffMigrateLegacyTeachers_/);
   assert.match(source,/function updateSchoolStaffStatus_/);
   assert.match(source,/function staffAdjustAssignmentsForStatus_/);
-  assert.match(source,/nextStatus === 'ON_LEAVE' && current === 'ACTIVE'/);
+  assert.match(source,/(nextStatus === 'ON_LEAVE' \|\| nextStatus === 'SUSPENDED') && current === 'ACTIVE'/);
   assert.match(source,/nextStatus === 'INACTIVE' && \(current === 'ACTIVE' \|\| current === 'SUSPENDED'\)/);
-  assert.match(source,/nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED'/);
+  assert.match(source,/nextStatus === 'ACTIVE' && \(previousStatus === 'ON_LEAVE' \|\| previousStatus === 'SUSPENDED'\) && current === 'SUSPENDED'/);
 });
 
 test('staff leave suspends teaching assignments, return restores them, and inactive status ends them',()=>{
