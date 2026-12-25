@@ -166,7 +166,6 @@ test('rotational teaching uses the same exact subject scope and conflict protect
   assert.equal(context.staffAssignmentConflicts_(rotational,other,year,null),true);
   assert.equal(context.staffAssignmentConflicts_({...rotational,Shared_Group_ID:'G1'},{...other,Shared_Group_ID:'G1'},year,null),false);
   assert.match(source,/ROTATIONAL_TEACHER/);
-  assert.match(source,/function deleteSchoolStaff_/);
 });
 test('staff suspension suspends assignments and reactivation restores eligible assignments',()=>{
   const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Term_ID'];
@@ -184,14 +183,8 @@ test('staff suspension suspends assignments and reactivation restores eligible a
 });
 
 
-test('staff deletion resolves a unique linked school login and records cascade deletion support',()=>{
-  assert.match(source,/function getSchoolStaffAccountLink_\(params\)/);
-  assert.match(source,/function deleteSchoolStaff_\(params\)/);
-  assert.match(source,/AUTH_REVOCATION_REQUIRED/);
-  assert.match(source,/isSchoolAdmin/);
-  assert.match(source,/School_Users/);
-  assert.match(source,/User_Role_Assignments/);
-  assert.match(source,/staffDeleteRowsById_/);
+test('staff service contains no destructive staff deletion operation',()=>{
+  assert.doesNotMatch(source,/deleteSchoolStaff_|staffDeleteRowsById_|getSchoolStaffAccountLink_/);
 });
 
 test('staff assignment and teacher access share multi-level subject applicability',()=>{
