@@ -135,6 +135,10 @@ module.exports = async function schoolAdminAction(req,res){
       if (action === 'staff-delete') {
         const trustedParams = Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId });
         const link = await callCentralAppsScript('getSchoolStaffAccountLink', trustedParams, systemActor());
+        if (link.isSchoolAdmin) {
+          const error = new Error('This staff member is linked to a school administrator role. Transfer or remove that role before permanently deleting the staff record.');
+          error.statusCode = 409; throw error;
+        }
         if (link.firebaseUid && link.firebaseUid === user.uid) {
           const error = new Error('You cannot permanently delete the staff record linked to your currently signed-in administrator account. Transfer administrator access first.');
           error.statusCode = 409; throw error;
