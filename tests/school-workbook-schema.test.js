@@ -119,7 +119,7 @@ test('class removal is an audited status transition rather than a destructive AP
   const academic=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
   assert.match(api,/'class-status':\s*\{\s*method:\s*'PATCH'/);
   assert.match(api,/scriptAction:\s*'updateSchoolClassStatus'/);
-  assert.match(code,/'updateSchoolClassStatus'/);
+  assert.match(code,/case 'updateSchoolClassStatus'/);
   assert.match(academic,/function updateSchoolClassStatus_\(params\)/);
   assert.match(academic,/ARCHIVE_CLASS/);
   assert.doesNotMatch(api,/'class-status':\s*\{\s*method:\s*'DELETE'/);
@@ -169,5 +169,7 @@ test('existing subject records can be edited without creating a second catalogue
   assert.match(api,/'subject':\s*\{\s*method:\s*'PATCH'/);
   assert.match(api,/scriptAction:\s*'updateSchoolSubject'/);
   assert.match(service,/function updateSchoolSubject_\(params\)/);
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  assert.match(code,/case 'updateSchoolSubject'/);
   assert.match(service,/SUBJECT_HAS_INCOMPATIBLE_OFFERINGS/);
 });
