@@ -57,7 +57,6 @@ function doGet() {
       'updateSchoolStaffStatus',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
-      'deleteSchoolStaff',
       'getSchoolStaffAccountLink',
     ],
   });
