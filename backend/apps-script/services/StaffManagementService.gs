@@ -429,6 +429,9 @@ function assertTeacherAssignmentAccess_(context, params) {
         String(record.Academic_Year_ID) === yearId && String(record.Status).toUpperCase() === 'ACTIVE';
     });
     if (!subject || !offered) deny('The selected subject is not currently offered to this class.');
+    if (!staffSubjectAppliesToClass_(subject.Education_Level, schoolClass.Education_Level)) {
+      deny('The selected subject is not configured for this class education level.');
+    }
   }
   var assignment = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).find(function (record) {
     var type = String(record.Assignment_Type || (record.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
