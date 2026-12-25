@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
 import SchoolWorkspaceNavigation from '../components/SchoolWorkspaceNavigation';
 import LearnerManagementPanel from './LearnerManagementPanel';
 import StaffManagementPanel from './StaffManagementPanel';
@@ -564,7 +565,7 @@ function AcademicTeachingAllocationPanel() {
   const [viewYearId, setViewYearId] = useState('');
   const [viewTermId, setViewTermId] = useState('');
   const [viewClassId, setViewClassId] = useState('');
-  const [focusClassId, setFocusClassId] = useState('');
+  
 
   async function refresh() {
     setError('');
@@ -665,7 +666,7 @@ function AcademicTeachingAllocationPanel() {
     return batch;
   }
 
-  async function saveAssignments(event: React.FormEvent<HTMLFormElement>) {
+  async function saveAssignments(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const batch = buildAssignments();
     if (!staffId || !academicYearId || !classIds.length || !responsibilities.length || !batch.length) {
@@ -721,7 +722,6 @@ function AcademicTeachingAllocationPanel() {
 
   function prepareClassTeacher() {
     if (!viewClassId) return;
-    setFocusClassId(viewClassId);
     setClassIds([viewClassId]);
     setResponsibilities(['CLASS_TEACHER']);
     setSubjectIdsByClass({});
@@ -792,7 +792,7 @@ function AcademicTeachingAllocationPanel() {
               })}
               <div className="academic-allocation-actions">
                 <button className="button button--primary" type="submit" disabled={saving || loading}>{saving ? 'Saving allocations…' : 'Review and save allocations'}</button>
-                <button className="button button--outline" type="button" disabled={saving} onClick={() => { setClassIds([]); setResponsibilities([]); setSubjectIdsByClass({}); setFocusClassId(''); }}>Clear selections</button>
+                <button className="button button--outline" type="button" disabled={saving} onClick={() => { setClassIds([]); setResponsibilities([]); setSubjectIdsByClass({}); }}>Clear selections</button>
               </div>
             </form>
             <div className="school-panel-heading"><div><h3>Class-centred allocation overview</h3><p>Review the approved class teacher and every subject offering for the selected academic period.</p></div></div>
