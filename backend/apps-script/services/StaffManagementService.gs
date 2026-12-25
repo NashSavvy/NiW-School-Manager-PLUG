@@ -275,7 +275,7 @@ function createSchoolStaffAssignments_(params) {
       if (subjectId) {
         subject = subjects.find(function (x) { return String(x.Subject_ID) === subjectId && String(x.Subject_Status).toUpperCase() === 'ACTIVE'; });
         if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active subject.');
-        if (!staffSubjectAppliesToClass_(subject.Education_Level, cls.Education_Level)) {
+        if (!staffSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
           throw apiError_('SUBJECT_LEVEL_MISMATCH', 'Allocation ' + rowNumber + ': the subject is not configured for this class level.');
         }
         var offered = offerings.some(function (x) {
@@ -429,7 +429,7 @@ function assertTeacherAssignmentAccess_(context, params) {
         String(record.Academic_Year_ID) === yearId && String(record.Status).toUpperCase() === 'ACTIVE';
     });
     if (!subject || !offered) deny('The selected subject is not currently offered to this class.');
-    if (!staffSubjectAppliesToClass_(subject.Education_Level, schoolClass.Education_Level)) {
+    if (!staffSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, schoolClass.Education_Level)) {
       deny('The selected subject is not configured for this class education level.');
     }
   }
