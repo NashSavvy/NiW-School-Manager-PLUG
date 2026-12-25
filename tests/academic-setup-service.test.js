@@ -429,3 +429,36 @@ test('reactivating a class-subject offering preserves its original permanent ID'
   assert.equal(restored.Is_Compulsory, true);
   assert.equal(sheets.Class_Subjects.values.length, 2);
 });
+
+test('subject updates preserve the permanent Subject_ID while expanding applicable levels', () => {
+  const { context, sheets } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE'],category:'CORE',displayOrder:1}})",
+    context
+  );
+  const updated = vm.runInContext(
+    "updateSchoolSubject_({subjectId:'" + created.Subject_ID + "',subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE','NURSERY','KINDERGARTEN'],category:'CORE',displayOrder:1}})",
+    context
+  );
+  assert.equal(updated.Subject_ID, created.Subject_ID);
+  assert.equal(updated.Education_Level, 'CRECHE');
+  assert.equal(updated.Applicable_Education_Levels, 'CRECHE,NURSERY,KINDERGARTEN');
+  assert.equal(sheets.Subjects.values.length, 2);
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'UPDATE_SUBJECT');
+});
+
+test('subject update is blocked if revised applicability would invalidate an active class offering', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-N', schoolId, 'NUR1', 'Nursery 1', 'NURSERY', 2, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Numeracy',code:'NUM',educationLevels:['CRECHE','NURSERY'],category:'CORE'}})",
+    context
+  );
+  vm.runInContext("createSchoolClassSubject_({classId:'CLASS-N',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})", context);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubject_({subjectId:'" + subject.Subject_ID + "',subject:{name:'Numeracy',code:'NUM',educationLevels:['CRECHE'],category:'CORE'}})", context),
+    /active class-subject offerings/i
+  );
+  assert.equal(sheets.Subjects.values[1][10], 'CRECHE,NURSERY');
+});
