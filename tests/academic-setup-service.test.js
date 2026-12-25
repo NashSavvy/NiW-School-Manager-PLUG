@@ -49,7 +49,7 @@ function makeContext() {
       'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status',
       'Created_At', 'Updated_At'
     ]),
-    Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Applicable_Education_Levels','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At']),
+    Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At','Applicable_Education_Levels']),
     Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status']),
     Classes: makeSheet([
       'Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level',
