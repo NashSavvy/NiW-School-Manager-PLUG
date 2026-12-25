@@ -324,11 +324,9 @@ test('class-subject offering rejects an education-level mismatch',()=>{
 test('one subject can apply to Creche, Nursery and Kindergarten without duplicate subject records', () => {
   const { context, sheets, schoolId } = makeContext();
   sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
-  sheets.Classes.appendRow(
-    ['CLASS-C', schoolId, 'CRECHE', 'Creche', 'CRECHE', 1, '', '', 'ACTIVE', '', ''],
-    ['CLASS-N', schoolId, 'NUR1', 'Nursery 1', 'NURSERY', 2, '', '', 'ACTIVE', '', ''],
-    ['CLASS-K', schoolId, 'KG1', 'KG 1', 'KINDERGARTEN', 3, '', '', 'ACTIVE', '', '']
-  );
+  sheets.Classes.appendRow(['CLASS-C', schoolId, 'CRECHE', 'Creche', 'CRECHE', 1, '', '', 'ACTIVE', '', '']);
+  sheets.Classes.appendRow(['CLASS-N', schoolId, 'NUR1', 'Nursery 1', 'NURSERY', 2, '', '', 'ACTIVE', '', '']);
+  sheets.Classes.appendRow(['CLASS-K', schoolId, 'KG1', 'KG 1', 'KINDERGARTEN', 3, '', '', 'ACTIVE', '', '']);
   const subject = vm.runInContext(
     "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE','NURSERY','KINDERGARTEN'],category:'CORE',displayOrder:1}})",
     context
