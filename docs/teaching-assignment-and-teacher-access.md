@@ -24,7 +24,7 @@ The school workspace navigation contains six management areas:
 
 The workbook already contains the required identity and relationship tables: `Staff`, `Teachers`, `Teacher_Assignments`, `Classes`, `Subjects`, `Class_Subjects`, `Academic_Years`, `Academic_Terms`, `Learners`, `Learner_Class_History`, `Assessment_Entries`, `Attendance_Records`, `School_Attendance_Days`, fee ledger tables, report publication tables, `School_Users`, `Roles`, `Permissions`, `Role_Permissions`, `User_Role_Assignments`, and audit records.
 
-The current assignment implementation has one row per teacher/class/year and an optional subject. It infers `CLASS_TEACHER` when subject is blank and `SUBJECT_TEACHER` when a subject is selected. It does not currently validate that a subject is actually offered to the selected class in `Class_Subjects`, does not support term-specific allocation, and the Academic Setup UI does not yet maintain the subject catalogue or class-subject offerings. These are integration gaps to close.
+The current assignment implementation writes explicit rows to `Teacher_Assignments`, validates active class-subject offerings and supports year-wide or term-specific scope. The Staff UI now supports multi-class and per-class subject checkbox allocation. Subject catalogue and offering completeness remain an Academics configuration responsibility.
 
 ## 3. Core domain model
 
@@ -42,9 +42,9 @@ The existing `Teacher_Assignments` table remains the canonical teaching allocati
 
 - `CLASS_TEACHER`: class-level responsibility for one class. Subject_ID is blank. There may be only one active primary class teacher for a class within an overlapping academic period.
 - `SUBJECT_TEACHER`: authority to teach/assess one subject in one class. Subject_ID is required.
-- A class teacher who also teaches subjects receives one CLASS_TEACHER row plus separate SUBJECT_TEACHER rows.
-- A rotational teacher is simply a teacher with SUBJECT_TEACHER rows for multiple classes. No separate identity or wildcard permission is created.
-- Generalist teachers (common in preschool through Basic 3) receive explicit SUBJECT_TEACHER rows for each subject offered in their class. The UI may offer “Select all subjects offered to this class” as a bulk convenience, but it must create one explicit row per subject.
+- A class teacher who also teaches subjects receives one CLASS_TEACHER row plus separate subject-teacher rows.
+- `ROTATIONAL_TEACHER` is a distinct assignment label but retains exact class-subject scope; each class, subject and academic period requires its own row.
+- Generalist teachers receive explicit rows for each subject selected from the class's active offerings. No wildcard subject permission is created.
 - Multiple teachers may be allocated to the same class-subject where the school intentionally uses shared teaching. Duplicate overlapping allocations for the same teacher/class/subject/period are rejected.
 
 ### 3.3 Academic period
@@ -69,24 +69,24 @@ Append optional `Term_ID` to the end of `Teacher_Assignments` (do not reorder or
 
 ## 4. Assignment UI and controlled inputs
 
-All entity selections must use dropdowns populated from the authenticated school's current workspace data. Do not ask users to type class names, subject names, academic years, terms, or assignment types.
+All entity selections must use controlled inputs populated from the authenticated school's current workspace data. Do not ask users to type class names, subject names, academic years or terms.
 
 The allocation editor must provide:
 
 1. Staff member (when allocating from the central allocation workspace); otherwise the selected staff profile is fixed and displayed.
 2. Academic year dropdown (active years only).
 3. Term-scope checkboxes filtered by selected academic year, with an exclusive “All Terms” choice.
-4. Class dropdown (active classes only).
+4. Multi-select class checkboxes (active classes only).
 5. Responsibility checkboxes: Class Teacher, Subject Teacher and Rotational Teacher. Rotational rows remain subject-specific and never create wildcard access.
 6. Subject checkboxes are filtered by each selected class and academic year's active `Class_Subjects` offerings. They are required for Subject Teacher and Rotational Teacher.
 7. Start date and optional end date.
 8. A reviewable allocation list before saving.
 
-Changing academic year resets the term and re-filters offerings. Changing class resets the subject and loads only offerings for that class/year. Class teacher selection clears and disables Subject. Subject teacher selection requires a subject. Stale/inactive options must not remain selectable.
+Changing academic year resets the term, class and subject selections. Selecting multiple classes displays a separate subject checkbox group for each selected class/year. Class Teacher can coexist with either subject-teaching mode. Subject Teacher and Rotational Teacher are mutually exclusive modes; both require at least one selected subject for every class receiving that responsibility. Stale/inactive options must not remain selectable.
 
-Support multiple allocation rows in one editing session. The administrator can add/remove draft rows and save the batch. The server validates every row before writing any row. If any row fails validation or conflicts, no rows in that batch are written; return row-specific diagnostics. This avoids partially allocating a teacher across several classes.
+The allocation builder expands the selected classes, terms, responsibilities and subjects into explicit rows. The server validates the complete batch before writing any row. If any row fails validation or conflicts, no rows in that batch are written; return row-specific diagnostics. The UI limits each submission to 60 allocations.
 
-“Select all subjects offered to this class” is a convenience that expands into explicit subject rows in the draft; it is never stored as a wildcard.
+Subject options are read from the school's active `Class_Subjects` offerings for the selected class and academic year. The Staff UI does not hard-code a second subject catalogue.
 
 ## 5. Backend validation and lifecycle
 
@@ -112,7 +112,7 @@ Staff lifecycle:
 - Returning to ACTIVE from ON_LEAVE or SUSPENDED restores only assignments suspended by that transition, subject to their dates and academic period still being valid and no replacement primary class-teacher allocation having been made. Conflicting assignments remain suspended and are reported to the administrator.
 - INACTIVE ends active or suspended assignments.
 - Reactivating an INACTIVE staff member does not revive ended assignments automatically; an administrator must create new allocations.
-- Account suspension/deactivation (when School User Management is implemented) blocks sign-in independently of staff status and assignments.
+- Staff status and assignment checks deny teaching access when the staff record is not ACTIVE. Full school-user suspension/deactivation controls remain a separate School User Management lifecycle.
 
 ## 6. Effective teacher access model
 
