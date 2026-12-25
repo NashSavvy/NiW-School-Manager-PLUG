@@ -487,6 +487,7 @@ function getSchoolStaffAccountLink_(params) {
   });
   var isSchoolAdmin = roleAssignments.some(function (assignment) {
     var role = roleMap[String(assignment.Role_ID)] || {};
+    if (String(role.Role_Status || '').toUpperCase() !== 'ACTIVE') return false;
     return String(role.Role_Type || '').toUpperCase().indexOf('ADMIN') >= 0 ||
       String(role.Role_Name || '').toUpperCase().indexOf('ADMIN') >= 0;
   });
