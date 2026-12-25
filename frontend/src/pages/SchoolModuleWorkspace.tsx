@@ -836,7 +836,6 @@ function AcademicTeachingAllocationPanel() {
 
   function prepareSubjectTeacher() {
     if (!viewClassId) return;
-    setFocusClassId(viewClassId);
     setClassIds([viewClassId]);
     setResponsibilities(['SUBJECT_TEACHER']);
     setSubjectIdsByClass({ [viewClassId]: [] });
