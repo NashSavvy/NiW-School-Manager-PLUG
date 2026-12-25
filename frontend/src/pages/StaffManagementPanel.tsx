@@ -48,7 +48,7 @@ async function staffApi(url:string,method='GET',body?:Record<string,unknown>){
   if(!response.ok||payload.ok!==true){if(response.status===401||response.status===403)window.location.assign('/login');throw new Error(payload.message||'The staff operation could not be completed.');}
   return payload.data;
 }
-function termLabel(term:TermRecord){const name=String(term.Term_Name||'').toLowerCase();if(/first|1st|term\\s*1/.test(name))return 'First Term';if(/second|2nd|term\\s*2/.test(name))return 'Second Term';if(/third|3rd|term\\s*3/.test(name))return 'Third Term';return term.Term_Name;}
+function termLabel(term:TermRecord){const name=String(term.Term_Name||'').toLowerCase();if(/first|1st|term *1/.test(name))return 'First Term';if(/second|2nd|term *2/.test(name))return 'Second Term';if(/third|3rd|term *3/.test(name))return 'Third Term';return term.Term_Name;}
 function dateToday(){return new Date().toISOString().slice(0,10);}
 function csvCell(value:unknown){return '"'+String(value??'').replace(/"/g,'""')+'"';}
 
