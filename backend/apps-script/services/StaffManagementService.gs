@@ -60,7 +60,8 @@ function getSchoolStaffWorkspace_(params) {
       activeTeachers: staff.filter(function (x) { return x.Staff_Category === 'TEACHING' && x.Staff_Status === 'ACTIVE'; }).length,
       nonTeachingStaff: staff.filter(function (x) { return x.Staff_Category === 'NON_TEACHING' && x.Staff_Status === 'ACTIVE'; }).length,
       onLeave: staff.filter(function (x) { return x.Staff_Status === 'ON_LEAVE'; }).length,
-      inactive: staff.filter(function (x) { return x.Staff_Status === 'INACTIVE'; }).length
+      inactive: staff.filter(function (x) { return x.Staff_Status === 'INACTIVE'; }).length,
+      suspended: staff.filter(function (x) { return x.Staff_Status === 'SUSPENDED'; }).length
     },
     migratedLegacyTeachers: migrated
   };
@@ -161,7 +162,7 @@ function updateSchoolStaffStatus_(params) {
   var nextStatus = staffText_(params.status, 30, 'Select a staff status.').toUpperCase();
   var effectiveDate = staffDate_(params.effectiveDate || new Date().toISOString().slice(0, 10), 'Enter a valid effective date.');
   var reason = staffText_(params.reason, 300, 'Provide a reason for the status change.');
-  if (['ACTIVE', 'INACTIVE', 'ON_LEAVE'].indexOf(nextStatus) < 0) throw apiError_('INVALID_STAFF_STATUS', 'Choose Active, Inactive or On leave.');
+  if (['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'SUSPENDED'].indexOf(nextStatus) < 0) throw apiError_('INVALID_STAFF_STATUS', 'Choose Active, On leave, Suspended or Inactive.');
   var context = getSchoolAcademicContext_(params);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -533,9 +534,9 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
     for (var i = 1; i < values.length; i++) {
       if (String(values[i][schoolIndex] || '') !== context.schoolId || String(values[i][teacherIndex] || '') !== staffId) continue;
       var current = String(values[i][statusIndex] || '').toUpperCase(), next = current, endDate = values[i][endIndex] || '';
-      if (nextStatus === 'ON_LEAVE' && current === 'ACTIVE') next = 'SUSPENDED';
+      if ((nextStatus === 'ON_LEAVE' || nextStatus === 'SUSPENDED') && current === 'ACTIVE') next = 'SUSPENDED';
       else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) { next = 'ENDED'; endDate = effectiveDate; }
-      else if (nextStatus === 'ACTIVE' && previousStatus === 'ON_LEAVE' && current === 'SUSPENDED') {
+      else if (nextStatus === 'ACTIVE' && (previousStatus === 'ON_LEAVE' || previousStatus === 'SUSPENDED') && current === 'SUSPENDED') {
         var termId = String(headers.indexOf('Term_ID') >= 0 ? values[i][headers.indexOf('Term_ID')] || '' : '');
         var yearId = String(headers.indexOf('Academic_Year_ID') >= 0 ? values[i][headers.indexOf('Academic_Year_ID')] || '' : '');
         var yearRecord = allYears.find(function (x) { return String(x.Academic_Year_ID) === yearId; });
@@ -709,5 +710,5 @@ function staffEmail_(value) {
 
 function staffStatus_(value) {
   var status = String(value || '').trim().toUpperCase();
-  return status === 'ON_LEAVE' || status === 'ON LEAVE' ? 'ON_LEAVE' : status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+  return status === 'ON_LEAVE' || status === 'ON LEAVE' ? 'ON_LEAVE' : status === 'SUSPENDED' ? 'SUSPENDED' : status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
 }
