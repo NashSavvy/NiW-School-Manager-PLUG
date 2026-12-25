@@ -4,7 +4,7 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 50 tabs',()=>{
-  assert.equal(contract.version,'1.4.1'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
+  assert.equal(contract.version,'1.4.2'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.1';
+  let version='1.4.2';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -79,6 +79,7 @@ test('staff workbook supports permanent staff profiles, status history and teach
   for(const field of ['Staff_ID','School_ID','First_Name','Middle_Name','Last_Name','Full_Name','Staff_Category','Role','Phone_Number','Email_Address','Highest_Qualification','Employment_Type','Staff_Status','Teacher_ID']) assert.ok(staff.includes(field));
   const history=contract.tabs.Staff_Status_History.headers;
   for(const field of ['Staff_ID','Previous_Status','New_Status','Effective_Date','Reason','Changed_By']) assert.ok(history.includes(field));
+  assert.ok(contract.tabs.Subjects.headers.includes('Applicable_Education_Levels'),'subject catalogue must support multiple applicable education levels');
   assert.ok(contract.tabs.Teachers.headers.includes('Teacher_ID'));
   for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
