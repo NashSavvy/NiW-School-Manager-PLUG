@@ -144,11 +144,14 @@ function doPost(event) {
         case 'createSchoolClass':
           data = createSchoolClass_(params);
           break;
-        case 'deleteSchoolClass':
-          data = deleteSchoolClass_(params);
+        case 'updateSchoolClassStatus':
+          data = updateSchoolClassStatus_(params);
           break;
         case 'createSchoolSubject':
           data = createSchoolSubject_(params);
+          break;
+        case 'updateSchoolSubject':
+          data = updateSchoolSubject_(params);
           break;
         case 'createSchoolClassSubject':
           data = createSchoolClassSubject_(params);
@@ -186,18 +189,14 @@ function doPost(event) {
         case 'updateSchoolStaffStatus':
           data = updateSchoolStaffStatus_(params);
           break;
-        case 'createSchoolStaffAssignment':
-          data = createSchoolStaffAssignment_(params);
-          break;
+
         case 'createSchoolStaffAssignments':
           data = createSchoolStaffAssignments_(params);
           break;
         case 'endSchoolStaffAssignment':
           data = endSchoolStaffAssignment_(params);
           break;
-        case 'deleteSchoolStaff':
-          data = deleteSchoolStaff_(params);
-          break;
+
         case 'getSchoolStaffAccountLink':
           data = getSchoolStaffAccountLink_(params);
           break;
