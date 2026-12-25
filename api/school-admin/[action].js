@@ -135,15 +135,22 @@ module.exports = async function schoolAdminAction(req,res){
       if (action === 'staff-delete') {
         const trustedParams = Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId });
         const link = await callCentralAppsScript('getSchoolStaffAccountLink', trustedParams, systemActor());
+        if (link.firebaseUid && link.firebaseUid === user.uid) {
+          const error = new Error('You cannot permanently delete the staff record linked to your currently signed-in administrator account. Transfer administrator access first.');
+          error.statusCode = 409; throw error;
+        }
         const auth = link.firebaseUid ? getFirebaseAdminAuth() : null;
-        let disabledUid = '';
+        let disabledUid = '', authAlreadyMissing = false;
         if (auth && link.firebaseUid) {
-          await auth.updateUser(link.firebaseUid, { disabled: true });
-          disabledUid = link.firebaseUid;
+          try { await auth.updateUser(link.firebaseUid, { disabled: true }); disabledUid = link.firebaseUid; }
+          catch (authError) {
+            if (authError && authError.code === 'auth/user-not-found') authAlreadyMissing = true;
+            else throw authError;
+          }
         }
         try {
           const data = await callCentralAppsScript('deleteSchoolStaff', trustedParams, systemActor());
-          let authRevocationStatus = 'NOT_LINKED';
+          let authRevocationStatus = authAlreadyMissing ? 'REVOKED' : 'NOT_LINKED';
           if (auth && disabledUid) {
             try {
               await auth.deleteUser(disabledUid);
