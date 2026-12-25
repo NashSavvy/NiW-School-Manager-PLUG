@@ -153,51 +153,6 @@ module.exports = async function schoolAdminAction(req,res){
       if (staffRoute.method !== 'GET') assertSchoolCsrf(req);
       const user = await verifySchoolSession(req);
       const input = staffRoute.params(req.body || {});
-      if (action === 'staff-delete') {
-        const trustedParams = Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId });
-        const link = await callCentralAppsScript('getSchoolStaffAccountLink', trustedParams, systemActor());
-        if (link.isSchoolAdmin) {
-          const error = new Error('This staff member is linked to a school administrator role. Transfer or remove that role before permanently deleting the staff record.');
-          error.statusCode = 409; throw error;
-        }
-        if (link.firebaseUid && link.firebaseUid === user.uid) {
-          const error = new Error('You cannot permanently delete the staff record linked to your currently signed-in administrator account. Transfer administrator access first.');
-          error.statusCode = 409; throw error;
-        }
-        const auth = link.firebaseUid ? getFirebaseAdminAuth() : null;
-        let disabledUid = '', authAlreadyMissing = false;
-        if (auth && link.firebaseUid) {
-          try { await auth.updateUser(link.firebaseUid, { disabled: true }); disabledUid = link.firebaseUid; }
-          catch (authError) {
-            if (authError && authError.code === 'auth/user-not-found') authAlreadyMissing = true;
-            else throw authError;
-          }
-        }
-        trustedParams.authRevocationConfirmed = true;
-        try {
-          const data = await callCentralAppsScript('deleteSchoolStaff', trustedParams, systemActor());
-          let authRevocationStatus = authAlreadyMissing ? 'REVOKED' : 'NOT_LINKED';
-          if (auth && disabledUid) {
-            try {
-              await auth.deleteUser(disabledUid);
-              authRevocationStatus = 'REVOKED';
-            } catch (authError) {
-              if (authError && authError.code === 'auth/user-not-found') authRevocationStatus = 'REVOKED';
-              else authRevocationStatus = 'DISABLED_PENDING_DELETE';
-            }
-          }
-          data.authRevocationStatus = authRevocationStatus;
-          return res.status(200).json({ok:true,data});
-        } catch (deleteError) {
-          if (auth && disabledUid) {
-            try { await auth.updateUser(disabledUid, { disabled: false }); }
-            catch (restoreError) {
-              deleteError.message = 'Staff workbook deletion failed and the linked login could not be automatically re-enabled. Contact NiW support before restoring access.';
-            }
-          }
-          throw deleteError;
-        }
-      }
       const data = await callCentralAppsScript(staffRoute.scriptAction, Object.assign({}, input, { firebaseUid:user.uid, schoolId:user.schoolId }), systemActor());
       return res.status(staffRoute.method === 'POST' ? 201 : 200).json({ok:true,data});
     }
