@@ -240,13 +240,13 @@ function createSchoolStaffAssignments_(params) {
       var yearId = staffText_(input.academicYearId, 100, 'Select an academic year.');
       var termId = String(input.termId || '').trim();
       var subjectId = String(input.subjectId || '').trim();
-      if (['CLASS_TEACHER','SUBJECT_TEACHER'].indexOf(type) < 0) {
-        throw apiError_('INVALID_ASSIGNMENT_TYPE', 'Allocation ' + rowNumber + ': choose Class teacher or Subject teacher.');
+      if (['CLASS_TEACHER','SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(type) < 0) {
+        throw apiError_('INVALID_ASSIGNMENT_TYPE', 'Allocation ' + rowNumber + ': choose Class teacher, Subject teacher or Rotational teacher.');
       }
       if (type === 'CLASS_TEACHER' && subjectId) {
         throw apiError_('INVALID_CLASS_TEACHER_SUBJECT', 'Allocation ' + rowNumber + ': a class-teacher allocation cannot include a subject.');
       }
-      if (type === 'SUBJECT_TEACHER' && !subjectId) {
+      if ((type === 'SUBJECT_TEACHER' || type === 'ROTATIONAL_TEACHER') && !subjectId) {
         throw apiError_('SUBJECT_REQUIRED', 'Allocation ' + rowNumber + ': select a subject for a subject-teacher allocation.');
       }
       var cls = classes.find(function (x) { return String(x.Class_ID) === classId && String(x.Class_Status).toUpperCase() === 'ACTIVE'; });
@@ -285,7 +285,7 @@ function createSchoolStaffAssignments_(params) {
         throw apiError_('ASSIGNMENT_OUTSIDE_ACADEMIC_PERIOD', 'Allocation ' + rowNumber + ': assignment dates must fall within the selected academic period.');
       }
       var sharedGroupId = staffText_(input.sharedGroupId, 100, '');
-      if (sharedGroupId && type !== 'SUBJECT_TEACHER') {
+      if (sharedGroupId && type !== 'SUBJECT_TEACHER' && type !== 'ROTATIONAL_TEACHER') {
         throw apiError_('INVALID_SHARED_ASSIGNMENT', 'A shared teaching group can only be used for a subject-teacher allocation.');
       }
       var candidate = {
@@ -424,7 +424,7 @@ function assertTeacherAssignmentAccess_(context, params) {
   }
   var assignment = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).find(function (record) {
     var type = String(record.Assignment_Type || (record.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
-    var correctType = subjectId ? type === 'SUBJECT_TEACHER' && String(record.Subject_ID) === subjectId : type === 'CLASS_TEACHER';
+    var correctType = subjectId ? (type === 'SUBJECT_TEACHER' || type === 'ROTATIONAL_TEACHER') && String(record.Subject_ID) === subjectId : type === 'CLASS_TEACHER';
     var start = String(record.Start_Date || (record.Term_ID && term ? term.Start_Date : year.Start_Date) || '');
     var end = String(record.End_Date || (record.Term_ID && term ? term.End_Date : year.End_Date) || '');
     return String(record.Teacher_ID) === String(staff.Teacher_ID || staff.Staff_ID) &&
@@ -456,6 +456,64 @@ function endSchoolStaffAssignment_(params) {
     catch (error) { sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]); throw error; }
     return record;
   } finally { lock.releaseLock(); }
+}
+
+
+/**
+ * Destructively removes a staff member and their workbook-linked academic rows.
+ * The immutable academic audit event is retained. Staff login revocation is not
+ * performed here: the current staff schema has no Firebase/Auth UID linkage.
+ */
+function deleteSchoolStaff_(params) {
+  var id = staffText_(params.staffId, 100, 'A valid Staff ID is required.');
+  var reason = staffText_(params.reason, 300, 'Provide a reason for deleting this staff record.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  var snapshots = [];
+  try {
+    var staff = staffFindRow_(context.spreadsheet.getSheetByName('Staff'), 'Staff_ID', id, context.schoolId);
+    if (!staff) throw apiError_('STAFF_NOT_FOUND', 'The staff record could not be found in this school.');
+    var record = staffObject_(staff.headers, staff.values);
+    var teacherId = String(record.Teacher_ID || (record.Staff_Category === 'TEACHING' ? id : ''));
+    try {
+      snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId));
+      if (teacherId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Teachers', 'Teacher_ID', teacherId, context.schoolId));
+      if (teacherId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Teacher_Assignments', 'Teacher_ID', teacherId, context.schoolId));
+      snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Staff_Status_History', 'Staff_ID', id, context.schoolId));
+      writeAcademicAudit_(context, 'DELETE_STAFF', 'STAFF', 'STAFF', id,
+        'Permanently deleted ' + record.Full_Name + ' (' + id + '). Reason: ' + reason +
+        '. Related teacher, assignment and status-history workbook rows were removed. No linked authentication UID is currently stored in the staff schema.');
+    } catch (error) {
+      snapshots.slice().reverse().forEach(function (snapshot) { staffRestoreDeletedRows_(snapshot); });
+      throw error;
+    }
+    return { staffId: id, deleted: true, authRevocationStatus: 'NOT_LINKED',
+      message: 'Staff workbook records were deleted. No linked login identity was available to revoke.' };
+  } finally { lock.releaseLock(); }
+}
+
+function staffDeleteRowsById_(spreadsheet, sheetName, idHeader, id, schoolId) {
+  var sheet = spreadsheet.getSheetByName(sheetName);
+  if (!sheet || sheet.getLastRow() < 1) return { sheet: sheet, rows: [] };
+  var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
+  var idIndex = headers.indexOf(idHeader), schoolIndex = headers.indexOf('School_ID');
+  if (idIndex < 0 || schoolIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The ' + sheetName + ' worksheet has an incompatible header row.');
+  var rows = [];
+  for (var i = 1; i < values.length; i++) {
+    if (String(values[i][schoolIndex] || '') === String(schoolId) && String(values[i][idIndex] || '') === String(id)) {
+      rows.push({ rowNumber: i + 1, values: values[i].slice() });
+    }
+  }
+  rows.slice().reverse().forEach(function (row) { sheet.deleteRow(row.rowNumber); });
+  return { sheet: sheet, rows: rows };
+}
+
+function staffRestoreDeletedRows_(snapshot) {
+  if (!snapshot || !snapshot.sheet || !snapshot.rows || !snapshot.rows.length) return;
+  snapshot.rows.slice().sort(function (a, b) { return a.rowNumber - b.rowNumber; }).forEach(function (row) {
+    snapshot.sheet.insertRowBefore(row.rowNumber);
+    snapshot.sheet.getRange(row.rowNumber, 1, 1, row.values.length).setValues([row.values]);
+  });
 }
 
 function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate) {
