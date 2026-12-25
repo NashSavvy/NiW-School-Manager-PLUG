@@ -187,7 +187,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [customYear, setCustomYear] = useState(false);
   const [customSection, setCustomSection] = useState(false);
   const [selectedClassGroups, setSelectedClassGroups] = useState<string[]>([]);
-  const [deletingClassId, setDeletingClassId] = useState('');
+  const [changingClassStatusId, setChangingClassStatusId] = useState('');
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
@@ -372,7 +372,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     const action = nextStatus === 'INACTIVE' ? 'archive' : 'reactivate';
     if (!window.confirm((nextStatus === 'INACTIVE' ? 'Archive ' : 'Reactivate ') + className + '? Historical class, learner, assessment and allocation references will be retained.')) return;
     setSaving(true);
-    setDeletingClassId(classId);
+    setChangingClassStatusId(classId);
     setOperation((nextStatus === 'INACTIVE' ? 'Archiving ' : 'Reactivating ') + className);
     setFeedback({ status: 'processing', title: (nextStatus === 'INACTIVE' ? 'Archiving ' : 'Reactivating ') + className, message: 'Validating dependent records and updating class status…' });
     try {
@@ -385,7 +385,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       setFeedback({ status: 'error', title: 'Class status not changed', message });
     } finally {
       setSaving(false);
-      setDeletingClassId('');
+      setChangingClassStatusId('');
       setOperation('');
     }
   }
@@ -589,7 +589,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table">
           <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="button button--outline button--small" title={(item.Class_Status==='ACTIVE'?'Archive ':'Reactivate ')+item.Class_Name} disabled={saving} onClick={() => void changeClassStatus(item.Class_ID, item.Class_Name, item.Class_Status)}>{deletingClassId === item.Class_ID ? 'Saving…' : item.Class_Status==='ACTIVE'?'Archive':'Reactivate'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
+          <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="button button--outline button--small" title={(item.Class_Status==='ACTIVE'?'Archive ':'Reactivate ')+item.Class_Name} disabled={saving} onClick={() => void changeClassStatus(item.Class_ID, item.Class_Name, item.Class_Status)}>{changingClassStatusId === item.Class_ID ? 'Saving…' : item.Class_Status==='ACTIVE'?'Archive':'Reactivate'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
         </table></div>
       </section>
       {feedback && (
