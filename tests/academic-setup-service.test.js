@@ -477,3 +477,25 @@ test('subject update is blocked if revised applicability would invalidate active
   );
   assert.equal(sheets.Subjects.values[1][10], 'CRECHE');
 });
+
+test('subject deactivation is blocked until active offerings and teaching assignments are resolved', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  const subject = vm.runInContext("createSchoolSubject_({subject:{name:'Science',code:'SCI',educationLevels:['PRIMARY'],category:'CORE'}})", context);
+  const offering = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})", context);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubjectStatus_({subjectId:'" + subject.Subject_ID + "',status:'INACTIVE'})", context),
+    /active class-subject offering/i
+  );
+  vm.runInContext("updateSchoolClassSubjectStatus_({classSubjectId:'" + offering.Class_Subject_ID + "',status:'INACTIVE'})", context);
+  sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', 'CLASS-1', subject.Subject_ID, 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolSubjectStatus_({subjectId:'" + subject.Subject_ID + "',status:'INACTIVE'})", context),
+    /active or suspended teaching assignment/i
+  );
+  sheets.Teacher_Assignments.values.pop();
+  const inactive = vm.runInContext("updateSchoolSubjectStatus_({subjectId:'" + subject.Subject_ID + "',status:'INACTIVE'})", context);
+  assert.equal(inactive.Subject_Status, 'INACTIVE');
+  assert.equal(sheets.Subjects.values[1][7], 'INACTIVE');
+});
