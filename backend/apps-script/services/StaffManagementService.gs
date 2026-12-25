@@ -477,7 +477,20 @@ function getSchoolStaffAccountLink_(params) {
       String(user.Account_Status || '').toUpperCase() !== 'DELETED';
   });
   if (linked.length > 1) throw apiError_('MULTIPLE_STAFF_LOGIN_LINKS', 'More than one login is linked to this staff member. Resolve the duplicate account links before deletion.');
-  return linked.length ? { userId: String(linked[0].User_ID), firebaseUid: String(linked[0].Firebase_UID || '') } : { userId: '', firebaseUid: '' };
+  if (!linked.length) return { userId: '', firebaseUid: '', isSchoolAdmin: false };
+  var userId = String(linked[0].User_ID);
+  var roles = staffReadRows_(context.spreadsheet, 'Roles', context.schoolId, 'Role_ID');
+  var roleMap = {};
+  roles.forEach(function (role) { roleMap[String(role.Role_ID)] = role; });
+  var roleAssignments = staffReadRows_(context.spreadsheet, 'User_Role_Assignments', context.schoolId, 'Assignment_ID').filter(function (assignment) {
+    return String(assignment.User_ID) === userId && String(assignment.Assignment_Status || '').toUpperCase() === 'ACTIVE';
+  });
+  var isSchoolAdmin = roleAssignments.some(function (assignment) {
+    var role = roleMap[String(assignment.Role_ID)] || {};
+    return String(role.Role_Type || '').toUpperCase().indexOf('ADMIN') >= 0 ||
+      String(role.Role_Name || '').toUpperCase().indexOf('ADMIN') >= 0;
+  });
+  return { userId: userId, firebaseUid: String(linked[0].Firebase_UID || ''), isSchoolAdmin: isSchoolAdmin };
 }
 
 function deleteSchoolStaff_(params) {
