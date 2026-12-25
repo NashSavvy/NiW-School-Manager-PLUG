@@ -985,6 +985,32 @@
 }
 
 
+.academic-allocation-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  grid-column: 1 / -1;
+}
+.academic-allocation-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  margin: 8px 0 14px;
+  padding: 11px 13px;
+  border: 1px solid var(--border, #dbe2ea);
+  border-radius: 9px;
+  background: var(--surface-muted, #f7f8f7);
+  color: var(--text-secondary, #64748b);
+  font-size: 0.8rem;
+}
+.academic-allocation-summary strong {
+  color: var(--text-primary, #172033);
+  font-size: 0.86rem;
+}
+.academic-allocation-summary span { font-size: 0.78rem; }
+
 /* Academic setup processing, bulk creation and responsive controls. */
 .school-loading-spinner{width:27px;height:27px;display:inline-block;flex:0 0 27px;border:3px solid #e5ece3;border-top-color:#477d4d;border-radius:50%;animation:niw-spin .8s linear infinite}
 @keyframes niw-spin{to{transform:rotate(360deg)}}
