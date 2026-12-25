@@ -347,7 +347,7 @@ function updateSchoolSubject_(params) {
   var subjectId = academicText_(params.subjectId, 100, 'Select a subject.');
   var input = params.subject || {};
   var name = academicText_(input.name, 100, 'Enter a subject name.');
-  var code = academicText_(input.code, 30, 'Enter a subject code.').toUpperCase().replace(/\\s+/g, '-');
+  var code = academicText_(input.code, 30, 'Enter a subject code.').toUpperCase().replace(/\s+/g, '-');
   var requestedLevels = Array.isArray(input.educationLevels) ? input.educationLevels : [input.educationLevel];
   var allowedLevels = ['CRECHE','NURSERY','KINDERGARTEN','PRIMARY','JHS','GENERAL'];
   var levels = requestedLevels.map(function (value) { return String(value || '').trim().toUpperCase(); })
