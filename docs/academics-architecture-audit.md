@@ -73,6 +73,10 @@ This audit is based on source inspection of the feature branch. It does not cert
 - Staff Management no longer exposes allocation write endpoints or permanent staff deletion through the workspace API. Staff lifecycle is managed through status transitions, preserving staff, teacher, assignment and history records.
 - Academics appears before Staff in the existing workspace navigation. New controls use the existing workspace CSS, Source Sans 3 inheritance, original dark/green/off-white palette, and compact label sizing.
 
+## Scope not yet implemented in this slice
+
+Learner progression/promotion workflows and assessment/grading configuration are not added by the current Academics–Staff ownership refactor. They remain separate Academics capabilities to design against their existing data consumers before implementation; this slice does not add placeholder controls or competing records.
+
 ## Remaining verification
 
 - Complete CI API/security tests, frontend type-check and production build on the latest feature-branch commit.
