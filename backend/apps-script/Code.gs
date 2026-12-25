@@ -55,7 +55,6 @@ function doGet() {
       'createSchoolStaff',
       'updateSchoolStaff',
       'updateSchoolStaffStatus',
-      'createSchoolStaffAssignment',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
       'deleteSchoolStaff',
