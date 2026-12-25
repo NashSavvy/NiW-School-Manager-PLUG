@@ -153,3 +153,28 @@ test('returning from leave does not restore a class-teacher allocation that conf
   assert.equal(snapshots.length,0);
   assert.equal(snapshots.restorationConflicts.length,1);
 });
+
+
+test('rotational teaching uses the same exact subject scope and conflict protections',()=>{
+  const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  const rotational={Teacher_ID:'STAFF-1',Class_ID:'CLASS-4',Subject_ID:'SCI',Assignment_Type:'ROTATIONAL_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''};
+  const other={...rotational,Teacher_ID:'STAFF-2',Assignment_Type:'SUBJECT_TEACHER'};
+  assert.equal(context.staffAssignmentConflicts_(rotational,other,year,null),true);
+  assert.equal(context.staffAssignmentConflicts_({...rotational,Shared_Group_ID:'G1'},{...other,Shared_Group_ID:'G1'},year,null),false);
+  assert.match(source,/ROTATIONAL_TEACHER/);
+  assert.match(source,/function deleteSchoolStaff_/);
+});
+test('staff suspension suspends assignments and reactivation restores eligible assignments',()=>{
+  const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Term_ID'];
+  const rows=[headers,['A1','SCH-1','STAFF-1','CLASS-1','SCI','ROTATIONAL_TEACHER','AY-1','2026-09-01','','ACTIVE','','','']];
+  const sheetRows=rows.map(row=>row.slice());
+  const sheet={getLastRow:()=>sheetRows.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>sheetRows.map(row=>row.slice())}),getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(values)=>{sheetRows[row-1]=values[0].slice();}})};
+  const data={schoolId:'SCH-1',spreadsheet:{getSheetByName:()=>sheet}};
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Teacher_Assignments'?
+    [{Assignment_ID:'A1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-1',Subject_ID:'SCI',Assignment_Type:'ROTATIONAL_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''}]:
+    name==='Academic_Years'?[{Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31'}]:[];
+  context.staffAdjustAssignmentsForStatus_(data,'STAFF-1','ACTIVE','SUSPENDED','2026-12-25');
+  assert.equal(sheetRows[1][9],'SUSPENDED');
+  context.staffAdjustAssignmentsForStatus_(data,'STAFF-1','SUSPENDED','ACTIVE','2026-12-26');
+  assert.equal(sheetRows[1][9],'ACTIVE');
+});
