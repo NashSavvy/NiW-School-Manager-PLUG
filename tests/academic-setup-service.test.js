@@ -396,3 +396,17 @@ test('class-subject offering cannot be deactivated while active or suspended tea
   );
   assert.equal(sheets.Class_Subjects.values[1][6], 'ACTIVE');
 });
+
+test('class archive is blocked until active class-subject offerings are deactivated', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const created = vm.runInContext(
+    "createSchoolClass_({schoolClass:{code:'BASIC-7',name:'Basic 7',educationLevel:'PRIMARY'}})",
+    context
+  );
+  sheets.Class_Subjects.appendRow(['CSO-1', schoolId, created.Class_ID, 'SUB-1', 'AY-1', true, 'ACTIVE']);
+  assert.throws(
+    () => vm.runInContext("updateSchoolClassStatus_({classId:'" + created.Class_ID + "',status:'INACTIVE'})", context),
+    /active class-subject offering/i
+  );
+  assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
+});
