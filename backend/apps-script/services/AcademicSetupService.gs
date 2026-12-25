@@ -292,10 +292,6 @@ function updateSchoolClassStatus_(params) {
   } finally { lock.releaseLock(); }
 }
 
-/** Backward-compatible action alias. Class rows are archived, never deleted. */
-function deleteSchoolClass_(params) {
-  return updateSchoolClassStatus_({ classId: params.classId, status: 'INACTIVE', schoolId: params.schoolId, firebaseUid: params.firebaseUid });
-}
 
 function createSchoolSubject_(params) {
   var input = params.subject || {};
