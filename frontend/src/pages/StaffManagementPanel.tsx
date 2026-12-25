@@ -15,7 +15,8 @@ type SubjectRecord = {Subject_ID:string;Subject_Name:string;Subject_Code:string;
 type YearRecord = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current:boolean|string};
 type TermRecord = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
 type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Status:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string};
-type AssignmentDraft = {key:number;assignmentType:'CLASS_TEACHER'|'SUBJECT_TEACHER';academicYearId:string;termId:string;classId:string;subjectId:string;startDate:string;endDate:string};
+type AssignmentDraft = {key:number;assignmentType:'CLASS_TEACHER'|'SUBJECT_TEACHER'|'ROTATIONAL_TEACHER';academicYearId:string;termId:string;classId:string;subjectId:string;startDate:string;endDate:string};
+type AllocationSetup = {academicYearId:string;termIds:string[];classIds:string[];responsibilities:string[];subjectIdsByClass:Record<string,string[]>};
 type ClassAssignmentDraft = {classId:string;staffId:string;assignmentType:'CLASS_TEACHER'|'SUBJECT_TEACHER';subjectId:string};
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
 type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Created_At:string};
@@ -57,6 +58,10 @@ export default function StaffManagementPanel(){
   const [search,setSearch]=useState('');
   const [categoryFilter,setCategoryFilter]=useState('ALL');
   const [statusFilter,setStatusFilter]=useState('ALL');
+  const [classFilter,setClassFilter]=useState('ALL');
+  const [allocationSetup,setAllocationSetup]=useState<AllocationSetup>({academicYearId:'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}});
+  const [createdStaffId,setCreatedStaffId]=useState('');
+  const [deleteReason,setDeleteReason]=useState('');
   const [allocationYear,setAllocationYear]=useState('');
   const [allocationTerm,setAllocationTerm]=useState('');
   const [classAssignmentDraft,setClassAssignmentDraft]=useState<ClassAssignmentDraft|null>(null);
@@ -79,8 +84,9 @@ export default function StaffManagementPanel(){
   const filtered=useMemo(()=>staff.filter(x=>{
     const q=search.trim().toLowerCase();
     const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,x.Assigned_Classes].some(v=>String(v||'').toLowerCase().includes(q));
-    return matches&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
-  }),[staff,search,categoryFilter,statusFilter]);
+    const inClass=classFilter==='ALL'||assignments.some(a=>a.Teacher_ID===(x.Teacher_ID||x.Staff_ID)&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE');
+    return matches&&inClass&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
+  }),[staff,search,categoryFilter,statusFilter,classFilter,assignments]);
 
   useEffect(()=>{
     if(allocationYear||!years.length)return;
@@ -121,14 +127,33 @@ export default function StaffManagementPanel(){
     const currentYear=years.find(y=>y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE')||years[0];
     setAssignmentDrafts([newAssignmentDraft(currentYear?.Academic_Year_ID||'',currentYear?.Start_Date||dateToday())]);
   }
+  function defaultAllocationSetup():AllocationSetup{const y=years.find(x=>x.Is_Current===true||String(x.Is_Current).toUpperCase()==='TRUE')||years[0];return {academicYearId:y?.Academic_Year_ID||'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}};}
+  function toggleValue(values:string[],value:string){return values.includes(value)?values.filter(x=>x!==value):[...values,value];}
+  function buildAllocationPayload():Array<Record<string,string>>{
+    const setup=allocationSetup,year=years.find(x=>x.Academic_Year_ID===setup.academicYearId),termIds=setup.termIds.length?setup.termIds:[''];
+    const rows:Array<Record<string,string>>=[];
+    setup.classIds.forEach(classId=>termIds.forEach(termId=>{
+      const term=terms.find(x=>x.Term_ID===termId),startDate=term?.Start_Date||year?.Start_Date||dateToday();
+      if(setup.responsibilities.includes('CLASS_TEACHER'))rows.push({assignmentType:'CLASS_TEACHER',academicYearId:setup.academicYearId,termId,classId,subjectId:'',startDate,endDate:''});
+      const type=setup.responsibilities.includes('ROTATIONAL_TEACHER')?'ROTATIONAL_TEACHER':'SUBJECT_TEACHER';
+      if(setup.responsibilities.includes('SUBJECT_TEACHER')||setup.responsibilities.includes('ROTATIONAL_TEACHER'))(setup.subjectIdsByClass[classId]||[]).forEach(subjectId=>rows.push({assignmentType:type,academicYearId:setup.academicYearId,termId,classId,subjectId,startDate,endDate:''}));
+    }));
+    return rows;
+  }
+  function openAddForm(){setForm(emptyForm);setCreatedStaffId('');setAllocationSetup(defaultAllocationSetup());setShowForm(true);setFeedback(null);}
+  function closeAddForm(){if(saving)return;setShowForm(false);setCreatedStaffId('');setForm(emptyForm);}
   async function register(event:FormEvent){
-    event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:'Saving staff profile and generating its permanent Staff ID…'});
+    event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:createdStaffId?'Completing teaching allocations…':'Saving staff profile and generating its permanent Staff ID…'});
     try{
-      const created=await staffApi('/api/school-admin/staff-register','POST',{staff:form}) as StaffRecord;
+      let id=createdStaffId;
+      if(!id){const created=await staffApi('/api/school-admin/staff-register','POST',{staff:form}) as StaffRecord;id=created.Staff_ID;setCreatedStaffId(id);}
+      const rows=form.category==='TEACHING'?buildAllocationPayload():[];
+      if(rows.length>60)throw new Error('This setup creates more than 60 allocations. The staff profile is saved as '+id+'; reduce the batch and complete allocations from Manage.');
+      if(rows.length){setFeedback({kind:'processing',scope:'register',message:'Profile saved. Saving '+rows.length+' explicit teaching allocation(s)…'});await staffApi('/api/school-admin/staff-assignments','POST',{staffId:id,assignments:rows});}
       const refreshed=await load(false);
-      if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===created.Staff_ID))throw new Error('The server accepted registration, but the new staff record was not confirmed after refresh.');
-      setForm(emptyForm);setShowForm(false);setFeedback({kind:'success',scope:'register',message:'✓ Staff profile saved and verified. Permanent Staff ID: '+created.Staff_ID});
-    }catch(error){setFeedback({kind:'error',scope:'register',message:error instanceof Error?error.message:'Staff registration failed.'});}
+      if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===id))throw new Error('The staff record was saved but could not be verified after refresh.');
+      setForm(emptyForm);setShowForm(false);setCreatedStaffId('');setFeedback({kind:'success',scope:'general',message:'Staff member and '+rows.length+' allocation(s) saved and verified. Permanent Staff ID: '+id});
+    }catch(error){setFeedback({kind:'error',scope:'register',message:(createdStaffId?'Staff profile '+createdStaffId+' is saved, but allocation completion needs attention: ':'')+(error instanceof Error?error.message:'Staff registration failed.')});if(createdStaffId)void load(false);}
     finally{setSaving(false);}
   }
   async function saveProfile(event:FormEvent){
