@@ -193,7 +193,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [classForm, setClassForm] = useState({
     code: 'BASIC-1', name: 'Basic 1', educationLevel: 'PRIMARY', gradeOrder: '1', section: '', capacity: ''
   });
-  const [subjectForm, setSubjectForm] = useState({code:'',name:'',educationLevel:'PRIMARY',category:'CORE',displayOrder:'1'});
+  const [subjectForm, setSubjectForm] = useState({code:'',name:'',educationLevels:['PRIMARY'] as string[],category:'CORE',displayOrder:'1'});
   const [classSubjectForm, setClassSubjectForm] = useState({classId:'',subjectId:'',academicYearId:'',isCompulsory:true});
   const levels = [
     { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
@@ -431,18 +431,18 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           event.preventDefault();
           void (async () => {
             const saved = await submit('/api/school-admin/subjects', 'POST', {subject:{...subjectForm,displayOrder:Number(subjectForm.displayOrder||1)}}, 'Subject created.');
-            if(saved)setSubjectForm({code:'',name:'',educationLevel:'PRIMARY',category:'CORE',displayOrder:String(data.subjects.length+2)});
+            if(saved)setSubjectForm({code:'',name:'',educationLevels:['PRIMARY'],category:'CORE',displayOrder:String(data.subjects.length+2)});
           })();
         }}>
           <label>Subject name<input required maxLength={100} value={subjectForm.name} onChange={event=>setSubjectForm({...subjectForm,name:event.target.value})} placeholder="e.g. Science"/></label>
           <label>Subject code<input required maxLength={30} value={subjectForm.code} onChange={event=>setSubjectForm({...subjectForm,code:event.target.value.toUpperCase()})} placeholder="e.g. SCI"/></label>
-          <label>Education level<select required value={subjectForm.educationLevel} onChange={event=>setSubjectForm({...subjectForm,educationLevel:event.target.value})}>{[{value:'CRECHE',label:'Creche'},{value:'NURSERY',label:'Nursery'},{value:'KINDERGARTEN',label:'Kindergarten'},{value:'PRIMARY',label:'Primary'},{value:'JHS',label:'JHS'},{value:'GENERAL',label:'General / all levels'}].map(x=><option key={x.value} value={x.value}>{x.label}</option>)}</select></label>
+          <fieldset className="academic-level-options"><legend>Applicable education levels *</legend><div className="academic-level-options__grid">{[{value:'CRECHE',label:'Creche'},{value:'NURSERY',label:'Nursery'},{value:'KINDERGARTEN',label:'Kindergarten (KG)'},{value:'PRIMARY',label:'Primary / Basic'},{value:'JHS',label:'JHS'},{value:'GENERAL',label:'All levels'}].map(level=><label key={level.value}><input type="checkbox" checked={subjectForm.educationLevels.includes(level.value)} onChange={event=>setSubjectForm(previous=>({...previous,educationLevels:event.target.checked?(level.value==='GENERAL'?['GENERAL']:[...previous.educationLevels.filter(value=>value!=='GENERAL'),level.value]):previous.educationLevels.filter(value=>value!==level.value)}))}/>{level.label}</label>)}</div><small>Select every level that follows this subject curriculum. Preschool subjects can be shared across Creche, Nursery and KG.</small></fieldset>
           <label>Subject category<select required value={subjectForm.category} onChange={event=>setSubjectForm({...subjectForm,category:event.target.value})}><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="CO_CURRICULAR">Co-curricular</option><option value="OTHER">Other</option></select></label>
           <label>Display order<input type="number" min="1" max="999" value={subjectForm.displayOrder} onChange={event=>setSubjectForm({...subjectForm,displayOrder:event.target.value})}/></label>
-          <button className="button button--primary" type="submit" disabled={saving}>{saving&&operation==='Subject created.'?'Saving…':'Add subject'}</button>
+          <button className="button button--primary" type="submit" disabled={saving||subjectForm.educationLevels.length===0}>{saving&&operation==='Subject created.'?'Saving…':'Add subject'}</button>
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Subject</th><th>Code</th><th>Education level</th><th>Category</th><th>Status</th></tr></thead><tbody>
-          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{item.Education_Level}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td></tr>):<tr><td colSpan={5}>No subjects configured yet.</td></tr>}
+          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{String(item.Education_Level||'').split(/[;,|]/).filter(Boolean).join(', ')}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td></tr>):<tr><td colSpan={5}>No subjects configured yet.</td></tr>}
         </tbody></table></div>
       </section>
 
@@ -457,7 +457,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         }}>
           <label>Academic year<select required value={classSubjectForm.academicYearId} onChange={event=>setClassSubjectForm({...classSubjectForm,academicYearId:event.target.value,classId:'',subjectId:''})}><option value="">Select academic year</option>{data.academicYears.filter(x=>x.Academic_Year_Status==='ACTIVE').map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label>
           <label>Class<select required value={classSubjectForm.classId} onChange={event=>setClassSubjectForm({...classSubjectForm,classId:event.target.value,subjectId:''})}><option value="">Select class</option>{data.classes.filter(x=>x.Class_Status==='ACTIVE').map(x=><option key={x.Class_ID} value={x.Class_ID}>{x.Class_Name}</option>)}</select></label>
-          <label>Subject<select required value={classSubjectForm.subjectId} onChange={event=>setClassSubjectForm({...classSubjectForm,subjectId:event.target.value})}><option value="">Select subject</option>{data.subjects.filter(x=>x.Subject_Status==='ACTIVE').filter(x=>{const cls=data.classes.find(c=>c.Class_ID===classSubjectForm.classId);return !cls||!x.Education_Level||x.Education_Level==='GENERAL'||x.Education_Level===cls.Education_Level;}).map(x=><option key={x.Subject_ID} value={x.Subject_ID}>{x.Subject_Name} ({x.Subject_Code})</option>)}</select></label>
+          <label>Subject<select required value={classSubjectForm.subjectId} onChange={event=>setClassSubjectForm({...classSubjectForm,subjectId:event.target.value})}><option value="">Select subject</option>{data.subjects.filter(x=>x.Subject_Status==='ACTIVE').filter(x=>{const cls=data.classes.find(c=>c.Class_ID===classSubjectForm.classId);const levels=String(x.Education_Level||'').split(/[;,|]/).map(level=>level.trim().toUpperCase());return !cls||!levels.length||levels.includes('GENERAL')||levels.includes(String(cls.Education_Level||'').toUpperCase());}).map(x=><option key={x.Subject_ID} value={x.Subject_ID}>{x.Subject_Name} ({x.Subject_Code})</option>)}</select></label>
           <label>Requirement<select value={classSubjectForm.isCompulsory?'TRUE':'FALSE'} onChange={event=>setClassSubjectForm({...classSubjectForm,isCompulsory:event.target.value==='TRUE'})}><option value="TRUE">Compulsory</option><option value="FALSE">Optional</option></select></label>
           <button className="button button--primary" type="submit" disabled={saving||!classSubjectForm.academicYearId||!classSubjectForm.classId||!classSubjectForm.subjectId}>{saving&&operation==='Class subject offering created.'?'Saving…':'Offer subject to class'}</button>
         </form>
