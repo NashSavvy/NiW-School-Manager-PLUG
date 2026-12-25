@@ -136,7 +136,6 @@ module.exports = async function schoolAdminAction(req,res){
       'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
       'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
       'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
-      'staff-delete': { method: 'DELETE', scriptAction: 'deleteSchoolStaff', params: (body) => ({ staffId: body.staffId, reason: body.reason }) }
     };
     const staffRoute = staffRoutes[action];
     if (staffRoute) {
