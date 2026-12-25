@@ -227,54 +227,65 @@ function createSchoolClass_(params) {
   }
 }
 
-function deleteSchoolClass_(params) {
+function updateSchoolClassStatus_(params) {
   var classId = academicText_(params.classId, 80, 'Select a valid class.');
+  var status = academicText_(params.status, 20, 'Select a class status.').toUpperCase();
+  if (['ACTIVE','INACTIVE'].indexOf(status) < 0) {
+    throw apiError_('INVALID_CLASS_STATUS', 'Choose Active or Inactive.');
+  }
   var context = getSchoolAcademicContext_(params);
-  var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sheet = context.spreadsheet.getSheetByName('Classes');
-    if (!sheet || sheet.getLastRow() < 2) {
-      throw apiError_('CLASS_NOT_FOUND', 'The selected class could not be found in this school workspace.');
-    }
-    var values = sheet.getDataRange().getValues();
-    var headers = values[0].map(function (value) { return String(value || '').trim(); });
-    validateAcademicHeaders_(headers, 'Classes');
-    var schoolIndex = headers.indexOf('School_ID');
-    var idIndex = headers.indexOf('Class_ID');
-    var rowNumber = -1;
-    for (var i = 1; i < values.length; i++) {
-      if (String(values[i][schoolIndex] || '') === context.schoolId &&
-          String(values[i][idIndex] || '') === classId) {
-        if (rowNumber !== -1) {
-          throw apiError_('DUPLICATE_CLASS_ID', 'The class identifier is duplicated in this school workbook. No changes were made.');
+    var found = academicFindRow_(sheet, 'Class_ID', classId, context.schoolId);
+    if (!found) throw apiError_('CLASS_NOT_FOUND', 'The selected class could not be found in this school workspace.');
+    var before = found.values.slice();
+    var record = academicObject_(found.headers, before);
+    var previous = String(record.Class_Status || '').toUpperCase();
+    if (previous === status) throw apiError_('CLASS_STATUS_UNCHANGED', 'The class already has this status.');
+
+    if (status === 'INACTIVE') {
+      var assignmentSheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
+      if (assignmentSheet && assignmentSheet.getLastRow() > 1) {
+        var assignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
+        var dependentAssignments = assignments.filter(function (item) {
+          return String(item.Class_ID) === classId &&
+            ['ACTIVE','SUSPENDED'].indexOf(String(item.Assignment_Status || '').toUpperCase()) >= 0;
+        });
+        if (dependentAssignments.length) {
+          throw apiError_('CLASS_HAS_ACTIVE_ASSIGNMENTS', 'End or resolve the ' + dependentAssignments.length + ' active or suspended teaching assignment(s) before archiving this class.');
         }
-        rowNumber = i + 1;
+      }
+      var learnerSheet = context.spreadsheet.getSheetByName('Learners');
+      if (learnerSheet && learnerSheet.getLastRow() > 1) {
+        var learners = readAcademicRows_(context.spreadsheet, 'Learners', context.schoolId);
+        var placedLearners = learners.filter(function (item) {
+          return String(item.Current_Class_ID || '') === classId &&
+            ['ACTIVE','PENDING'].indexOf(String(item.Learner_Status || '').toUpperCase()) >= 0;
+        });
+        if (placedLearners.length) {
+          throw apiError_('CLASS_HAS_CURRENT_LEARNERS', 'Move or update the ' + placedLearners.length + ' currently placed learner(s) before archiving this class.');
+        }
       }
     }
-    if (rowNumber < 0) {
-      throw apiError_('CLASS_NOT_FOUND', 'The selected class could not be found in this school workspace.');
-    }
 
-    var deletedRow = values[rowNumber - 1].slice();
-    var classNameIndex = headers.indexOf('Class_Name');
-    var classCodeIndex = headers.indexOf('Class_Code');
-    var className = String(classNameIndex >= 0 ? deletedRow[classNameIndex] : classId);
-    var classCode = String(classCodeIndex >= 0 ? deletedRow[classCodeIndex] : '');
-    sheet.deleteRow(rowNumber);
+    record.Class_Status = status;
+    record.Updated_At = new Date().toISOString();
+    academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
     try {
-      writeAcademicAudit_(context, 'DELETE_CLASS', 'ACADEMICS', 'CLASS', classId,
-        'Class ' + className + (classCode ? ' (' + classCode + ')' : '') +
-        ' was permanently removed from the Classes worksheet by an authorised school administrator.');
-    } catch (auditError) {
-      sheet.insertRowBefore(rowNumber);
-      sheet.getRange(rowNumber, 1, 1, deletedRow.length).setValues([deletedRow]);
-      throw auditError;
+      writeAcademicAudit_(context, status === 'INACTIVE' ? 'ARCHIVE_CLASS' : 'REACTIVATE_CLASS',
+        'ACADEMICS', 'CLASS', classId, 'Changed class ' + record.Class_Name + ' from ' + previous + ' to ' + status + '.');
+    } catch (error) {
+      sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
+      throw error;
     }
-    return { classId: classId, deleted: true, className: className };
-  } finally {
-    lock.releaseLock();
-  }
+    return { classId: classId, className: record.Class_Name, previousStatus: previous, status: status, archived: status === 'INACTIVE' };
+  } finally { lock.releaseLock(); }
+}
+
+/** Backward-compatible action alias. Class rows are archived, never deleted. */
+function deleteSchoolClass_(params) {
+  return updateSchoolClassStatus_({ classId: params.classId, status: 'INACTIVE', schoolId: params.schoolId, firebaseUid: params.firebaseUid });
 }
 
 function createSchoolSubject_(params) {
@@ -373,6 +384,20 @@ function updateSchoolClassSubjectStatus_(params) {
     if (!found) throw apiError_('CLASS_SUBJECT_NOT_FOUND', 'The class-subject offering was not found.');
     var before = found.values.slice(), record = academicObject_(found.headers, before);
     if (String(record.Status).toUpperCase() === status) throw apiError_('CLASS_SUBJECT_STATUS_UNCHANGED', 'The offering already has this status.');
+    if (status === 'INACTIVE') {
+      var assignmentSheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
+      if (assignmentSheet && assignmentSheet.getLastRow() > 1) {
+        var dependencies = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).filter(function (item) {
+          return String(item.Class_ID) === String(record.Class_ID) &&
+            String(item.Subject_ID) === String(record.Subject_ID) &&
+            String(item.Academic_Year_ID) === String(record.Academic_Year_ID) &&
+            ['ACTIVE','SUSPENDED'].indexOf(String(item.Assignment_Status || '').toUpperCase()) >= 0;
+        });
+        if (dependencies.length) {
+          throw apiError_('OFFERING_HAS_ASSIGNMENTS', 'End or resolve the ' + dependencies.length + ' active or suspended teaching assignment(s) before deactivating this subject offering.');
+        }
+      }
+    }
     record.Status = status;
     academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
     try { writeAcademicAudit_(context, 'CHANGE_CLASS_SUBJECT_STATUS', 'ACADEMICS', 'CLASS_SUBJECT', id, 'Changed class-subject offering status to ' + status + '.'); }
