@@ -28,7 +28,7 @@ The existing `Teacher_Assignments` table remains the canonical teaching allocati
 - `SUBJECT_TEACHER` requires one active subject offering for the selected class/year.
 - `ROTATIONAL_TEACHER` also requires one active subject offering and grants only that exact class-subject scope; multiple rows express the rotation.
 - A class teacher may also receive independent subject-teacher or rotational allocations.
-- Generalist allocation convenience expands to one explicit row per subject offered to that class.
+- Each selected subject is stored as one explicit class-subject allocation; the Staff UI does not create wildcard subject permissions.
 - Multiple teachers may share a class-subject allocation; overlapping duplicate allocation for the same teacher is blocked.
 - One active primary class teacher is allowed for an overlapping class period.
 - Optional `Term_ID` scopes an allocation to one term; blank means the whole academic year.
