@@ -393,6 +393,23 @@ function updateSchoolSubject_(params) {
         throw apiError_('SUBJECT_HAS_INCOMPATIBLE_OFFERINGS', 'Resolve active class-subject offerings that fall outside the revised education levels before updating this subject.');
       }
     }
+    var assignmentSheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
+    if (assignmentSheet && assignmentSheet.getLastRow() > 1) {
+      var activeAssignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).filter(function (item) {
+        return String(item.Subject_ID) === subjectId &&
+          ['ACTIVE','SUSPENDED'].indexOf(String(item.Assignment_Status || '').toUpperCase()) >= 0;
+      });
+      if (activeAssignments.length) {
+        var assignmentClasses = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
+        var invalidAssignment = activeAssignments.find(function (assignment) {
+          var cls = assignmentClasses.find(function (item) { return String(item.Class_ID) === String(assignment.Class_ID); });
+          return !cls || !academicSubjectAppliesToClass_(applicableLevels, cls.Education_Level);
+        });
+        if (invalidAssignment) {
+          throw apiError_('SUBJECT_HAS_INCOMPATIBLE_ASSIGNMENTS', 'Resolve active or suspended teaching assignments that fall outside the revised education levels before updating this subject.');
+        }
+      }
+    }
     record.Subject_Code = code;
     record.Subject_Name = name;
     record.Education_Level = level;
