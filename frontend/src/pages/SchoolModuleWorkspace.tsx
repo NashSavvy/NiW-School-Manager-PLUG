@@ -602,7 +602,7 @@ function AcademicTeachingAllocationPanel() {
   const activeViewAssignments = data.assignments.filter((item) =>
     item.Academic_Year_ID === viewYearId &&
     (!viewTermId || !item.Term_ID || item.Term_ID === viewTermId) &&
-    item.Assignment_Status === 'ACTIVE'
+    String(item.Assignment_Status).toUpperCase() === 'ACTIVE'
   );
   const classTeacherAssignments = activeViewAssignments.filter((item) =>
     item.Class_ID === viewClassId && item.Assignment_Type === 'CLASS_TEACHER'
@@ -621,9 +621,12 @@ function AcademicTeachingAllocationPanel() {
   const unassignedCount = subjectRows.filter((item) => item.assignments.length === 0).length;
 
   function toggleResponsibility(value: string) {
-    setResponsibilities((current) => current.includes(value)
-      ? current.filter((item) => item !== value)
-      : [...current, value]);
+    setResponsibilities((current) => {
+      if (current.includes(value)) return current.filter((item) => item !== value);
+      if (value === 'SUBJECT_TEACHER') return [...current.filter((item) => item !== 'ROTATIONAL_TEACHER'), value];
+      if (value === 'ROTATIONAL_TEACHER') return [...current.filter((item) => item !== 'SUBJECT_TEACHER'), value];
+      return [...current, value];
+    });
   }
 
   function toggleClass(classId: string) {
@@ -751,7 +754,7 @@ function AcademicTeachingAllocationPanel() {
         {loading ? <p className="learner-loading">Loading teaching allocation records…</p> : (
           <>
             <form className="academic-form-grid" onSubmit={saveAssignments}>
-              <label>Academic year<select required value={academicYearId} onChange={(event) => { setAcademicYearId(event.target.value); setTermId(''); setClassIds([]); setSubjectIdsByClass({}); }}><option value="">Select academic year</option>{data.academicYears.map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+              <label>Academic year<select required value={academicYearId} onChange={(event) => { setAcademicYearId(event.target.value); setTermId(''); setClassIds([]); setSubjectIdsByClass({}); setStartDate(''); setEndDate(''); }}><option value="">Select academic year</option>{data.academicYears.map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
               <label>Term scope<select value={termId} onChange={(event) => setTermId(event.target.value)}><option value="">All Terms</option>{termsForYear.map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
               <label>Teacher / Staff ID<select required value={staffId} onChange={(event) => setStaffId(event.target.value)}><option value="">Select eligible teaching staff</option>{eligibleTeachers.map((item) => <option key={item.Staff_ID} value={item.Staff_ID}>{item.Full_Name} · {item.Staff_ID}</option>)}</select></label>
               <label>Effective start date<input type="date" value={startDate} onChange={(event) => setStartDate(event.target.value)} /></label>
