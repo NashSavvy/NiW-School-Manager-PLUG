@@ -465,6 +465,21 @@ function endSchoolStaffAssignment_(params) {
  * The immutable academic audit event is retained. Staff login revocation is not
  * performed here: the current staff schema has no Firebase/Auth UID linkage.
  */
+function getSchoolStaffAccountLink_(params) {
+  var id = staffText_(params.staffId, 100, 'A valid Staff ID is required.');
+  var context = getSchoolAcademicContext_(params);
+  var staff = staffFindRow_(context.spreadsheet.getSheetByName('Staff'), 'Staff_ID', id, context.schoolId);
+  if (!staff) throw apiError_('STAFF_NOT_FOUND', 'The staff record could not be found in this school.');
+  var record = staffObject_(staff.headers, staff.values);
+  var linked = staffReadRows_(context.spreadsheet, 'School_Users', context.schoolId, 'User_ID').filter(function (user) {
+    var type = String(user.Linked_Person_Type || '').toUpperCase();
+    return String(user.Linked_Person_ID || '') === id && (type === 'STAFF' || type === 'TEACHER') &&
+      String(user.Account_Status || '').toUpperCase() !== 'DELETED';
+  });
+  if (linked.length > 1) throw apiError_('MULTIPLE_STAFF_LOGIN_LINKS', 'More than one login is linked to this staff member. Resolve the duplicate account links before deletion.');
+  return linked.length ? { userId: String(linked[0].User_ID), firebaseUid: String(linked[0].Firebase_UID || '') } : { userId: '', firebaseUid: '' };
+}
+
 function deleteSchoolStaff_(params) {
   var id = staffText_(params.staffId, 100, 'A valid Staff ID is required.');
   var reason = staffText_(params.reason, 300, 'Provide a reason for deleting this staff record.');
@@ -476,10 +491,13 @@ function deleteSchoolStaff_(params) {
     if (!staff) throw apiError_('STAFF_NOT_FOUND', 'The staff record could not be found in this school.');
     var record = staffObject_(staff.headers, staff.values);
     var teacherId = String(record.Teacher_ID || (record.Staff_Category === 'TEACHING' ? id : ''));
+    var accountLink = getSchoolStaffAccountLink_({staffId:id,firebaseUid:params.firebaseUid,schoolId:context.schoolId});
     try {
       snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId));
       if (teacherId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Teachers', 'Teacher_ID', teacherId, context.schoolId));
       if (teacherId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Teacher_Assignments', 'Teacher_ID', teacherId, context.schoolId));
+      if (accountLink.userId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'User_Role_Assignments', 'User_ID', accountLink.userId, context.schoolId));
+      if (accountLink.userId) snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'School_Users', 'User_ID', accountLink.userId, context.schoolId));
       snapshots.push(staffDeleteRowsById_(context.spreadsheet, 'Staff_Status_History', 'Staff_ID', id, context.schoolId));
       writeAcademicAudit_(context, 'DELETE_STAFF', 'STAFF', 'STAFF', id,
         'Permanently deleted ' + record.Full_Name + ' (' + id + '). Reason: ' + reason +
@@ -488,8 +506,9 @@ function deleteSchoolStaff_(params) {
       snapshots.slice().reverse().forEach(function (snapshot) { staffRestoreDeletedRows_(snapshot); });
       throw error;
     }
-    return { staffId: id, deleted: true, authRevocationStatus: 'NOT_LINKED',
-      message: 'Staff workbook records were deleted. No linked login identity was available to revoke.' };
+    return { staffId: id, deleted: true, linkedUserId: accountLink.userId,
+      authRevocationStatus: accountLink.firebaseUid ? 'REVOCATION_REQUIRED' : 'NOT_LINKED',
+      message: 'Staff workbook records and any linked school-user role rows were deleted.' };
   } finally { lock.releaseLock(); }
 }
 
