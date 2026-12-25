@@ -11,12 +11,6 @@ type StaffRecord = {
   Teacher_ID:string; Assigned_Classes:string;
 };
 type ClassRecord = {Class_ID:string;Class_Name:string;Class_Code:string;Education_Level:string};
-type SubjectRecord = {Subject_ID:string;Subject_Name:string;Subject_Code:string;Education_Level:string};
-type YearRecord = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current:boolean|string};
-type TermRecord = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
-type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Status:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string};
-type AllocationSetup = {academicYearId:string;termIds:string[];classIds:string[];responsibilities:string[];subjectIdsByClass:Record<string,string[]>};
-type ClassAssignmentDraft = {classId:string;staffId:string;assignmentType:'CLASS_TEACHER'|'SUBJECT_TEACHER';subjectId:string};
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
 type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Created_At:string};
 type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string};
@@ -48,17 +42,12 @@ async function staffApi(url:string,method='GET',body?:Record<string,unknown>){
   if(!response.ok||payload.ok!==true){if(response.status===401||response.status===403)window.location.assign('/login');throw new Error(payload.message||'The staff operation could not be completed.');}
   return payload.data;
 }
-function termLabel(term:TermRecord){const name=String(term.Term_Name||'').toLowerCase();if(/first|1st|term *1/.test(name))return 'First Term';if(/second|2nd|term *2/.test(name))return 'Second Term';if(/third|3rd|term *3/.test(name))return 'Third Term';return term.Term_Name;}
 function dateToday(){return new Date().toISOString().slice(0,10);}
 function csvCell(value:unknown){return '"'+String(value??'').replace(/"/g,'""')+'"';}
 
 export default function StaffManagementPanel(){
   const [staff,setStaff]=useState<StaffRecord[]>([]);
   const [classes,setClasses]=useState<ClassRecord[]>([]);
-  const [subjects,setSubjects]=useState<SubjectRecord[]>([]);
-  const [years,setYears]=useState<YearRecord[]>([]);
-  const [terms,setTerms]=useState<TermRecord[]>([]);
-  const [classSubjects,setClassSubjects]=useState<ClassSubjectRecord[]>([]);
   const [assignments,setAssignments]=useState<Assignment[]>([]);
   const [history,setHistory]=useState<StatusHistory[]>([]);
   const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
@@ -104,13 +93,9 @@ export default function StaffManagementPanel(){
   function openProfile(record:StaffRecord){
     setSelected(record);setDraft({firstName:record.First_Name||'',middleName:record.Middle_Name||'',lastName:record.Last_Name||'',category:record.Staff_Category,role:record.Role||'',department:record.Department||'',phone:record.Phone_Number||'',email:record.Email_Address||'',address:record.Residential_Address||'',highestQualification:record.Highest_Qualification||'',professionalQualification:record.Professional_Qualification||'',specialisation:record.Specialisation||'',employmentType:record.Employment_Type||'',employmentStartDate:record.Employment_Start_Date||'',employmentEndDate:record.Employment_End_Date||''});
     setStatus(record.Staff_Status);setEffectiveDate(dateToday());setStatusReason('');
-    const currentYear=years.find(y=>y.Is_Current===true||String(y.Is_Current).toUpperCase()==='TRUE')||years[0];
-    setAllocationSetup({academicYearId:currentYear?.Academic_Year_ID||'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}});setDeleteReason('');
+setDeleteReason('');
   }
-  function defaultAllocationSetup():AllocationSetup{const y=years.find(x=>x.Is_Current===true||String(x.Is_Current).toUpperCase()==='TRUE')||years[0];return {academicYearId:y?.Academic_Year_ID||'',termIds:[''],classIds:[],responsibilities:[],subjectIdsByClass:{}};}
-  function toggleValue(values:string[],value:string){return values.includes(value)?values.filter(x=>x!==value):[...values,value];}
   function openAddForm(){setForm(emptyForm);setShowForm(true);setFeedback(null);}
-  function openAddStaffForClassAllocation(){if(!classAssignmentDraft)return;const pending=classAssignmentDraft;const setup=defaultAllocationSetup();setForm(emptyForm);setCreatedStaffId('');setAllocationSetup({...setup,academicYearId:allocationYear||setup.academicYearId,termIds:[allocationTerm],classIds:[pending.classId],responsibilities:[pending.assignmentType==='CLASS_TEACHER'?'CLASS_TEACHER':'SUBJECT_TEACHER'],subjectIdsByClass:pending.subjectId?{[pending.classId]:[pending.subjectId]}:{}});setClassAssignmentDraft(null);setShowForm(true);setFeedback(null);}
   function closeAddForm(){if(saving)return;setShowForm(false);setForm(emptyForm);}
   async function register(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:'Saving staff profile and generating its permanent Staff ID…'});
@@ -150,20 +135,6 @@ export default function StaffManagementPanel(){
     }catch(error){setFeedback({kind:'error',scope:'status',message:error instanceof Error?error.message:'Status update failed.'});}
     finally{setSaving(false);}
   }
-  async function saveConfiguredAssignments(event:FormEvent){
-    event.preventDefault();if(!selected)return;const payload=buildAllocationPayload();
-    if(!payload.length){setFeedback({kind:'error',scope:'assignment',message:'Choose at least one responsibility, class and (for subject or rotational teaching) subject.'});return;}
-    if(payload.length>60){setFeedback({kind:'error',scope:'assignment',message:'This selection creates '+payload.length+' allocations. Save 60 or fewer at a time.'});return;}
-    setSaving(true);setFeedback({kind:'processing',scope:'assignment',message:'Validating and saving '+payload.length+' teaching allocation(s)…'});
-    try{
-      const result=await staffApi('/api/school-admin/staff-assignments','POST',{staffId:selected.Staff_ID,assignments:payload}) as {assignments:Assignment[]};
-      const refreshed=await load(false),ids=(result.assignments||[]).map(x=>x.Assignment_ID);
-      if(!refreshed||!ids.length||!ids.every(id=>refreshed.assignments?.some((x:Assignment)=>x.Assignment_ID===id)))throw new Error('The allocations were submitted but could not all be confirmed after refresh.');
-      setSelected(refreshed.staff.find((x:StaffRecord)=>x.Staff_ID===selected.Staff_ID)||selected);setAllocationSetup(defaultAllocationSetup());
-      setFeedback({kind:'success',scope:'assignment',message:'✓ '+ids.length+' teaching allocation(s) saved and verified.'});
-    }catch(error){setFeedback({kind:'error',scope:'assignment',message:error instanceof Error?error.message:'Teaching allocations could not be saved.'});}
-    finally{setSaving(false);}
-  }
   async function deleteStaff(){
     if(!selected||!deleteReason.trim())return;
     if(!window.confirm('PERMANENT DELETION\n\nThis removes the staff record, linked teacher row, teaching assignments and staff status history from this school workbook. This cannot be undone. Continue?'))return;
@@ -187,7 +158,7 @@ export default function StaffManagementPanel(){
 
   return <div className="staff-workspace">
     <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Staff Management</span></div>
-    <section className="school-module-heading"><div><span className="school-eyebrow">SCHOOL MANAGEMENT / STAFF</span><h1>Staff Management</h1><p>Manage teaching and non-teaching staff, employment profiles, teaching assignments and staff status history.</p></div><button type="button" className="button button--primary" onClick={openAddForm} disabled={saving}>Add staff member</button></section>
+    <section className="school-module-heading"><div><span className="school-eyebrow">SCHOOL MANAGEMENT / STAFF</span><h1>Staff Management</h1><p>Manage permanent teaching and non-teaching staff profiles, employment details and staff status history. Teaching allocations are managed in Academics.</p></div><button type="button" className="button button--primary" onClick={openAddForm} disabled={saving}>Add staff member</button></section>
     {feedback&&feedback.scope==='general'&&<div className={'staff-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ': '! '}{feedback.message}</div>}
     <section className="school-module-stat-grid" aria-label="Staff summary">
       {[['Total staff',summary.total],['Active teachers',summary.activeTeachers],['Non-teaching staff',summary.nonTeachingStaff],['On leave',summary.onLeave],['Suspended',summary.suspended||0],['Inactive staff',summary.inactive]].map(([label,value])=><article className="school-module-stat" key={String(label)}><small>{label}</small><strong>{Number(value).toLocaleString('en-GH')}</strong><span>From the school staff register</span></article>)}
@@ -211,7 +182,7 @@ export default function StaffManagementPanel(){
           <label>Employment start date<input type="date" value={form.employmentStartDate} onChange={e=>setFormValue('employmentStartDate',e.target.value)}/></label>
           <label>Employment end date<input type="date" value={form.employmentEndDate} onChange={e=>setFormValue('employmentEndDate',e.target.value)}/></label>
           <label className="staff-wide">Residential address<textarea rows={2} maxLength={300} value={form.address} onChange={e=>setFormValue('address',e.target.value)}/></label>
-          <div className="staff-form-actions"><button className="button button--primary" type="submit" disabled={saving}>{saving?'Saving staff and allocations…':createdStaffId?'Complete allocations':'Save staff member'}</button><button className="button button--outline" type="button" onClick={closeAddForm} disabled={saving}>Cancel</button></div>
+          <div className="staff-form-actions"><button className="button button--primary" type="submit" disabled={saving}>{saving?'Saving staff profile…':'Save staff member'}</button><button className="button button--outline" type="button" onClick={closeAddForm} disabled={saving}>Cancel</button></div>
           {feedback?.scope==='register'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}
         </form>
       </section>
