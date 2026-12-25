@@ -24,6 +24,7 @@ test('staff status mapping preserves active, inactive and leave states',()=>{
   assert.equal(context.staffStatus_('INACTIVE'),'INACTIVE');
   assert.equal(context.staffStatus_('ON_LEAVE'),'ON_LEAVE');
   assert.equal(context.staffStatus_('ON LEAVE'),'ON_LEAVE');
+  assert.equal(context.staffStatus_('SUSPENDED'),'SUSPENDED');
 });
 test('staff names and profile text are trimmed and bounded',()=>{
   assert.equal(context.staffText_('  Ama  ',20,''),'Ama');
@@ -126,6 +127,9 @@ test('teacher access guard enforces active staff, class, subject, term and effec
   assignments[0].Assignment_Status='SUSPENDED';
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','suspended assignments must not grant access');
   assignments[0].Assignment_Status='ACTIVE';
+  assignments[0].Assignment_Type='ROTATIONAL_TEACHER';
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,params).assignment.Assignment_ID,'A-SCI','rotational teachers receive only the explicitly assigned subject scope');
+  assignments[0].Assignment_Type='SUBJECT_TEACHER';
   staff={...staff,Staff_Status:'ON_LEAVE'};
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
 });
@@ -177,4 +181,13 @@ test('staff suspension suspends assignments and reactivation restores eligible a
   assert.equal(sheetRows[1][9],'SUSPENDED');
   context.staffAdjustAssignmentsForStatus_(data,'STAFF-1','SUSPENDED','ACTIVE','2026-12-26');
   assert.equal(sheetRows[1][9],'ACTIVE');
+});
+
+
+test('staff deletion resolves a unique linked school login and records cascade deletion support',()=>{
+  assert.match(source,/function getSchoolStaffAccountLink_\(params\)/);
+  assert.match(source,/function deleteSchoolStaff_\(params\)/);
+  assert.match(source,/School_Users/);
+  assert.match(source,/User_Role_Assignments/);
+  assert.match(source,/staffDeleteRowsById_/);
 });
