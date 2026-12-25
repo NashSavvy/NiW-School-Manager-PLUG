@@ -87,8 +87,9 @@ test('staff workbook supports permanent staff profiles, status history and teach
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
-  for(const route of ['staff-register','staff-profile','staff-status','staff-assignment','staff-assignments','staff-assignment-status','subjects','class-subjects','class-subject-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
-  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignment','createSchoolStaffAssignments','endSchoolStaffAssignment','createSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
+  for(const route of ['staff-register','staff-profile','staff-status','subjects','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
 });
