@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import Brand from '../components/Brand';
+import SchoolWorkspaceNavigation from '../components/SchoolWorkspaceNavigation';
 import LearnerManagementPanel from './LearnerManagementPanel';
 import StaffManagementPanel from './StaffManagementPanel';
 import '../styles/school-workspace.css';
@@ -576,38 +576,7 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
 
   return (
     <div className="school-shell">
-      <aside className="school-sidebar">
-        <div className="school-sidebar-brand">
-          <Brand />
-        </div>
-
-        <div className="school-sidebar-label">WORKSPACE</div>
-        <a className="school-nav-item" href="/school">
-          <span aria-hidden="true">⌂</span>
-          Dashboard
-        </a>
-
-        <div className="school-sidebar-label school-sidebar-label--spaced">SCHOOL MANAGEMENT</div>
-        {NAVIGATION.map((item) => (
-          <a
-            className={item.key === moduleKey ? 'school-nav-item is-active' : 'school-nav-item'}
-            href={'/school/' + item.key}
-            key={item.key}
-            aria-current={item.key === moduleKey ? 'page' : undefined}
-          >
-            <span aria-hidden="true">{item.icon}</span>
-            {item.label}
-          </a>
-        ))}
-
-        <div className="school-sidebar-footer">
-          <span className="school-user-avatar">{administratorEmail.slice(0, 1).toUpperCase()}</span>
-          <div className="school-user-details">
-            <strong>{administratorEmail}</strong>
-            <small>School Administrator</small>
-          </div>
-        </div>
-      </aside>
+      <SchoolWorkspaceNavigation activePath={"/school/" + moduleKey} administratorEmail={administratorEmail} />
 
       <main className="school-main">
         <header className="school-topbar">
