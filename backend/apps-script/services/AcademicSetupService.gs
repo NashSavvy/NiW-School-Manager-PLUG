@@ -308,7 +308,9 @@ function createSchoolSubject_(params) {
   if (!levels.length || levels.some(function (value) { return allowedLevels.indexOf(value) < 0; })) {
     throw apiError_('INVALID_SUBJECT_LEVEL', 'Select one or more supported education levels.');
   }
-  var level = levels.join(',');
+  if (levels.indexOf('GENERAL') >= 0) levels = ['GENERAL'];
+  var level = levels[0];
+  var applicableLevels = levels.join(',');
   var category = academicText_(input.category, 30, 'Select a subject category.').toUpperCase();
   if (['CORE','ELECTIVE','CO_CURRICULAR','OTHER'].indexOf(category) < 0) {
     throw apiError_('INVALID_SUBJECT_CATEGORY', 'Select a supported subject category.');
@@ -321,14 +323,16 @@ function createSchoolSubject_(params) {
       throw apiError_('DUPLICATE_SUBJECT_CODE', 'This subject code already exists in the school catalogue.');
     }
     if (subjects.some(function (x) {
+      var existingLevels = String(x.Applicable_Education_Levels || x.Education_Level || '').split(/[;,|]/).map(function (value) { return value.trim().toUpperCase(); }).filter(Boolean);
       return String(x.Subject_Name).trim().toLowerCase() === name.toLowerCase() &&
-        levels.some(function (candidateLevel) { return academicSubjectAppliesToClass_(x.Education_Level, candidateLevel); });
+        (!existingLevels.length || existingLevels.indexOf('GENERAL') >= 0 || levels.indexOf('GENERAL') >= 0 ||
+          levels.some(function (candidateLevel) { return existingLevels.indexOf(candidateLevel) >= 0; }));
     })) {
       throw apiError_('DUPLICATE_SUBJECT', 'This subject already exists for at least one selected education level.');
     }
     var record = {
       Subject_ID: academicId_('SUB'), School_ID: context.schoolId, Subject_Code: code,
-      Subject_Name: name, Education_Level: level, Subject_Category: category,
+      Subject_Name: name, Education_Level: level, Applicable_Education_Levels: applicableLevels, Subject_Category: category,
       Display_Order: Number(input.displayOrder || subjects.length + 1), Subject_Status: 'ACTIVE',
       Created_At: new Date().toISOString(), Updated_At: new Date().toISOString()
     };
@@ -362,7 +366,7 @@ function createSchoolClassSubject_(params) {
     if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Select an active class belonging to this school.');
     if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Select an active subject belonging to this school.');
     if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Select an active academic year belonging to this school.');
-    if (!academicSubjectAppliesToClass_(subject.Education_Level, cls.Education_Level)) {
+    if (!academicSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
       throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level is not configured for the selected class.');
     }
     var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
@@ -461,7 +465,7 @@ const ACADEMIC_REQUIRED_HEADERS_ = {
   Academic_Years: ['Academic_Year_ID', 'School_ID', 'Academic_Year_Name', 'Start_Date', 'End_Date', 'Academic_Year_Status', 'Is_Current', 'Created_At', 'Updated_At'],
   Academic_Terms: ['Term_ID', 'School_ID', 'Academic_Year_ID', 'Term_Name', 'Term_Order', 'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status', 'Created_At', 'Updated_At'],
   Classes: ['Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level', 'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'],
-  Subjects: ['Subject_ID', 'School_ID', 'Subject_Code', 'Subject_Name', 'Education_Level', 'Subject_Category', 'Display_Order', 'Subject_Status', 'Created_At', 'Updated_At'],
+  Subjects: ['Subject_ID', 'School_ID', 'Subject_Code', 'Subject_Name', 'Education_Level', 'Applicable_Education_Levels', 'Subject_Category', 'Display_Order', 'Subject_Status', 'Created_At', 'Updated_At'],
   Class_Subjects: ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status'],
   School_Audit_Logs: ['Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type', 'Entity_ID', 'Timestamp', 'Change_Summary', 'Outcome', 'Request_ID']
 };
