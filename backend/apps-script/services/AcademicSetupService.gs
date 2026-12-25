@@ -354,7 +354,7 @@ function createSchoolClassSubject_(params) {
     if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Select an active subject belonging to this school.');
     if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Select an active academic year belonging to this school.');
     if (!academicSubjectAppliesToClass_(subject.Education_Level, cls.Education_Level)) {
-      throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject is not configured for the selected class level.');
+      throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level is not configured for the selected class.');
     }
     var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
     if (offerings.some(function (x) {
