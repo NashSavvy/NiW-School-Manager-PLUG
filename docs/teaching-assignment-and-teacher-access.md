@@ -180,7 +180,7 @@ At minimum, test:
 
 1. One staff member can be both class teacher for Basic 4 and subject teacher for Science/History in Basic 4, Basic 5 and Basic 6.
 2. A rotational teacher receives only the explicitly allocated class-subject combinations.
-3. A generalist teacher's “all offered subjects” convenience expands to individual explicit assignments.
+3. A generalist teacher's selected subject checkboxes expand into individual explicit class-subject assignments.
 4. A subject cannot be allocated to a class without an active Class_Subject offering.
 5. A subject/class education-level mismatch is rejected unless explicitly designated general.
 6. Term-specific allocation cannot be used in another term; year-wide allocation works across terms in its year.
@@ -188,14 +188,14 @@ At minimum, test:
 8. Duplicate and overlapping allocations are rejected; multiple different teachers may share one class-subject where allowed.
 9. Only one overlapping primary class teacher exists for a class/period.
 10. Batch validation failure writes no assignments; mid-write/audit failure rolls back the entire batch.
-11. ON_LEAVE suspends assignments, return restores only the eligible suspended rows, and INACTIVE ends them.
+11. ON_LEAVE and SUSPENDED suspend assignments, return to ACTIVE restores only eligible suspended rows, and INACTIVE ends them.
 12. Existing teacher IDs, old assignments and workbook records survive schema migration.
 13. Teacher access is denied without both a capability permission and the matching assignment scope.
 14. Class teachers cannot enter scores solely by virtue of being class teachers; subject teachers cannot record class attendance solely by virtue of subject allocation.
 15. Cross-tenant IDs, forged class/subject IDs, expired assignments and learner class mismatches are denied.
 16. Explicit staff suspension suspends assignments; reactivation restores only eligible, non-conflicting rows.
 17. Staff deletion removes staff, teacher, assignment, school-user and role-assignment rows, retains the audit event, and disables/revokes a linked Firebase account.
-16. Loading, processing, success-check and failure feedback are observable at the initiating controls; success follows a verified refresh.
+18. Loading, processing, success-check and failure feedback are observable at the initiating controls; success follows a verified refresh.
 
 ## 11. Explicit exclusions for this PR
 
