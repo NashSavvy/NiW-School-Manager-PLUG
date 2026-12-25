@@ -281,11 +281,15 @@ function createSchoolSubject_(params) {
   var input = params.subject || {};
   var name = academicText_(input.name, 100, 'Enter a subject name.');
   var code = academicText_(input.code, 30, 'Enter a subject code.').toUpperCase().replace(/\s+/g, '-');
-  var level = academicText_(input.educationLevel, 30, 'Select an education level.').toUpperCase();
-  var category = academicText_(input.category, 30, 'Select a subject category.').toUpperCase();
-  if (['CRECHE','NURSERY','KINDERGARTEN','PRIMARY','JHS','GENERAL'].indexOf(level) < 0) {
-    throw apiError_('INVALID_SUBJECT_LEVEL', 'Select a supported education level.');
+  var requestedLevels = Array.isArray(input.educationLevels) ? input.educationLevels : [input.educationLevel];
+  var allowedLevels = ['CRECHE','NURSERY','KINDERGARTEN','PRIMARY','JHS','GENERAL'];
+  var levels = requestedLevels.map(function (value) { return String(value || '').trim().toUpperCase(); })
+    .filter(function (value, index, values) { return value && values.indexOf(value) === index; });
+  if (!levels.length || levels.some(function (value) { return allowedLevels.indexOf(value) < 0; })) {
+    throw apiError_('INVALID_SUBJECT_LEVEL', 'Select one or more supported education levels.');
   }
+  var level = levels.join(',');
+  var category = academicText_(input.category, 30, 'Select a subject category.').toUpperCase();
   if (['CORE','ELECTIVE','CO_CURRICULAR','OTHER'].indexOf(category) < 0) {
     throw apiError_('INVALID_SUBJECT_CATEGORY', 'Select a supported subject category.');
   }
@@ -312,6 +316,15 @@ function createSchoolSubject_(params) {
   } finally { lock.releaseLock(); }
 }
 
+function academicSubjectAppliesToClass_(configuredLevels, classLevel) {
+  var selected = String(classLevel || '').trim().toUpperCase();
+  var applicable = String(configuredLevels || '').split(/[;,|]/).map(function (value) {
+    return value.trim().toUpperCase();
+  }).filter(Boolean);
+  if (!applicable.length || applicable.indexOf('GENERAL') >= 0) return true;
+  return applicable.indexOf(selected) >= 0;
+}
+
 function createSchoolClassSubject_(params) {
   var classId = academicText_(params.classId, 100, 'Select a class.');
   var subjectId = academicText_(params.subjectId, 100, 'Select a subject.');
@@ -326,10 +339,8 @@ function createSchoolClassSubject_(params) {
     if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Select an active class belonging to this school.');
     if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Select an active subject belonging to this school.');
     if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Select an active academic year belonging to this school.');
-    var classLevel = String(cls.Education_Level || '').toUpperCase();
-    var subjectLevel = String(subject.Education_Level || '').toUpperCase();
-    if (subjectLevel && subjectLevel !== 'GENERAL' && subjectLevel !== classLevel) {
-      throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level does not match the selected class.');
+    if (!academicSubjectAppliesToClass_(subject.Education_Level, cls.Education_Level)) {
+      throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject is not configured for the selected class level.');
     }
     var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
     if (offerings.some(function (x) {
