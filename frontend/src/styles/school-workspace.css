@@ -1109,3 +1109,42 @@
 
 .staff-action-feedback.is-processing::before,.staff-feedback.is-processing::before{content:"";display:inline-block;width:11px;height:11px;margin-right:7px;vertical-align:-1px;border:2px solid #d7e4d4;border-top-color:#477d4d;border-radius:50%;animation:niw-spin .8s linear infinite}
 .staff-inline-spinner{width:15px;height:15px;flex-basis:15px;border-width:2px;vertical-align:middle;margin-right:7px}
+
+
+/* Staff workflow refinement: wide overlays, compact curriculum selectors and visible action states. */
+.staff-modal-backdrop{background:rgba(19,31,24,.58);backdrop-filter:blur(2px);padding:clamp(10px,2vw,26px)}
+.staff-add-modal,.staff-profile-modal{width:min(1080px,calc(100vw - 28px));max-height:94vh;overflow:auto;padding:clamp(14px,2vw,24px);box-shadow:0 24px 80px rgba(12,28,17,.28)}
+.staff-add-modal>.school-panel-heading,.staff-profile-modal>.school-panel-heading{position:sticky;top:0;z-index:2;background:#fff;padding:8px 0 12px;border-bottom:1px solid #e8eee6}
+.staff-builder-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.staff-builder-grid>label{display:grid;gap:5px;color:#56675a;font-size:10px;font-weight:650}
+.staff-builder-grid select{width:100%;min-height:36px;border:1px solid #dce5da;border-radius:7px;padding:7px 9px;background:#fff;color:#334338;font-size:11px}
+.staff-check-group{display:grid;gap:7px;border:1px solid #e1e9df;border-radius:8px;padding:10px;background:#fbfcfa;min-width:0}
+.staff-check-group>strong{font-size:10px;color:#405545}
+.staff-check-group>strong small{font-size:9px;font-weight:400;color:#738075;margin-left:5px}
+.staff-check-group>small{font-size:9px;color:#738075;line-height:1.4}
+.staff-check-options,.staff-class-checks,.staff-subject-options{display:flex;flex-wrap:wrap;gap:6px 12px}
+.staff-check-options label,.staff-class-checks label,.staff-subject-options label{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:500;line-height:1.35;color:#4d5e51;white-space:nowrap}
+.staff-check-options input,.staff-class-checks input,.staff-subject-options input{width:13px;height:13px;min-height:13px;margin:0;accent-color:#397a45;flex:0 0 auto}
+.staff-check-group--wide{grid-column:1/-1}
+.staff-class-checks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}
+.staff-subject-checks{grid-column:1/-1}
+.staff-subject-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 12px}
+.staff-allocation-builder{display:grid;gap:10px}
+.staff-allocation-builder .staff-section-divider{margin:0}
+.staff-danger-zone{border-top-color:#f0c9c4}
+.staff-danger-zone h3{color:#9a3d35}
+.staff-delete-panel{display:grid;gap:8px;border:1px solid #edc7c2;background:#fff8f7;border-radius:9px;padding:13px}
+.staff-delete-panel>strong{font-size:11px;color:#963d35}
+.staff-delete-panel>p{font-size:9px;line-height:1.5;color:#80534e;margin:0}
+.staff-delete-panel label{display:grid;gap:5px;font-size:9px;color:#80534e;font-weight:650}
+.staff-delete-panel input{min-height:36px;border:1px solid #e6c7c3;border-radius:7px;padding:8px 10px;font-size:11px;background:#fff}
+.button--danger{background:#a63e35!important;border:1px solid #96352d!important;color:#fff!important}
+.button--danger:hover:not(:disabled){background:#862f29!important}
+.staff-workspace .button--outline{background:#edf3ec;color:#355b3b;border-color:#cbdac9}
+.staff-workspace .button--outline:hover:not(:disabled),.staff-workspace .button--outline:focus-visible{background:#dcebd9;color:#244c2c;border-color:#9fbea0}
+.staff-workspace .button--primary{background:#347846;color:#fff;border-color:#2d6a3d}
+.staff-workspace .button--primary:hover:not(:disabled),.staff-workspace .button--primary:focus-visible{background:#255f35}
+.staff-workspace button:disabled{opacity:.58;cursor:not-allowed}
+.staff-workspace .staff-action-feedback{margin-top:4px}
+@media(max-width:760px){.staff-add-modal,.staff-profile-modal{width:calc(100vw - 16px);max-height:96vh;padding:13px}.staff-builder-grid{grid-template-columns:1fr}.staff-class-checks{grid-template-columns:repeat(3,minmax(0,1fr))}.staff-subject-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.staff-class-checks,.staff-subject-options{grid-template-columns:repeat(2,minmax(0,1fr))}.staff-check-options{gap:8px}.staff-check-options label,.staff-class-checks label,.staff-subject-options label{font-size:8.5px}}
