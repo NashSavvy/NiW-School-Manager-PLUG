@@ -94,3 +94,32 @@ test('staff API routes require authenticated backend actions and do not expose w
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
 });
+
+test('Academics owns teaching allocation controls and Staff exposes read-only assignment history',()=>{
+  const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const staff=fs.readFileSync(path.join(root,'frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  assert.match(academics,/AcademicTeachingAllocationPanel/);
+  assert.match(academics,/academic-assignments/);
+  assert.match(academics,/Class-centred allocation overview/);
+  assert.match(staff,/Teaching allocations · read only/);
+  assert.doesNotMatch(staff,/staff-assignments|staff-assignment-status|createSchoolStaffAssignments/);
+  assert.match(api,/'academic-assignments':\s*\{\s*method:\s*'POST'/);
+  assert.match(api,/'academic-assignment-status':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(code,/'createSchoolStaffAssignments'/);
+  assert.match(code,/'endSchoolStaffAssignment'/);
+  assert.doesNotMatch(code,/'createSchoolStaffAssignment',/);
+});
+
+test('class removal is an audited status transition rather than a destructive API operation',()=>{
+  const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
+  const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
+  const academic=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
+  assert.match(api,/'class-status':\s*\{\s*method:\s*'PATCH'/);
+  assert.match(api,/scriptAction:\s*'updateSchoolClassStatus'/);
+  assert.match(code,/'updateSchoolClassStatus'/);
+  assert.match(academic,/function updateSchoolClassStatus_\(params\)/);
+  assert.match(academic,/ARCHIVE_CLASS/);
+  assert.doesNotMatch(api,/'class-status':\s*\{\s*method:\s*'DELETE'/);
+});
