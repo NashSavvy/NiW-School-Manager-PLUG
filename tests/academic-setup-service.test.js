@@ -415,3 +415,17 @@ test('class archive is blocked until active class-subject offerings are deactiva
   );
   assert.equal(sheets.Classes.values[1][8], 'ACTIVE');
 });
+
+test('reactivating a class-subject offering preserves its original permanent ID', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '', 'PRIMARY']);
+  const first = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})", context);
+  vm.runInContext("updateSchoolClassSubjectStatus_({classSubjectId:'" + first.Class_Subject_ID + "',status:'INACTIVE'})", context);
+  const restored = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',isCompulsory:true})", context);
+  assert.equal(restored.Class_Subject_ID, first.Class_Subject_ID);
+  assert.equal(restored.Status, 'ACTIVE');
+  assert.equal(restored.Is_Compulsory, true);
+  assert.equal(sheets.Class_Subjects.values.length, 2);
+});
