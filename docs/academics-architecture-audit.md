@@ -79,7 +79,7 @@ Learner progression/promotion workflows and assessment/grading configuration are
 
 ## Remaining verification
 
-- <badge color="success">Passed</badge> Latest feature-branch CI at commit `fe3e720f998f7e7a89ce7f584a8a106ffd020ea5`: API/security tests, frontend type-check and frontend production build.
+- **PASS** — Latest feature-branch CI at commit `fe3e720f998f7e7a89ce7f584a8a106ffd020ea5`: API/security tests, frontend type-check and frontend production build.
 - Review the final branch diff for accidental unrelated changes; no unrelated frontend redesign was introduced and the original workspace CSS typography/palette were retained.
 - Verify the schema 1.4.2 additive migration against a copy of a TEST workbook after the user copies the four updated Apps Script files. Unit tests confirm the new subject column is appended without reordering legacy headers.
 - Perform authenticated Preview UI and Apps Script TEST integration checks for subject applicability, bulk offering activation/reactivation, assignment create/end, read-only Staff allocation display, class/subject/class-offering lifecycle protections and navigation. No authenticated browser test or Apps Script TEST deployment has been performed by this implementation.
