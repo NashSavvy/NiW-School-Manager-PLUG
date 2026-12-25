@@ -312,13 +312,13 @@ export default function StaffManagementPanel(){
           <label>Middle name<input maxLength={80} value={form.middleName} onChange={e=>setFormValue('middleName',e.target.value)}/></label>
           <label>Last name *<input required maxLength={80} value={form.lastName} onChange={e=>setFormValue('lastName',e.target.value)}/></label>
           <label>Staff category *<select required value={form.category} onChange={e=>setFormValue('category',e.target.value)} disabled={Boolean(createdStaffId)}><option value="TEACHING">Teaching staff</option><option value="NON_TEACHING">Non-teaching staff</option></select></label>
-          <label>Role / designation *<input required maxLength={100} placeholder="e.g. Teacher, Headteacher, Administrator" value={form.role} onChange={e=>setFormValue('role',e.target.value)}/></label>
-          <label>Department<input maxLength={100} placeholder="e.g. Academic, Administration" value={form.department} onChange={e=>setFormValue('department',e.target.value)}/></label>
+          <StaffChoiceField label="Role / designation *" value={form.role} options={STAFF_ROLE_OPTIONS[form.category as keyof typeof STAFF_ROLE_OPTIONS]} required onChange={value=>setFormValue('role',value)}/>
+          <StaffChoiceField label="Department" value={form.department} options={DEPARTMENT_OPTIONS} onChange={value=>setFormValue('department',value)}/>
           <label>Phone number<input type="tel" maxLength={40} value={form.phone} onChange={e=>setFormValue('phone',e.target.value)}/></label>
           <label>Email address<input type="email" maxLength={160} value={form.email} onChange={e=>setFormValue('email',e.target.value)}/></label>
-          <label>Highest qualification<input maxLength={120} value={form.highestQualification} onChange={e=>setFormValue('highestQualification',e.target.value)}/></label>
-          <label>Professional qualification<input maxLength={160} value={form.professionalQualification} onChange={e=>setFormValue('professionalQualification',e.target.value)}/></label>
-          <label>Specialisation<input maxLength={160} value={form.specialisation} onChange={e=>setFormValue('specialisation',e.target.value)}/></label>
+          <StaffChoiceField label="Highest qualification" value={form.highestQualification} options={HIGHEST_QUALIFICATION_OPTIONS} onChange={value=>setFormValue('highestQualification',value)}/>
+          <StaffChoiceField label="Professional qualification" value={form.professionalQualification} options={PROFESSIONAL_QUALIFICATION_OPTIONS} onChange={value=>setFormValue('professionalQualification',value)}/>
+          <StaffChoiceField label="Specialisation" value={form.specialisation} options={SPECIALISATION_OPTIONS} onChange={value=>setFormValue('specialisation',value)}/>
           <label>Employment type<select value={form.employmentType} onChange={e=>setFormValue('employmentType',e.target.value)}><option value="">Select if known</option><option>Permanent</option><option>Contract</option><option>Part-time</option><option>Temporary</option><option>Volunteer</option></select></label>
           <label>Employment start date<input type="date" value={form.employmentStartDate} onChange={e=>setFormValue('employmentStartDate',e.target.value)}/></label>
           <label>Employment end date<input type="date" value={form.employmentEndDate} onChange={e=>setFormValue('employmentEndDate',e.target.value)}/></label>
@@ -353,13 +353,12 @@ export default function StaffManagementPanel(){
           <label>First name *<input required value={draft.firstName} onChange={e=>setDraft(v=>({...v,firstName:e.target.value}))}/></label>
           <label>Middle name<input value={draft.middleName} onChange={e=>setDraft(v=>({...v,middleName:e.target.value}))}/></label>
           <label>Last name *<input required value={draft.lastName} onChange={e=>setDraft(v=>({...v,lastName:e.target.value}))}/></label>
-          <label>Role / designation *<input required value={draft.role} onChange={e=>setDraft(v=>({...v,role:e.target.value}))}/></label>
-          <label>Department<input value={draft.department} onChange={e=>setDraft(v=>({...v,department:e.target.value}))}/></label>
+          <StaffChoiceField label="Role / designation *" value={draft.role} options={STAFF_ROLE_OPTIONS[draft.category as keyof typeof STAFF_ROLE_OPTIONS]} required onChange={value=>setDraft(v=>({...v,role:value}))}/>
+          <StaffChoiceField label="Department" value={draft.department} options={DEPARTMENT_OPTIONS} onChange={value=>setDraft(v=>({...v,department:value}))}/>
           <label>Phone number<input type="tel" value={draft.phone} onChange={e=>setDraft(v=>({...v,phone:e.target.value}))}/></label>
           <label>Email address<input type="email" value={draft.email} onChange={e=>setDraft(v=>({...v,email:e.target.value}))}/></label>
-          <label>Highest qualification<input value={draft.highestQualification} onChange={e=>setDraft(v=>({...v,highestQualification:e.target.value}))}/></label>
-          <label>Professional qualification<input value={draft.professionalQualification} onChange={e=>setDraft(v=>({...v,professionalQualification:e.target.value}))}/></label>
-          <label>Specialisation<input value={draft.specialisation} onChange={e=>setDraft(v=>({...v,specialisation:e.target.value}))}/></label>
+          <StaffChoiceField label="Highest qualification" value={draft.highestQualification} options={HIGHEST_QUALIFICATION_OPTIONS} onChange={value=>setDraft(v=>({...v,highestQualification:value}))}/>
+          <StaffChoiceField label="Professional qualification" value={draft.professionalQualification} options={PROFESSIONAL_QUALIFICATION_OPTIONS} onChange={value=>setDraft(v=>({...v,specialisation:value}))}/>
           <label>Employment type<select value={draft.employmentType} onChange={e=>setDraft(v=>({...v,employmentType:e.target.value}))}><option value="">Not specified</option><option>Permanent</option><option>Contract</option><option>Part-time</option><option>Temporary</option><option>Volunteer</option></select></label>
           <label>Employment start<input type="date" value={draft.employmentStartDate} onChange={e=>setDraft(v=>({...v,employmentStartDate:e.target.value}))}/></label>
           <label>Employment end<input type="date" value={draft.employmentEndDate} onChange={e=>setDraft(v=>({...v,employmentEndDate:e.target.value}))}/></label>
