@@ -18,23 +18,19 @@ export default function SchoolWorkspaceNavigation({ activePath, administratorEma
 
   return (
     <>
-      <header className="school-mobile-brandbar">
-        <div className="school-mobile-brand"><Brand /></div>
-        <button
-          type="button"
-          className="school-mobile-menu-toggle"
-          aria-label={menuOpen ? 'Close school navigation menu' : 'Open school navigation menu'}
-          aria-expanded={menuOpen}
-          aria-controls="school-workspace-navigation"
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
-        </button>
-      </header>
-
       <aside className={menuOpen ? 'school-sidebar is-open' : 'school-sidebar'}>
         <div className="school-sidebar-header">
           <div className="school-sidebar-brand"><Brand /></div>
+          <button
+            type="button"
+            className="school-mobile-menu-toggle"
+            aria-label={menuOpen ? 'Close school navigation menu' : 'Open school navigation menu'}
+            aria-expanded={menuOpen}
+            aria-controls="school-workspace-navigation"
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span aria-hidden="true">{menuOpen ? '×' : '☰'}</span>
+          </button>
         </div>
 
         <nav className="school-sidebar-nav" id="school-workspace-navigation" aria-label="School workspace navigation">
