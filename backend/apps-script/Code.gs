@@ -59,7 +59,6 @@ function doGet() {
       'updateSchoolStaffStatus',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
-      'getSchoolStaffAccountLink',
     ],
   });
 }
@@ -201,9 +200,7 @@ function doPost(event) {
           data = endSchoolStaffAssignment_(params);
           break;
 
-        case 'getSchoolStaffAccountLink':
-          data = getSchoolStaffAccountLink_(params);
-          break;
+
         default:
           throw apiError_(
             'ACTION_NOT_IMPLEMENTED',
