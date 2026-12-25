@@ -79,8 +79,9 @@ Learner progression/promotion workflows and assessment/grading configuration are
 
 ## Remaining verification
 
-- Complete CI API/security tests, frontend type-check and production build on the latest feature-branch commit.
-- Review the final branch diff for accidental unrelated changes.
-- Verify the schema 1.4.2 additive migration against a copy of a TEST workbook before asking the user to paste the updated Apps Script files into the live project.
-- Perform authenticated Preview UI checks for subject applicability, bulk offering activation/reactivation, assignment create/end, read-only Staff allocation display, class archive protections and navigation.
-- No TEST deployment, Production deployment or PR merge is authorized by this implementation record.
+- <badge color="success">Passed</badge> Latest feature-branch CI at commit `fe3e720f998f7e7a89ce7f584a8a106ffd020ea5`: API/security tests, frontend type-check and frontend production build.
+- Review the final branch diff for accidental unrelated changes; no unrelated frontend redesign was introduced and the original workspace CSS typography/palette were retained.
+- Verify the schema 1.4.2 additive migration against a copy of a TEST workbook after the user copies the four updated Apps Script files. Unit tests confirm the new subject column is appended without reordering legacy headers.
+- Perform authenticated Preview UI and Apps Script TEST integration checks for subject applicability, bulk offering activation/reactivation, assignment create/end, read-only Staff allocation display, class/subject/class-offering lifecycle protections and navigation. No authenticated browser test or Apps Script TEST deployment has been performed by this implementation.
+- The available Vercel Preview is READY at commit `2413a3a30c98f216d592a238667f1ed158143c5d`, which contains the completed frontend and functional API routes. Later commits contain backend/API safety cleanup only. A fresh Vercel deployment was blocked by the team's 100-deployments-per-day API quota; no billing or project settings were changed.
+- No Production deployment or PR merge is authorized by this implementation record.
