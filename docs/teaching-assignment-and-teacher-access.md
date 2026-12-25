@@ -2,7 +2,7 @@
 
 **Status:** Approved engineering specification for PR #7 refinement  
 **Scope:** School workspace, teaching allocations and future teacher portal  
-**Target schema:** School workbook v1.4.0 (additive)  
+**Target schema:** School workbook v1.4.1 (additive)  
 **Deployment boundary:** TEST/Preview only; no Apps Script deployment or production change is authorised by this specification.
 
 ## 1. Purpose
@@ -75,10 +75,10 @@ The allocation editor must provide:
 
 1. Staff member (when allocating from the central allocation workspace); otherwise the selected staff profile is fixed and displayed.
 2. Academic year dropdown (active years only).
-3. Term dropdown filtered by selected academic year, with an explicit “Entire academic year” option.
+3. Term-scope checkboxes filtered by selected academic year, with an exclusive “All Terms” choice.
 4. Class dropdown (active classes only).
-5. Assignment type dropdown: Class teacher or Subject teacher.
-6. Subject dropdown filtered by the selected class and academic year's active Class_Subject offerings. It is required only for Subject teacher.
+5. Responsibility checkboxes: Class Teacher, Subject Teacher and Rotational Teacher. Rotational rows remain subject-specific and never create wildcard access.
+6. Subject checkboxes are filtered by each selected class and academic year's active `Class_Subjects` offerings. They are required for Subject Teacher and Rotational Teacher.
 7. Start date and optional end date.
 8. A reviewable allocation list before saving.
 
@@ -108,15 +108,15 @@ Before an assignment batch is written, validate:
 Use one script lock for batch validation and writes. Validate the complete batch before the first write. If a write or audit append fails, roll back every row written by that batch. Audit the actor, action, school, staff, assignment IDs, period, before/after state and timestamp. Never delete historical assignment rows; ending an assignment sets status and end date.
 
 Staff lifecycle:
-- ON_LEAVE suspends currently active assignments.
-- Returning from ON_LEAVE restores only assignments suspended by that leave transition, subject to their dates and academic period still being valid and no replacement primary class-teacher allocation having been made. Conflicting assignments remain suspended and are reported to the administrator.
+- ON_LEAVE and SUSPENDED suspend currently active assignments.
+- Returning to ACTIVE from ON_LEAVE or SUSPENDED restores only assignments suspended by that transition, subject to their dates and academic period still being valid and no replacement primary class-teacher allocation having been made. Conflicting assignments remain suspended and are reported to the administrator.
 - INACTIVE ends active or suspended assignments.
 - Reactivating an INACTIVE staff member does not revive ended assignments automatically; an administrator must create new allocations.
 - Account suspension/deactivation (when School User Management is implemented) blocks sign-in independently of staff status and assignments.
 
 ## 6. Effective teacher access model
 
-Teacher portal authentication is a future phase. Staff_ID is an identifier, not a password. Passwords, password hashes, session tokens and raw credentials must never be stored in Google Sheets or school workbooks. A future authenticated `School_Users` record links to the staff member using `Linked_Person_Type=STAFF` and `Linked_Person_ID=Staff_ID`.
+Teacher portal authentication is a future phase. Staff_ID is an identifier, not a password. Passwords, password hashes, session tokens and raw credentials must never be stored in Google Sheets or school workbooks. An authenticated `School_Users` record links to the staff member using `Linked_Person_Type=STAFF` (or the compatibility type `TEACHER`) and `Linked_Person_ID=Staff_ID`. When permanent staff deletion is requested, the Vercel server first disables the linked Firebase Auth account, removes workbook identity/role/assignment/history rows with an audit record, and then deletes the Firebase Auth user. If final Firebase deletion fails, the account remains disabled and the UI reports a follow-up state.
 
 Effective access is the intersection of:
 
@@ -193,6 +193,8 @@ At minimum, test:
 13. Teacher access is denied without both a capability permission and the matching assignment scope.
 14. Class teachers cannot enter scores solely by virtue of being class teachers; subject teachers cannot record class attendance solely by virtue of subject allocation.
 15. Cross-tenant IDs, forged class/subject IDs, expired assignments and learner class mismatches are denied.
+16. Explicit staff suspension suspends assignments; reactivation restores only eligible, non-conflicting rows.
+17. Staff deletion removes staff, teacher, assignment, school-user and role-assignment rows, retains the audit event, and disables/revokes a linked Firebase account.
 16. Loading, processing, success-check and failure feedback are observable at the initiating controls; success follows a verified refresh.
 
 ## 11. Explicit exclusions for this PR
