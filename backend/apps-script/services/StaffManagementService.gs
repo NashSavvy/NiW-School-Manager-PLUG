@@ -19,7 +19,7 @@ function getSchoolStaffWorkspace_(params) {
   subjects.forEach(function (x) { subjectMap[String(x.Subject_ID)] = x; });
   years.forEach(function (x) { yearMap[String(x.Academic_Year_ID)] = x; });
   terms.forEach(function (x) { termMap[String(x.Term_ID)] = x; });
-  staff.forEach(function (x) { staffMap[String(x.Staff_ID)] = x; });
+  staff.forEach(function (x) { staffMap[String(x.Staff_ID)] = x; if (x.Teacher_ID) staffMap[String(x.Teacher_ID)] = x; });
   assignments = assignments.map(function (x) {
     return Object.assign({}, x, {
       Staff_Name: staffMap[String(x.Teacher_ID)] ? staffMap[String(x.Teacher_ID)].Full_Name : '',
