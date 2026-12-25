@@ -7,7 +7,7 @@ type StaffRecord = {
   Staff_Category:'TEACHING'|'NON_TEACHING'; Role:string; Department:string; Phone_Number:string;
   Email_Address:string; Residential_Address:string; Highest_Qualification:string;
   Professional_Qualification:string; Specialisation:string; Employment_Type:string;
-  Employment_Start_Date:string; Employment_End_Date:string; Staff_Status:'ACTIVE'|'INACTIVE'|'ON_LEAVE';
+  Employment_Start_Date:string; Employment_End_Date:string; Staff_Status:'ACTIVE'|'INACTIVE'|'ON_LEAVE'|'SUSPENDED';
   Teacher_ID:string; Assigned_Classes:string;
 };
 type ClassRecord = {Class_ID:string;Class_Name:string;Class_Code:string;Education_Level:string};
@@ -44,7 +44,7 @@ export default function StaffManagementPanel(){
   const [classSubjects,setClassSubjects]=useState<ClassSubjectRecord[]>([]);
   const [assignments,setAssignments]=useState<Assignment[]>([]);
   const [history,setHistory]=useState<StatusHistory[]>([]);
-  const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0});
+  const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0,suspended:0});
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [showForm,setShowForm]=useState(false);
@@ -276,7 +276,7 @@ export default function StaffManagementPanel(){
     <section className="school-module-heading"><div><span className="school-eyebrow">SCHOOL MANAGEMENT / STAFF</span><h1>Staff Management</h1><p>Manage teaching and non-teaching staff, employment profiles, teaching assignments and staff status history.</p></div><button type="button" className="button button--primary" onClick={openAddForm} disabled={saving}>Add staff member</button></section>
     {feedback&&feedback.scope==='general'&&<div className={'staff-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ': '! '}{feedback.message}</div>}
     <section className="school-module-stat-grid" aria-label="Staff summary">
-      {[['Total staff',summary.total],['Active teachers',summary.activeTeachers],['Non-teaching staff',summary.nonTeachingStaff],['On leave',summary.onLeave],['Inactive staff',summary.inactive]].map(([label,value])=><article className="school-module-stat" key={String(label)}><small>{label}</small><strong>{Number(value).toLocaleString('en-GH')}</strong><span>From the school staff register</span></article>)}
+      {[['Total staff',summary.total],['Active teachers',summary.activeTeachers],['Non-teaching staff',summary.nonTeachingStaff],['On leave',summary.onLeave],['Suspended',summary.suspended||0],['Inactive staff',summary.inactive]].map(([label,value])=><article className="school-module-stat" key={String(label)}><small>{label}</small><strong>{Number(value).toLocaleString('en-GH')}</strong><span>From the school staff register</span></article>)}
     </section>
     <section className="school-panel staff-class-overview">
       <div className="school-panel-heading"><div><h2>Class-centred teaching overview</h2><p>Review each class teacher, subject allocation and subjects that still need a teacher. This view uses the same approved assignment records.</p></div></div>
@@ -334,9 +334,9 @@ export default function StaffManagementPanel(){
     </div>}
     <section className="school-panel school-module-records">
       <div className="school-panel-heading"><div><h2>Staff register</h2><p>Permanent staff records for this school. Teaching assignments are linked to the existing academic teacher register.</p></div><button type="button" className="button button--outline button--small" onClick={exportCsv}>Export CSV</button></div>
-      <div className="staff-toolbar"><input type="search" placeholder="Search name, Staff ID, role, phone or email" value={search} onChange={e=>setSearch(e.target.value)}/><select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">All classes</option>{classes.map(c=><option key={c.Class_ID} value={c.Class_ID}>{c.Class_Name}</option>)}</select><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="ALL">All categories</option><option value="TEACHING">Teaching</option><option value="NON_TEACHING">Non-teaching</option></select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="INACTIVE">Inactive</option></select></div>
+      <div className="staff-toolbar"><input type="search" placeholder="Search name, Staff ID, role, phone or email" value={search} onChange={e=>setSearch(e.target.value)}/><select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">All classes</option>{classes.map(c=><option key={c.Class_ID} value={c.Class_ID}>{c.Class_Name}</option>)}</select><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="ALL">All categories</option><option value="TEACHING">Teaching</option><option value="NON_TEACHING">Non-teaching</option></select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option></select></div>
       {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Assigned classes</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status}</span></td><td><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button></td></tr>)}
+        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status}</span></td><td><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button></td></tr>)}
         {!filtered.length&&<tr><td colSpan={7}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
       </tbody></table></div>}
     </section>
@@ -362,7 +362,7 @@ export default function StaffManagementPanel(){
         </form>
         <div className="staff-section-divider staff-danger-zone"><h3>Danger Zone</h3><p>Suspension and deactivation affect staff status and teaching assignments. Permanent deletion removes linked workbook records and cannot be undone.</p></div>
         <form className="staff-inline-form" onSubmit={changeStatus}>
-          <label>New status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="INACTIVE">Inactive</option></select></label>
+          <label>New status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option></select></label>
           <label>Effective date<input type="date" required value={effectiveDate} onChange={e=>setEffectiveDate(e.target.value)}/></label>
           <label className="staff-reason">Reason<input required maxLength={300} value={statusReason} onChange={e=>setStatusReason(e.target.value)} placeholder="Reason for this status change"/></label>
           <button type="submit" className="button button--outline" disabled={saving||status===selected.Staff_Status}>{saving&&feedback?.scope==='status'?'Updating…':'Update status'}</button>
