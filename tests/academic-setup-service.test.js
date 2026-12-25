@@ -320,3 +320,42 @@ test('class-subject offering rejects an education-level mismatch',()=>{
   sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','JHS','CORE',1,'ACTIVE','','']);
   assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/education level/i);
 });
+
+test('one subject can apply to Creche, Nursery and Kindergarten without duplicate subject records', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(
+    ['CLASS-C', schoolId, 'CRECHE', 'Creche', 'CRECHE', 1, '', '', 'ACTIVE', '', ''],
+    ['CLASS-N', schoolId, 'NUR1', 'Nursery 1', 'NURSERY', 2, '', '', 'ACTIVE', '', ''],
+    ['CLASS-K', schoolId, 'KG1', 'KG 1', 'KINDERGARTEN', 3, '', '', 'ACTIVE', '', '']
+  );
+  const subject = vm.runInContext(
+    "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE','NURSERY','KINDERGARTEN'],category:'CORE',displayOrder:1}})",
+    context
+  );
+  assert.equal(subject.Education_Level, 'CRECHE,NURSERY,KINDERGARTEN');
+  for (const classId of ['CLASS-C', 'CLASS-N', 'CLASS-K']) {
+    const offering = vm.runInContext(
+      "createSchoolClassSubject_({classId:'" + classId + "',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})",
+      context
+    );
+    assert.equal(offering.Subject_ID, subject.Subject_ID);
+  }
+  sheets.Classes.appendRow(['CLASS-P', schoolId, 'B1', 'Basic 1', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  assert.throws(
+    () => vm.runInContext("createSchoolClassSubject_({classId:'CLASS-P',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})", context),
+    /configured for the selected class level/i
+  );
+  assert.equal(sheets.Subjects.values.length, 2);
+  assert.throws(
+    () => vm.runInContext("createSchoolSubject_({subject:{name:'Penmanship',code:'PEN2',educationLevels:['NURSERY'],category:'CORE'}})", context),
+    /already exists/i
+  );
+});
+
+test('legacy single-level and GENERAL subject records remain compatible', () => {
+  const { context } = makeContext();
+  assert.equal(vm.runInContext("academicSubjectAppliesToClass_('PRIMARY','PRIMARY')", context), true);
+  assert.equal(vm.runInContext("academicSubjectAppliesToClass_('GENERAL','JHS')", context), true);
+  assert.equal(vm.runInContext("academicSubjectAppliesToClass_('JHS','PRIMARY')", context), false);
+});
