@@ -232,7 +232,7 @@ export default function StaffManagementPanel(){
     try{
       const result=await staffApi('/api/school-admin/staff-delete','DELETE',{staffId:selected.Staff_ID,reason:deleteReason}) as {deleted:boolean;authRevocationStatus:string};
       if(!result.deleted)throw new Error('The server did not confirm deletion.');
-      await load(false);setSelected(null);setFeedback({kind:'success',scope:'general',message:'Staff workbook records deleted. Authentication status: '+result.authRevocationStatus+'. No Firebase UID is currently linked in the staff register, so no login could be revoked.'});
+      await load(false);setSelected(null);setFeedback({kind:'success',scope:'general',message:'Staff workbook records deleted. '+(result.authRevocationStatus==='REVOKED'?'The linked Firebase login was also revoked.':result.authRevocationStatus==='DISABLED_PENDING_DELETE'?'The linked Firebase login is disabled; final Auth cleanup needs administrator follow-up.':'No linked staff login was found.')});
     }catch(error){setFeedback({kind:'error',scope:'delete',message:error instanceof Error?error.message:'Staff deletion failed.'});}
     finally{setSaving(false);}
   }
