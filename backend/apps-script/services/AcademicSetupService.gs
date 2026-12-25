@@ -245,6 +245,15 @@ function updateSchoolClassStatus_(params) {
     if (previous === status) throw apiError_('CLASS_STATUS_UNCHANGED', 'The class already has this status.');
 
     if (status === 'INACTIVE') {
+      var offeringSheet = context.spreadsheet.getSheetByName('Class_Subjects');
+      if (offeringSheet && offeringSheet.getLastRow() > 1) {
+        var activeOfferings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId).filter(function (item) {
+          return String(item.Class_ID) === classId && String(item.Status).toUpperCase() === 'ACTIVE';
+        });
+        if (activeOfferings.length) {
+          throw apiError_('CLASS_HAS_ACTIVE_OFFERINGS', 'Deactivate the ' + activeOfferings.length + ' active class-subject offering(s) before archiving this class.');
+        }
+      }
       var assignmentSheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
       if (assignmentSheet && assignmentSheet.getLastRow() > 1) {
         var assignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
