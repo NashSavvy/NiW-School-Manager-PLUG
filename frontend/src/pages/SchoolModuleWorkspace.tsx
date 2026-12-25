@@ -284,21 +284,22 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     { id: 'shs', label: 'SHS', description: 'SHS 1–3 — planned separately; inactive until Basic School is fully functional.', classes: [], inactive: true }
   ];
 
-  async function deleteClass(classId: string, className: string) {
-    if (!window.confirm('Permanently delete ' + className + ' from this school workbook? This removes its class setup row and cannot be undone. Any existing records that refer to this class may no longer display its class details.')) return;
+  async function changeClassStatus(classId: string, className: string, currentStatus: string) {
+    const nextStatus = currentStatus.toUpperCase() === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
+    const action = nextStatus === 'INACTIVE' ? 'archive' : 'reactivate';
+    if (!window.confirm((nextStatus === 'INACTIVE' ? 'Archive ' : 'Reactivate ') + className + '? Historical class, learner, assessment and allocation references will be retained.')) return;
     setSaving(true);
     setDeletingClassId(classId);
-    setOperation('Deleting ' + className);
-    setFeedback({ status: 'processing', title: 'Deleting ' + className, message: 'Removing the class from the school workbook…' });
+    setOperation((nextStatus === 'INACTIVE' ? 'Archiving ' : 'Reactivating ') + className);
+    setFeedback({ status: 'processing', title: (nextStatus === 'INACTIVE' ? 'Archiving ' : 'Reactivating ') + className, message: 'Validating dependent records and updating class status…' });
     try {
-      const result = await academicRequest('/api/school-admin/class-status', 'DELETE', { classId }) as { deleted?: boolean };
-      if (!result?.deleted) throw new Error(className + ' was not confirmed as deleted.');
+      await academicRequest('/api/school-admin/class-status', 'PATCH', { classId, status: nextStatus });
       const verified = await refresh();
-      if (!verified) throw new Error(className + ' was deleted by the server, but the workspace refresh failed. Refresh and verify the class list.');
-      setFeedback({ status: 'success', title: 'Successfully completed', message: className + ' has been permanently removed and the updated class list is confirmed.' });
+      if (!verified) throw new Error('The class status was updated, but the workspace refresh failed. Refresh and verify the class list.');
+      setFeedback({ status: 'success', title: 'Successfully completed', message: className + ' was ' + action + 'd and the updated class list is confirmed.' });
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'The class could not be deleted. The workbook was not confirmed as updated.';
-      setFeedback({ status: 'error', title: 'Deletion not confirmed', message });
+      const message = cause instanceof Error ? cause.message : 'The class status could not be updated.';
+      setFeedback({ status: 'error', title: 'Class status not changed', message });
     } finally {
       setSaving(false);
       setDeletingClassId('');
@@ -486,7 +487,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table">
           <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="academic-remove-class" title={'Permanently delete ' + item.Class_Name + ' from the school workbook'} aria-label={'Delete ' + item.Class_Name} disabled={saving} onClick={() => void deleteClass(item.Class_ID, item.Class_Name)} >{deletingClassId === item.Class_ID ? '…' : '×'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
+          <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="button button--outline button--small" title={(item.Class_Status==='ACTIVE'?'Archive ':'Reactivate ')+item.Class_Name} disabled={saving} onClick={() => void changeClassStatus(item.Class_ID, item.Class_Name, item.Class_Status)}>{deletingClassId === item.Class_ID ? 'Saving…' : item.Class_Status==='ACTIVE'?'Archive':'Reactivate'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
         </table></div>
       </section>
       {feedback && (
