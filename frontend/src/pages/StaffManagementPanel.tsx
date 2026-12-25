@@ -79,6 +79,7 @@ export default function StaffManagementPanel(){
   const [deleteReason,setDeleteReason]=useState('');
   const [allocationYear,setAllocationYear]=useState('');
   const [allocationTerm,setAllocationTerm]=useState('');
+  const [allocationClass,setAllocationClass]=useState('ALL');
   const [classAssignmentDraft,setClassAssignmentDraft]=useState<ClassAssignmentDraft|null>(null);
   const [feedback,setFeedback]=useState<Feedback|null>(null);
 
@@ -122,18 +123,18 @@ export default function StaffManagementPanel(){
       const end=a.End_Date||(a.Term_ID?(terms.find(t=>t.Term_ID===a.Term_ID)?.End_Date||year.End_Date):year.End_Date);
       return start<=periodEnd&&end>=periodStart;
     });
-    return classes.map(cls=>{
+    return classes.filter(cls=>allocationClass==='ALL'||cls.Class_ID===allocationClass).map(cls=>{
       const classAssignments=eligible.filter(a=>a.Class_ID===cls.Class_ID);
       const classTeachers=classAssignments.filter(a=>a.Assignment_Type==='CLASS_TEACHER').map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
       const offered=classSubjects.filter(x=>x.Class_ID===cls.Class_ID&&x.Academic_Year_ID===allocationYear&&String(x.Status).toUpperCase()==='ACTIVE');
       const subjectRows=offered.map(item=>{
         const subject=subjects.find(x=>x.Subject_ID===item.Subject_ID);
         const assigned=classAssignments.filter(a=>(a.Assignment_Type==='SUBJECT_TEACHER'||a.Assignment_Type==='ROTATIONAL_TEACHER')&&a.Subject_ID===item.Subject_ID).map(a=>a.Staff_Name||a.Teacher_ID).filter((v,i,all)=>all.indexOf(v)===i);
-        return {id:item.Class_Subject_ID,name:subject?.Subject_Name||item.Subject_Name||item.Subject_ID,teachers:assigned};
+        return {id:item.Class_Subject_ID,subjectId:item.Subject_ID,name:subject?.Subject_Name||item.Subject_Name||item.Subject_ID,teachers:assigned};
       });
       return {id:cls.Class_ID,name:cls.Class_Name,classTeachers,subjects:subjectRows,unassigned:subjectRows.filter(x=>!x.teachers.length).map(x=>x.name)};
     });
-  },[years,terms,classes,subjects,classSubjects,assignments,allocationYear,allocationTerm]);
+  },[years,terms,classes,subjects,classSubjects,assignments,allocationYear,allocationTerm,allocationClass]);
 
   function setFormValue<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
   function openProfile(record:StaffRecord){
@@ -158,6 +159,7 @@ export default function StaffManagementPanel(){
     return rows;
   }
   function openAddForm(){setForm(emptyForm);setCreatedStaffId('');setAllocationSetup(defaultAllocationSetup());setShowForm(true);setFeedback(null);}
+  function openAddStaffForClassAllocation(){if(!classAssignmentDraft)return;const pending=classAssignmentDraft;const setup=defaultAllocationSetup();setForm(emptyForm);setCreatedStaffId('');setAllocationSetup({...setup,classIds:[pending.classId],responsibilities:[pending.assignmentType==='CLASS_TEACHER'?'CLASS_TEACHER':'SUBJECT_TEACHER'],subjectIdsByClass:pending.subjectId?{[pending.classId]:[pending.subjectId]}:{}});setClassAssignmentDraft(null);setShowForm(true);setFeedback(null);}
   function closeAddForm(){if(saving)return;setShowForm(false);setCreatedStaffId('');setForm(emptyForm);}
   async function register(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:createdStaffId?'Completing teaching allocations…':'Saving staff profile and generating its permanent Staff ID…'});
