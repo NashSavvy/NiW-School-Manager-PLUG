@@ -44,7 +44,7 @@ export default function StaffManagementPanel(){
   const [classSubjects,setClassSubjects]=useState<ClassSubjectRecord[]>([]);
   const [assignments,setAssignments]=useState<Assignment[]>([]);
   const [history,setHistory]=useState<StatusHistory[]>([]);
-  const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0,suspended:0});
+  const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [showForm,setShowForm]=useState(false);
@@ -73,7 +73,7 @@ export default function StaffManagementPanel(){
       const data=await staffApi('/api/school-admin/staff');
       setStaff(data.staff||[]);setClasses(data.classes||[]);setSubjects(data.subjects||[]);setYears(data.academicYears||[]);
       setTerms(data.academicTerms||[]);setClassSubjects(data.classSubjects||[]);
-      setAssignments(data.assignments||[]);setHistory(data.statusHistory||[]);setSummary(data.summary||{total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0});
+      setAssignments(data.assignments||[]);setHistory(data.statusHistory||[]);setSummary(data.summary||{total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
       return data;
     }catch(error){setFeedback({kind:'error',scope:'general',message:error instanceof Error?error.message:'Could not load staff records.'});return null;}
     finally{setLoading(false);}
