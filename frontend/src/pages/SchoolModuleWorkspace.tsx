@@ -444,7 +444,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           <button className="button button--primary" type="submit" disabled={saving||subjectForm.educationLevels.length===0}>{saving&&operation==='Subject created.'?'Saving…':'Add subject'}</button>
         </form>
         <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Subject</th><th>Code</th><th>Education level</th><th>Category</th><th>Status</th></tr></thead><tbody>
-          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{String(item.Education_Level||'').split(/[;,|]/).filter(Boolean).join(', ')}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td></tr>):<tr><td colSpan={5}>No subjects configured yet.</td></tr>}
+          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{String(item.Education_Level||'').split(/[;,|]/).map(level=>({CRECHE:'Creche',NURSERY:'Nursery',KINDERGARTEN:'Kindergarten (KG)',PRIMARY:'Primary / Basic',JHS:'JHS',GENERAL:'All levels'} as Record<string,string>)[level.trim().toUpperCase()]||level.trim()).filter(Boolean).join(', ')}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td></tr>):<tr><td colSpan={5}>No subjects configured yet.</td></tr>}
         </tbody></table></div>
       </section>
 
