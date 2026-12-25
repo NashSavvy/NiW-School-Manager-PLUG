@@ -49,7 +49,7 @@ function makeContext() {
       'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status',
       'Created_At', 'Updated_At'
     ]),
-    Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At']),
+    Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Applicable_Education_Levels','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At']),
     Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status']),
     Classes: makeSheet([
       'Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level',
@@ -311,7 +311,7 @@ test('class-subject offering requires active same-level class, subject and acade
   const {context,sheets,schoolId}=makeContext();
   sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
   sheets.Classes.appendRow(['CLASS-1',schoolId,'B4','Basic 4','PRIMARY',4,'','', 'ACTIVE','','']);
-  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','PRIMARY','CORE',1,'ACTIVE','','']);
+  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','PRIMARY','PRIMARY','CORE',1,'ACTIVE','','']);
   const created=vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',isCompulsory:true})",context);
   assert.equal(created.Class_ID,'CLASS-1');
   assert.equal(created.Subject_ID,'SUB-1');
@@ -322,7 +322,7 @@ test('class-subject offering rejects an education-level mismatch',()=>{
   const {context,sheets,schoolId}=makeContext();
   sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
   sheets.Classes.appendRow(['CLASS-1',schoolId,'B4','Basic 4','PRIMARY',4,'','', 'ACTIVE','','']);
-  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','JHS','CORE',1,'ACTIVE','','']);
+  sheets.Subjects.appendRow(['SUB-1',schoolId,'SCI','Science','JHS','JHS','CORE',1,'ACTIVE','','']);
   assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/education level/i);
 });
 
@@ -336,7 +336,8 @@ test('one subject can apply to Creche, Nursery and Kindergarten without duplicat
     "createSchoolSubject_({subject:{name:'Penmanship',code:'PEN',educationLevels:['CRECHE','NURSERY','KINDERGARTEN'],category:'CORE',displayOrder:1}})",
     context
   );
-  assert.equal(subject.Education_Level, 'CRECHE,NURSERY,KINDERGARTEN');
+  assert.equal(subject.Education_Level, 'CRECHE');
+  assert.equal(subject.Applicable_Education_Levels, 'CRECHE,NURSERY,KINDERGARTEN');
   for (const classId of ['CLASS-C', 'CLASS-N', 'CLASS-K']) {
     const offering = vm.runInContext(
       "createSchoolClassSubject_({classId:'" + classId + "',subjectId:'" + subject.Subject_ID + "',academicYearId:'AY-1'})",
@@ -387,7 +388,7 @@ test('class-subject offering cannot be deactivated while active or suspended tea
   const { context, sheets, schoolId } = makeContext();
   sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
   sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
-  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '']);
   const offering = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})", context);
   sheets.Teacher_Assignments.appendRow(['ASN-1', schoolId, 'T-1', 'CLASS-1', 'SUB-1', 'SUBJECT_TEACHER', 'AY-1', '2026-09-01', '', 'ACTIVE']);
   assert.throws(
