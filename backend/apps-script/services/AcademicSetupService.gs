@@ -585,6 +585,13 @@ function updateSchoolClassSubjectStatus_(params) {
       if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Reactivate the class before restoring this subject offering.');
       if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'The subject is no longer active in the catalogue.');
       if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'The academic year is no longer active.');
+      if (String(record.Term_ID || '')) {
+        var term = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (item) {
+          return String(item.Term_ID) === String(record.Term_ID) && String(item.Academic_Year_ID) === String(record.Academic_Year_ID) &&
+            String(item.Term_Status).toUpperCase() === 'ACTIVE';
+        });
+        if (!term) throw apiError_('TERM_NOT_FOUND', 'Reactivate the academic term before restoring this subject offering.');
+      }
       if (!academicSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
         throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level is not configured for the selected class level.');
       }
