@@ -295,8 +295,8 @@ test('Staff Management renders independent Class Manager data and Class Manageme
   const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
   const component=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/ClassManagementPanel.tsx'),'utf8');
   assert.match(panel,/ClassManagementPanel/);
-  assert.match(panel,/<th>Class manager<\\/th>/);
-  assert.match(panel,/x\\.Class_Manager_Classes/);
+  assert.match(panel,/<th>Class manager<\/th>/);
+  assert.match(panel,/x\.Class_Manager_Classes/);
   assert.match(component,/class-management-assign/);
   assert.match(component,/class-management-replace/);
   assert.match(component,/class-management-end/);
