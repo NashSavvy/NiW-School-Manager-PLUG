@@ -4,7 +4,7 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 51 tabs',()=>{
-  assert.equal(contract.version,'1.4.5'); assert.equal(contract.tabCount,51); assert.equal(Object.keys(contract.tabs).length,51);
+  assert.equal(contract.version,'1.4.6'); assert.equal(contract.tabCount,51); assert.equal(Object.keys(contract.tabs).length,51);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -263,14 +263,14 @@ test('workspace navigation places Academics before Staff and Staff no longer own
   assert.match(staff,/Teaching allocations · read only/);
 });
 
-test('schema 1.4.5 appends class-management audit fields without reordering legacy data',()=>{
+test('schema 1.4.6 appends class-management audit and scheduled-end fields without reordering legacy data',()=>{
   const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
   new vm.Script(schemaSource).runInContext(context);
-  const existing=contract.tabs.Class_Management_Assignments.headers.filter(field=>!['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By'].includes(field));
+  const existing=contract.tabs.Class_Management_Assignments.headers.filter(field=>!['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date'].includes(field));
   let appended=[];
   const sheet={getLastColumn:()=>existing.length,getRange:()=>({getDisplayValues:()=>[existing],setValues:rows=>{appended=rows[0];}}),setFrozenRows:()=>{}};
   context.ensureWorkbookHeaderRow_(sheet,contract.tabs.Class_Management_Assignments.headers);
-  assert.deepEqual(appended,['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By']);
+  assert.deepEqual(appended,['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date']);
   assert.deepEqual(existing,contract.tabs.Class_Management_Assignments.headers.slice(0,existing.length));
 });
