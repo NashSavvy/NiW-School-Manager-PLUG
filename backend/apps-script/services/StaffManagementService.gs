@@ -616,6 +616,8 @@ function staffMigrateLegacyTeachers_(context) {
  * evidence; Legacy_Assignment_ID makes this migration safe to repeat.
  */
 function staffMigrateLegacyClassManagementAssignments_(context) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
   var existing = staffReadRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId, 'Management_Assignment_ID');
   var migratedLegacyIds = {};
   existing.forEach(function (record) {
@@ -654,6 +656,7 @@ function staffMigrateLegacyClassManagementAssignments_(context) {
     migrated++;
   });
   return { migrated: migrated, unmapped: unmapped };
+  } finally { lock.releaseLock(); }
 }
 
 function staffSyncTeacher_(spreadsheet, staff) {
