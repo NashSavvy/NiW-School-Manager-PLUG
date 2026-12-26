@@ -347,3 +347,23 @@ test('class manager creation validates school records, appends independently and
   assert.throws(()=>context.createSchoolClassManagementAssignment_({...params,staffId:'STF-2'}),e=>e.code==='CLASS_MANAGER_CONFLICT');
   assert.equal(created.length,1,'conflicting assignments must not write a second row');
 });
+
+
+test('only one overlapping suspended class manager is restored after a leave period',()=>{
+  new vm.Script(source).runInContext(context);
+  const headers=['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Term_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Updated_At','End_Reason','Legacy_Assignment_ID','Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date'];
+  const rows=[headers,
+    ['M1','SCH-1','STF-1','CLS-1','AY-1','','2026-09-01','2027-07-31','SUSPENDED','','','','','','','','','','2027-07-31'],
+    ['M2','SCH-1','STF-1','CLS-1','AY-1','','2026-09-01','2027-07-31','SUSPENDED','','','','','','','','','','2027-07-31']];
+  const values=rows.map(row=>row.slice());
+  const sheet={getLastRow:()=>values.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>values.map(row=>row.slice())}),
+    getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(next)=>{values[row-1]=next[0].slice();}})};
+  const data={schoolId:'SCH-1',spreadsheet:{getSheetByName:()=>sheet},membership:{userId:'ADMIN-1'}};
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Class_Management_Assignments'?
+    [{Management_Assignment_ID:'M1',School_ID:'SCH-1',Staff_ID:'STF-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31',Assignment_Status:'SUSPENDED'},
+     {Management_Assignment_ID:'M2',School_ID:'SCH-1',Staff_ID:'STF-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31',Assignment_Status:'SUSPENDED'}]:[];
+  const result=context.staffAdjustClassManagementForStatus_(data,'STF-1','ON_LEAVE','ACTIVE','2026-12-25');
+  assert.equal(values[1][8],'ACTIVE');
+  assert.equal(values[2][8],'SUSPENDED');
+  assert.equal(result.restorationConflicts.length,1);
+});
