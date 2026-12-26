@@ -14,6 +14,7 @@ type Props={staff:StaffOption[];classes:ClassOption[];academicYears:YearOption[]
 type FormState={staffId:string;classId:string;academicYearId:string;termId:string;startDate:string;endDate:string;previousEndDate:string;reason:string};
 function today(){return new Date().toISOString().slice(0,10);}
 function previousDay(value:string){if(!value)return today();const date=new Date(value+'T00:00:00Z');date.setUTCDate(date.getUTCDate()-1);return date.toISOString().slice(0,10);}
+function nextDay(value:string){if(!value)return today();const date=new Date(value+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+1);return date.toISOString().slice(0,10);}
 function csrf(){const item=document.cookie.split('; ').find(x=>x.startsWith('niw_school_csrf='));return item?decodeURIComponent(item.split('=').slice(1).join('=')):'';}
 async function request(url:string,method:string,body:Record<string,unknown>){
   const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-Niw-Csrf-Token':csrf()},body:JSON.stringify(body)});
@@ -39,8 +40,13 @@ export default function ClassManagementPanel({staff,classes,academicYears,academ
   }
   function openReplace(record:ManagementAssignment){
     setSelected(record);
+    const newStart=record.Start_Date&&record.Start_Date>=today()?nextDay(record.Start_Date):today();
+    const year=academicYears.find(x=>x.Academic_Year_ID===record.Academic_Year_ID);
+    const term=academicTerms.find(x=>x.Term_ID===record.Term_ID);
+    const periodEnd=term?.End_Date||year?.End_Date||record.End_Date;
     setForm({staffId:record.Staff_ID,classId:record.Class_ID,academicYearId:record.Academic_Year_ID,termId:record.Term_ID||'',
-      startDate:record.Start_Date, endDate:record.End_Date,previousEndDate:previousDay(record.Start_Date),reason:''});
+      startDate:newStart,endDate:record.End_Date&&record.End_Date>=newStart?record.End_Date:(periodEnd||newStart),
+      previousEndDate:previousDay(newStart),reason:''});
     setFeedback('');setMode('replace');
   }
   function openEnd(record:ManagementAssignment){
