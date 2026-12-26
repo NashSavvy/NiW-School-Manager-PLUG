@@ -285,10 +285,10 @@ test('staff leave, suspension and deactivation pause or end independent class-ma
   assert.equal(values[2][8],'ACTIVE','another school remains untouched');
   context.staffAdjustClassManagementForStatus_(data,'STF-1','ON_LEAVE','ACTIVE','2026-12-25');
   assert.equal(values[1][8],'ACTIVE','eligible class-management responsibility is restored');
-  context.staffAdjustClassManagementForStatus_(data,'STF-1','ACTIVE','INACTIVE','2026-12-26');
+  context.staffAdjustClassManagementForStatus_(data,'STF-1','ACTIVE','INACTIVE','2026-12-26','Employment ended by the school.');
   assert.equal(values[1][8],'ENDED');
   assert.equal(values[1][7],'2026-12-26');
-  assert.equal(values[1][12],'Staff status changed to INACTIVE.');
+  assert.equal(values[1][12],'Employment ended by the school.');
   assert.equal(values[1][14],'ADMIN-1');
   assert.equal(snapshots.length,1);
 });
