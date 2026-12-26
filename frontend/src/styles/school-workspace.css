@@ -1146,6 +1146,7 @@
 .staff-status{display:inline-block;border-radius:20px;padding:4px 8px;font-size:9px;font-weight:700;white-space:nowrap;background:#eaf5e8;color:#356d3b}
 .staff-status--on_leave{background:#fff5df;color:#8b6425}
 .staff-status--inactive{background:#f0f2ef;color:#667268}
+.staff-status--former{background:#e8edf4;color:#40556f}
 .staff-profile-modal{display:grid;gap:12px}
 .staff-section-divider{border-top:1px solid #e5ebe3;padding-top:14px;margin-top:8px}
 .staff-section-divider h3{margin:0 0 4px;color:#354b39;font-size:13px}
