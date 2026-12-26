@@ -760,3 +760,168 @@ function staffStatus_(value) {
   var status = String(value || '').trim().toUpperCase();
   return status === 'ON_LEAVE' || status === 'ON LEAVE' ? 'ON_LEAVE' : status === 'SUSPENDED' ? 'SUSPENDED' : status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
 }
+
+
+/**
+ * Class management is an independent responsibility ledger. It must never be
+ * created from, or written to, Teacher_Assignments.
+ */
+function createSchoolClassManagementAssignment_(params) {
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var candidate = staffPrepareClassManagementAssignment_(context, params, null);
+    var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
+    if (existing.some(function (record) { return staffClassManagementConflicts_(candidate, record, context); })) {
+      throw apiError_('CLASS_MANAGER_CONFLICT', 'Another class manager already has an overlapping responsibility for this class and period.');
+    }
+    var created = staffAppendClassManagementRecord_(context, candidate);
+    try {
+      writeAcademicAudit_(context, 'ASSIGN_CLASS_MANAGER', 'STAFF', 'CLASS_MANAGEMENT_ASSIGNMENT',
+        created.Management_Assignment_ID, 'Assigned ' + candidate.Staff_Name + ' to manage ' + candidate.Class_Name + '.');
+    } catch (error) {
+      staffDeleteRow_(context.spreadsheet, 'Class_Management_Assignments', 'Management_Assignment_ID', created.Management_Assignment_ID, context.schoolId);
+      throw error;
+    }
+    return created;
+  } finally { lock.releaseLock(); }
+}
+
+function replaceSchoolClassManagementAssignment_(params) {
+  var id = staffText_(params.assignmentId, 100, 'Select a class-management assignment.');
+  var reason = staffText_(params.reason, 300, 'Provide a reason for changing this class-management responsibility.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+    var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
+    if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
+    var before = found.values.slice(), original = staffObject_(found.headers, before);
+    if (String(original.Assignment_Status).toUpperCase() !== 'ACTIVE') throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'Only an active class-management assignment can be changed.');
+    var candidate = staffPrepareClassManagementAssignment_(context, params, original);
+    var originalEnd = staffDate_(params.endDate, 'Enter the end date for the previous responsibility.');
+    if (!originalEnd || originalEnd < String(original.Start_Date || '')) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The previous responsibility end date must be on or after its start date.');
+    if (candidate.Start_Date <= originalEnd) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The replacement must start after the previous responsibility ends.');
+    var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
+    if (existing.some(function (record) {
+      return String(record.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, record, context);
+    })) throw apiError_('CLASS_MANAGER_CONFLICT', 'The replacement conflicts with another active class manager.');
+    var now = new Date().toISOString();
+    original.End_Date = originalEnd;
+    original.Assignment_Status = 'ENDED';
+    original.End_Reason = reason;
+    original.Ended_By = String(params.firebaseUid || 'SCHOOL_ADMIN');
+    original.Ended_At = now;
+    original.Updated_At = now;
+    staffWriteRecord_(sheet, found.rowNumber, found.headers, original);
+    var replacement = null;
+    try {
+      candidate.Supersedes_Assignment_ID = id;
+      replacement = staffAppendClassManagementRecord_(context, candidate);
+      original.Superseded_By = replacement.Management_Assignment_ID;
+      staffWriteRecord_(sheet, found.rowNumber, found.headers, original);
+      writeAcademicAudit_(context, 'REPLACE_CLASS_MANAGER', 'STAFF', 'CLASS_MANAGEMENT_ASSIGNMENT', id,
+        'Changed class-management responsibility. Reason: ' + reason);
+    } catch (error) {
+      if (replacement) staffDeleteRow_(context.spreadsheet, 'Class_Management_Assignments', 'Management_Assignment_ID', replacement.Management_Assignment_ID, context.schoolId);
+      staffWriteRecord_(sheet, found.rowNumber, found.headers, staffObject_(found.headers, before));
+      throw error;
+    }
+    return { previous: original, replacement: replacement };
+  } finally { lock.releaseLock(); }
+}
+
+function endSchoolClassManagementAssignment_(params) {
+  var id = staffText_(params.assignmentId, 100, 'Select a class-management assignment.');
+  var endDate = staffDate_(params.endDate, 'Enter a valid responsibility end date.');
+  var reason = staffText_(params.reason, 300, 'Provide a reason for ending this class-management responsibility.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+    var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
+    if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
+    var before = found.values.slice(), record = staffObject_(found.headers, before);
+    if (String(record.Assignment_Status).toUpperCase() !== 'ACTIVE') throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'This responsibility is no longer active.');
+    if (!endDate || (record.Start_Date && endDate < String(record.Start_Date))) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The end date cannot be before the responsibility start date.');
+    var now = new Date().toISOString();
+    record.End_Date = endDate; record.Assignment_Status = 'ENDED'; record.End_Reason = reason;
+    record.Ended_By = String(params.firebaseUid || 'SCHOOL_ADMIN'); record.Ended_At = now; record.Updated_At = now;
+    staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    try {
+      writeAcademicAudit_(context, 'END_CLASS_MANAGER', 'STAFF', 'CLASS_MANAGEMENT_ASSIGNMENT', id,
+        'Ended class-management responsibility. Reason: ' + reason);
+    } catch (error) {
+      staffWriteRecord_(sheet, found.rowNumber, found.headers, staffObject_(found.headers, before));
+      throw error;
+    }
+    return record;
+  } finally { lock.releaseLock(); }
+}
+
+function staffPrepareClassManagementAssignment_(context, params, original) {
+  var staffId = staffText_(params.staffId, 100, 'Select a staff member.');
+  var classId = staffText_(params.classId, 100, 'Select a class.');
+  var yearId = staffText_(params.academicYearId, 100, 'Select an academic year.');
+  var termId = String(params.termId || '').trim();
+  var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID').find(function (x) {
+    return String(x.Staff_ID) === staffId;
+  });
+  if (!staff || String(staff.Staff_Category).toUpperCase() !== 'TEACHING' || String(staff.Staff_Status).toUpperCase() !== 'ACTIVE') {
+    throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only active teaching staff can be assigned as a class manager.');
+  }
+  var schoolClass = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId).find(function (x) {
+    return String(x.Class_ID) === classId && String(x.Class_Status).toUpperCase() === 'ACTIVE';
+  });
+  if (!schoolClass) throw apiError_('CLASS_NOT_FOUND', 'Select an active class belonging to this school.');
+  var year = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (x) {
+    return String(x.Academic_Year_ID) === yearId && String(x.Academic_Year_Status).toUpperCase() === 'ACTIVE';
+  });
+  if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Select an active academic year.');
+  var term = null;
+  if (termId) {
+    term = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (x) {
+      return String(x.Term_ID) === termId && String(x.Academic_Year_ID) === yearId && String(x.Term_Status).toUpperCase() === 'ACTIVE';
+    });
+    if (!term) throw apiError_('ACADEMIC_TERM_NOT_FOUND', 'Select an active term belonging to the selected academic year.');
+  }
+  var startDate = staffDate_(params.startDate || (term ? term.Start_Date : year.Start_Date), 'Enter a valid responsibility start date.');
+  var endDate = staffDate_(params.endDate || (term ? term.End_Date : year.End_Date), 'Enter a valid responsibility end date.');
+  var lowerBound = term ? String(term.Start_Date || year.Start_Date || '') : String(year.Start_Date || '');
+  var upperBound = term ? String(term.End_Date || year.End_Date || '') : String(year.End_Date || '');
+  if (!startDate || !endDate || startDate > endDate || (lowerBound && startDate < lowerBound) || (upperBound && endDate > upperBound)) {
+    throw apiError_('INVALID_ASSIGNMENT_DATES', 'The responsibility dates must fall within the selected academic period.');
+  }
+  return {
+    Management_Assignment_ID: academicId_('CMA'), School_ID: context.schoolId, Staff_ID: staffId,
+    Class_ID: classId, Academic_Year_ID: yearId, Term_ID: termId, Start_Date: startDate, End_Date: endDate,
+    Assignment_Status: 'ACTIVE', Assigned_By: String(params.firebaseUid || 'SCHOOL_ADMIN'),
+    Created_At: new Date().toISOString(), Updated_At: new Date().toISOString(), End_Reason: '',
+    Ended_By: '', Ended_At: '', Legacy_Assignment_ID: '', Supersedes_Assignment_ID: '', Superseded_By: '',
+    Staff_Name: staff.Full_Name, Class_Name: schoolClass.Class_Name
+  };
+}
+
+function staffClassManagementConflicts_(candidate, other, context) {
+  if (String(other.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
+  if (String(other.School_ID) !== String(candidate.School_ID) ||
+      String(other.Class_ID) !== String(candidate.Class_ID) ||
+      String(other.Academic_Year_ID) !== String(candidate.Academic_Year_ID)) return false;
+  var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+  var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
+  var year = years.find(function (x) { return String(x.Academic_Year_ID) === String(candidate.Academic_Year_ID); }) || {};
+  function bounds(record) {
+    var term = record.Term_ID ? terms.find(function (x) { return String(x.Term_ID) === String(record.Term_ID); }) : null;
+    return {
+      start: String(record.Start_Date || (term && term.Start_Date) || year.Start_Date || ''),
+      end: String(record.End_Date || (term && term.End_Date) || year.End_Date || '')
+    };
+  }
+  var a = bounds(candidate), b = bounds(other);
+  return a.start <= b.end && b.start <= a.end;
+}
+
+function staffAppendClassManagementRecord_(context, record) {
+  staffAppendRecord_(context.spreadsheet, 'Class_Management_Assignments', record);
+  return record;
+}
