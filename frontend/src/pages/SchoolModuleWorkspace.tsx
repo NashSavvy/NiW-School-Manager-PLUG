@@ -302,7 +302,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       subjectAppliesToClass(subject, selectedOfferingClass) && !activeOfferingIds.has(subject.Subject_ID))
     : [];
 
-  async function activateSelectedSubjects() {
+  async function saveSelectedSubjects() {
     const selectedIds = classOfferingForm.subjectIds.slice();
     if (!classOfferingForm.academicYearId || !classOfferingForm.classId || !selectedIds.length) {
       setFeedback({ status: 'error', title: 'Select subjects first', message: 'Choose an academic year, term scope, class and at least one subject to save.' });
@@ -343,7 +343,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           setBulkCompleted(completed);
           setBulkProgress(Math.round((completed / selectedIds.length) * 100));
         } catch (cause) {
-          failure = cause instanceof Error ? cause.message : 'An offering could not be activated.';
+          failure = cause instanceof Error ? cause.message : 'An offering could not be saved.';
           break;
         }
       }
@@ -354,9 +354,9 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       const remaining = selectedIds.slice(completed);
       setClassOfferingForm((previous) => ({ ...previous, subjectIds: remaining }));
       if (failure) {
-        setFeedback({ status: 'error', title: 'Partial activation — ' + completed + ' of ' + selectedIds.length + ' saved', message: failure + (remaining.length ? ' The remaining subjects are still selected so you can review and retry them.' : '') });
+        setFeedback({ status: 'error', title: 'Partial save — ' + completed + ' of ' + selectedIds.length + ' saved', message: failure + (remaining.length ? ' The remaining subjects are still selected so you can review and retry them.' : '') });
       } else {
-        setFeedback({ status: 'success', title: 'Successfully completed', message: completed + ' class-subject offering(s) activated and verified.' });
+        setFeedback({ status: 'success', title: 'Successfully completed', message: completed + ' class-subject offering(s) saved and verified.' });
         setClassOfferingForm((previous) => ({ ...previous, subjectIds: [] }));
       }
     } finally {
@@ -547,7 +547,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
       <section className="school-panel">
         <div className="school-panel-heading"><div><h2>Class Subject Offerings</h2><p>Select the subjects taught in each active class for an academic year and term. All Terms applies the offering across the full year.</p></div><span className="school-module-count">{data.classSubjects.length} saved offerings</span></div>
-        <form className="academic-form-grid" onSubmit={(event) => { event.preventDefault(); void activateSelectedSubjects(); }}>
+        <form className="academic-form-grid" onSubmit={(event) => { event.preventDefault(); void saveSelectedSubjects(); }}>
           <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, academicYearId: event.target.value, termId: 'ALL', subjectIds: [] })}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
           <label>Academic term<select required disabled={!classOfferingForm.academicYearId} value={classOfferingForm.termId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, termId: event.target.value, subjectIds: [] })}><option value="ALL">All Terms</option>{termsForOfferingYear.map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
           <label>Class<select required value={classOfferingForm.classId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, classId: event.target.value, subjectIds: [] })}><option value="">Select class</option>{data.classes.filter((item) => item.Class_Status === 'ACTIVE').map((item) => <option key={item.Class_ID} value={item.Class_ID}>{item.Class_Name}</option>)}</select></label>
