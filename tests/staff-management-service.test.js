@@ -290,3 +290,15 @@ test('staff leave, suspension and deactivation pause or end independent class-ma
   assert.equal(values[1][14],'ADMIN-1');
   assert.equal(snapshots.length,1);
 });
+
+test('Staff Management renders independent Class Manager data and Class Management actions',()=>{
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const component=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/ClassManagementPanel.tsx'),'utf8');
+  assert.match(panel,/ClassManagementPanel/);
+  assert.match(panel,/<th>Class manager<\\/th>/);
+  assert.match(panel,/x\\.Class_Manager_Classes/);
+  assert.match(component,/class-management-assign/);
+  assert.match(component,/class-management-replace/);
+  assert.match(component,/class-management-end/);
+  assert.match(component,/The existing record will be ended and a replacement record will preserve the history/);
+});
