@@ -12,7 +12,7 @@ The class-management model has been separated from subject teaching. `Class_Mana
 
 ## 1. Purpose
 
-Teaching allocation must represent both a teacher's class responsibility and their subject responsibilities. One staff member may be a class teacher for one class and teach one or more subjects in several classes. A rotational teacher is represented by several explicit class-subject allocations, not by a separate staff identity or an unrestricted role.
+Teaching allocation records subject and rotational teaching permissions. Class-management responsibilities are recorded separately. One staff member may manage one class and independently teach one or more subjects in several classes. A rotational teacher is represented by several explicit class-subject allocations, not by a separate staff identity or an unrestricted role.
 
 The assignment model is also the future source of academic scope for the teacher portal. It must be compatible with Learners, Staff, Academics, Attendance, Fees and Finance, Reports, and future Timetable and School User Management workflows.
 
@@ -89,7 +89,7 @@ The Staff Management Teaching Allocations editor must provide:
 7. Start date and optional end date.
 8. A reviewable allocation list before saving.
 
-Changing academic year resets the term, class and subject selections. Selecting multiple classes displays a separate subject checkbox group for each selected class/year. Class Teacher can coexist with either subject-teaching mode. Subject Teacher and Rotational Teacher are mutually exclusive modes; both require at least one selected subject for every class receiving that responsibility. Stale/inactive options must not remain selectable.
+Changing academic year resets the term, class and subject selections. Selecting multiple classes displays a separate subject checkbox group for each selected class/year. Class Management can coexist with either subject-teaching mode but is configured separately. Subject Teacher and Rotational Teacher are mutually exclusive modes; both require at least one selected subject for every class receiving that responsibility. Stale/inactive options must not remain selectable.
 
 The allocation builder expands selected classes and subjects into explicit persistent draft items. Draft saves do not create permissions. The administrator reviews the entire saved draft and confirms once. The server revalidates the complete batch under a script lock before writing any `Teacher_Assignments` row. If any row fails validation, conflicts, or an audit/write step fails, no partial active batch remains; the saved draft remains available for correction or retry. The UI limits each draft to 60 allocations.
 
@@ -106,17 +106,17 @@ Before an assignment batch is written, validate:
 - Academic year exists and is ACTIVE.
 - Optional term exists, is ACTIVE and belongs to the selected academic year.
 - Subject teacher assignment includes a subject that is ACTIVE and has an ACTIVE Class_Subject offering for the same class/year.
-- Class teacher assignment has no subject.
+- Class-manager assignments are stored only in `Class_Management_Assignments`; they do not use `Teacher_Assignments` or a Subject_ID.
 - Dates are valid, ordered and contained in the selected academic period.
 - No duplicate or overlapping assignment exists for the same teacher/class/subject/period.
-- No overlapping primary class-teacher assignment exists for the same class/period.
+- No overlapping primary class-manager assignment exists in `Class_Management_Assignments` for the same class/period.
 - Assignment status transitions are valid.
 
 Use one script lock for batch validation and writes. Validate the complete batch before the first write. If a write or audit append fails, roll back every row written by that batch. Audit the actor, action, school, staff, assignment IDs, period, before/after state and timestamp. Never delete historical assignment rows; ending an assignment sets status and end date.
 
 Staff lifecycle:
 - ON_LEAVE and SUSPENDED suspend currently active assignments.
-- Returning to ACTIVE from ON_LEAVE or SUSPENDED restores only assignments suspended by that transition, subject to their dates and academic period still being valid and no replacement primary class-teacher allocation having been made. Conflicting assignments remain suspended and are reported to the administrator.
+- Returning to ACTIVE from ON_LEAVE or SUSPENDED restores only assignments suspended by that transition, subject to their dates and academic period still being valid and no replacement class-management assignment having been made. Conflicting assignments remain suspended and are reported to the administrator.
 - INACTIVE ends active or suspended assignments.
 - Reactivating an INACTIVE staff member does not revive ended assignments automatically; an administrator must create new allocations.
 - Staff status and assignment checks deny teaching access when the staff record is not ACTIVE. Full school-user suspension/deactivation controls remain a separate School User Management lifecycle.
@@ -137,9 +137,9 @@ Role permissions answer “what operation may this user perform?” Teaching ass
 
 ### Operation scopes
 
-- Score entry/correction: requires the relevant assessment permission plus an active SUBJECT_TEACHER assignment for the exact class, subject, academic year, term and date. CLASS_TEACHER alone does not grant score-entry permission.
+- Score entry/correction: requires the relevant assessment permission plus an active SUBJECT_TEACHER assignment for the exact class, subject, academic year, term and date. Class-management responsibility alone does not grant score-entry permission.
 - Learner attendance: requires ATTENDANCE_RECORD plus an active active Class_Management_Assignments responsibility for the class/period, or a separately authorised attendance-officer role with an explicit class/school scope. A subject assignment alone does not grant class attendance access.
-- Class roster and class-level learner view: requires learner-view capability plus an active CLASS_TEACHER assignment or an explicit broader school administrative scope.
+- Class roster and class-level learner view: requires learner-view capability plus an active Class_Management_Assignments responsibility or an explicit broader school administrative scope.
 - Reports: class teachers may receive class-scoped academic summaries; subject teachers may receive subject/class-scoped assessment views. Report publication remains a separately authorised operation.
 - Fees and finance: no teacher access is implied by a teaching assignment. Fee viewing/collection/adjustment requires explicit finance permissions and appropriate role/scope.
 - Staff attendance: separate from learner attendance and teaching allocations. It is governed by staff-attendance permissions and the future staff-attendance workflow.
@@ -153,7 +153,7 @@ Every API action must repeat these checks. Hiding menu items or dropdown options
 - Academics: Academic_Years, Academic_Terms, Classes, Subjects and Class_Subjects are authoritative catalogues and period definitions.
 - Staff: Staff and Teacher_ID provide the stable person identity; Class_Management_Assignments provides class-manager scope and Teacher_Assignments provides subject-teaching scope.
 - Assessments: Assessment_Entries already stores Learner_ID, Class_ID, Subject_ID, Academic_Year_ID, Term_ID and Teacher_ID. Score writes must verify the exact assignment.
-- Attendance: Attendance_Records stores learner/class/year/term/date; class teacher allocation can scope class attendance, while staff attendance is a distinct workflow.
+- Attendance: Attendance_Records stores learner/class/year/term/date; class-management responsibility can scope class attendance, while staff attendance is a distinct workflow.
 - Fees: learner accounts and the fee ledger remain keyed by Learner_ID and academic period. Teaching allocations must not grant financial access.
 - Reports: report generation joins learner, assessment, attendance and finance data by permanent IDs and period. Teacher-visible report data is filtered by teacher scope; fee balances remain hidden unless an explicit finance/report permission permits them.
 - Audit: staff allocation, changes and lifecycle events are auditable and attributable to the authenticated school user.
@@ -211,9 +211,9 @@ This implementation phase completes Class Management and the persistent Teaching
 
 ### Explicit shared subject teaching
 
-A subject allocation is exclusive by default for an overlapping class and academic period. Two different teachers may share the same class-subject allocation only when both assignment records carry the same non-empty `Shared_Group_ID`. The group identifier must be consistent across the same class, subject, academic year, term scope and effective dates, and cannot be reused for the same teacher. A class-teacher responsibility remains separate and may coexist with that teacher's subject allocations. The administrator UI does not yet expose shared-group creation; until a dedicated shared-allocation workflow is delivered, ordinary allocations cannot create shared teaching accidentally.
+A subject allocation is exclusive by default for an overlapping class and academic period. Two different teachers may share the same class-subject allocation only when both assignment records carry the same non-empty `Shared_Group_ID`. The group identifier must be consistent across the same class, subject, academic year, term scope and effective dates, and cannot be reused for the same teacher. A class-management responsibility remains separate and may coexist with that teacher's subject allocations. The administrator UI does not yet expose shared-group creation; until a dedicated shared-allocation workflow is delivered, ordinary allocations cannot create shared teaching accidentally.
 
 
 ### Teacher-facing API enforcement gate
 
-Teacher-facing academic endpoints must resolve the teacher identity and school workspace from a verified server-side session, then call `assertTeacherAssignmentAccess_(context, params)` before reading or changing class/subject academic records. The guard checks the active staff record, active academic year/term, active class and subject offering, assignment status, class/subject scope, and effective dates. A class-teacher assignment grants class-level access only; it does not satisfy a subject-specific request. A subject-teacher assignment grants only the exact class and subject scope. The guard is a reusable backend primitive; it is not a substitute for implementing and verifying teacher authentication and wiring every future teacher-facing API through it.
+Teacher-facing academic endpoints must resolve the teacher identity and school workspace from a verified server-side session, then call `assertTeacherAssignmentAccess_(context, params)` before reading or changing class/subject academic records. The guard checks the active staff record, active academic year/term, active class and subject offering, assignment status, class/subject scope, and effective dates. A Class_Management_Assignments record grants class-level access only; it does not satisfy a subject-specific request. A subject-teacher assignment grants only the exact class and subject scope. The guard is a reusable backend primitive; it is not a substitute for implementing and verifying teacher authentication and wiring every future teacher-facing API through it.
