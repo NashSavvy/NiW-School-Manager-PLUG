@@ -800,7 +800,7 @@ function createSchoolClassManagementAssignment_(params) {
     var created = staffAppendClassManagementRecord_(context, candidate);
     try {
       writeAcademicAudit_(context, 'ASSIGN_CLASS_MANAGER', 'STAFF', 'CLASS_MANAGEMENT_ASSIGNMENT',
-        created.Management_Assignment_ID, 'Assigned ' + candidate.Staff_Name + ' to manage ' + candidate.Class_Name + '.');
+        created.Management_Assignment_ID, 'Assigned staff ' + candidate.Staff_ID + ' to manage class ' + candidate.Class_ID + '.');
     } catch (error) {
       staffDeleteRow_(context.spreadsheet, 'Class_Management_Assignments', 'Management_Assignment_ID', created.Management_Assignment_ID, context.schoolId);
       throw error;
@@ -921,8 +921,7 @@ function staffPrepareClassManagementAssignment_(context, params, original) {
     Class_ID: classId, Academic_Year_ID: yearId, Term_ID: termId, Start_Date: startDate, End_Date: endDate,
     Assignment_Status: 'ACTIVE', Assigned_By: String(params.firebaseUid || 'SCHOOL_ADMIN'),
     Created_At: new Date().toISOString(), Updated_At: new Date().toISOString(), End_Reason: '', Scheduled_End_Date: endDate,
-    Ended_By: '', Ended_At: '', Legacy_Assignment_ID: '', Supersedes_Assignment_ID: '', Superseded_By: '',
-    Staff_Name: staff.Full_Name, Class_Name: schoolClass.Class_Name
+    Ended_By: '', Ended_At: '', Legacy_Assignment_ID: '', Supersedes_Assignment_ID: '', Superseded_By: ''
   };
 }
 
