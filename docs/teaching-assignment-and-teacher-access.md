@@ -5,6 +5,11 @@
 **Target schema:** School workbook v1.4.1 (additive)  
 **Deployment boundary:** TEST/Preview only; no Apps Script deployment or production change is authorised by this specification.
 
+
+## Current responsibility separation — schema v1.4.5
+
+The class-management model has been separated from subject teaching. `Class_Management_Assignments` is the authoritative ledger for class managers and class-level administration. `Teacher_Assignments` is used for `SUBJECT_TEACHER` and `ROTATIONAL_TEACHER` allocations only. New `CLASS_TEACHER` teaching rows are rejected. Existing legacy `CLASS_TEACHER` rows are copied additively and idempotently to the class-management ledger; original rows remain unchanged as historical compatibility records. Any older `CLASS_TEACHER` references below describe legacy records or the future class-management access scope, not a new teaching allocation type. Class-manager create, replacement and end actions are available in Staff Management, with period-overlap validation and audit history. Teacher/staff login remains deferred.
+
 ## 1. Purpose
 
 Teaching allocation must represent both a teacher's class responsibility and their subject responsibilities. One staff member may be a class teacher for one class and teach one or more subjects in several classes. A rotational teacher is represented by several explicit class-subject allocations, not by a separate staff identity or an unrestricted role.
