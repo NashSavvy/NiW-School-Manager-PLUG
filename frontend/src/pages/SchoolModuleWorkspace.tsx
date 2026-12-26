@@ -324,7 +324,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       for (const subjectId of selectedIds) {
         try {
           const inactive = offeringsForSelection.find((item) =>
-            item.Subject_ID === subjectId && String(item.Status).toUpperCase() === 'INACTIVE'
+            item.Subject_ID === subjectId && String(item.Term_ID || '') === selectedOfferingTermId && String(item.Status).toUpperCase() === 'INACTIVE'
           );
           if (inactive) {
             await academicRequest('/api/school-admin/class-subject-status', 'PATCH', {
@@ -556,7 +556,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
             <legend>Subjects for {selectedOfferingClass?.Class_Name || 'the selected class'} · {selectedOfferingTerm?.Term_Name || 'All Terms'}</legend>
             <div className="academic-level-options__grid">
               {availableOfferingSubjects.map((subject) => {
-                const previous = offeringsForSelection.find((item) => item.Subject_ID === subject.Subject_ID && String(item.Status).toUpperCase() === 'INACTIVE');
+                const previous = offeringsForSelection.find((item) => item.Subject_ID === subject.Subject_ID && String(item.Term_ID || '') === selectedOfferingTermId && String(item.Status).toUpperCase() === 'INACTIVE');
                 return <label key={subject.Subject_ID}><input type="checkbox" checked={classOfferingForm.subjectIds.includes(subject.Subject_ID)} onChange={(event) => setClassOfferingForm((current) => ({ ...current, subjectIds: event.target.checked ? [...current.subjectIds, subject.Subject_ID] : current.subjectIds.filter((id) => id !== subject.Subject_ID) }))}/>{subject.Subject_Name}{previous ? ' · Reactivate' : ''}</label>;
               })}
             </div>
