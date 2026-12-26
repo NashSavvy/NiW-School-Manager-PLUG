@@ -148,7 +148,7 @@ export default function StaffManagementPanel(){
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='niw-staff-register.csv';document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  const selectedAssignments=selected?assignments.filter(x=>x.Teacher_ID===(selected.Teacher_ID||selected.Staff_ID)):[];
+  const selectedAssignments=selected?assignments.filter(x=>x.Teacher_ID===(selected.Teacher_ID||selected.Staff_ID)&&x.Assignment_Type!=='CLASS_TEACHER'):[];
   const selectedHistory=selected?history.filter(x=>x.Staff_ID===selected.Staff_ID).sort((a,b)=>String(b.Created_At).localeCompare(String(a.Created_At))):[];
 
   return <div className="staff-workspace">
