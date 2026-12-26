@@ -131,7 +131,7 @@ type SchoolClassRecord = {
   Grade_Order: number | string; Section: string; Capacity: number | string; Class_Status: string;
 };
 type AcademicSubjectRecord = {Subject_ID:string;Subject_Code:string;Subject_Name:string;Education_Level:string;Applicable_Education_Levels?:string;Subject_Category:string;Subject_Status:string;Display_Order:number|string};
-type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Is_Compulsory:boolean|string;Status:string};
+type ClassSubjectRecord = {Class_Subject_ID:string;Class_ID:string;Subject_ID:string;Academic_Year_ID:string;Term_ID?:string;Is_Compulsory:boolean|string;Status:string};
 type AcademicWorkspaceData = {
   academicYears: AcademicYearRecord[];
   academicTerms: AcademicTermRecord[];
@@ -188,7 +188,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
-  const [classOfferingForm, setClassOfferingForm] = useState({classId:'',academicYearId:'',subjectIds:[] as string[],isCompulsory:true});
+  const [classOfferingForm, setClassOfferingForm] = useState({classId:'',academicYearId:'',termId:'ALL',subjectIds:[] as string[],isCompulsory:true});
   const levels = [
     { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
     { value: 'NURSERY', label: 'Nursery', classes: ['Nursery 1', 'Nursery 2'] },
@@ -287,8 +287,14 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   }
 
   const selectedOfferingClass = data.classes.find((item) => item.Class_ID === classOfferingForm.classId);
+  const selectedOfferingTermId = classOfferingForm.termId === 'ALL' ? '' : classOfferingForm.termId;
+  const selectedOfferingTerm = data.academicTerms.find((item) => item.Term_ID === selectedOfferingTermId);
+  const termsForOfferingYear = data.academicTerms.filter((item) =>
+    item.Academic_Year_ID === classOfferingForm.academicYearId && item.Term_Status === 'ACTIVE'
+  );
   const offeringsForSelection = data.classSubjects.filter((item) =>
-    item.Class_ID === classOfferingForm.classId && item.Academic_Year_ID === classOfferingForm.academicYearId
+    item.Class_ID === classOfferingForm.classId && item.Academic_Year_ID === classOfferingForm.academicYearId &&
+    (!selectedOfferingTermId || !item.Term_ID || item.Term_ID === selectedOfferingTermId)
   );
   const activeOfferingIds = new Set(offeringsForSelection.filter((item) => String(item.Status).toUpperCase() === 'ACTIVE').map((item) => item.Subject_ID));
   const availableOfferingSubjects = selectedOfferingClass
@@ -299,18 +305,19 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   async function activateSelectedSubjects() {
     const selectedIds = classOfferingForm.subjectIds.slice();
     if (!classOfferingForm.academicYearId || !classOfferingForm.classId || !selectedIds.length) {
-      setFeedback({ status: 'error', title: 'Select subjects first', message: 'Choose an academic year, class and at least one subject to activate.' });
+      setFeedback({ status: 'error', title: 'Select subjects first', message: 'Choose an academic year, term scope, class and at least one subject to save.' });
       return;
     }
     const className = selectedOfferingClass?.Class_Name || 'the selected class';
     const yearName = data.academicYears.find((item) => item.Academic_Year_ID === classOfferingForm.academicYearId)?.Academic_Year_Name || '';
-    if (!window.confirm('Activate ' + selectedIds.length + ' subject(s) for ' + className + ' in ' + yearName + '? Each offering will be validated and audited separately.')) return;
+    const termName = selectedOfferingTerm?.Term_Name || 'All Terms';
+    if (!window.confirm('Save ' + selectedIds.length + ' subject(s) for ' + className + ' in ' + yearName + ' · ' + termName + '? Each offering will be validated and audited separately.')) return;
     setSaving(true);
-    setOperation('Activating class subjects');
+    setOperation('Saving class subject offerings');
     setBulkCompleted(0);
     setBulkTotal(selectedIds.length);
     setBulkProgress(0);
-    setFeedback({ status: 'processing', title: 'Activating class subjects', message: 'Validating and saving the selected offerings…' });
+    setFeedback({ status: 'processing', title: 'Saving class subject offerings', message: 'Validating and saving the selected offerings…' });
     let completed = 0;
     let failure = '';
     try {
@@ -328,6 +335,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
               classId: classOfferingForm.classId,
               subjectId,
               academicYearId: classOfferingForm.academicYearId,
+              termId: selectedOfferingTermId,
               isCompulsory: classOfferingForm.isCompulsory
             });
           }
@@ -538,31 +546,31 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       </section>
 
       <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Class Subject Offerings</h2><p>Choose which subjects are actually taught in each class for each academic year. Teacher allocation depends on these records.</p></div><span className="school-module-count">{data.classSubjects.length} offerings</span></div>
+        <div className="school-panel-heading"><div><h2>Class Subject Offerings</h2><p>Select the subjects taught in each active class for an academic year and term. All Terms applies the offering across the full year.</p></div><span className="school-module-count">{data.classSubjects.length} saved offerings</span></div>
         <form className="academic-form-grid" onSubmit={(event) => { event.preventDefault(); void activateSelectedSubjects(); }}>
-          <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, academicYearId: event.target.value, subjectIds: [] })}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+          <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, academicYearId: event.target.value, termId: 'ALL', subjectIds: [] })}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+          <label>Academic term<select required disabled={!classOfferingForm.academicYearId} value={classOfferingForm.termId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, termId: event.target.value, subjectIds: [] })}><option value="ALL">All Terms</option>{termsForOfferingYear.map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
           <label>Class<select required value={classOfferingForm.classId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, classId: event.target.value, subjectIds: [] })}><option value="">Select class</option>{data.classes.filter((item) => item.Class_Status === 'ACTIVE').map((item) => <option key={item.Class_ID} value={item.Class_ID}>{item.Class_Name}</option>)}</select></label>
           <label>Default requirement<select value={classOfferingForm.isCompulsory ? 'TRUE' : 'FALSE'} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, isCompulsory: event.target.value === 'TRUE' })}><option value="TRUE">Compulsory</option><option value="FALSE">Optional</option></select></label>
           <fieldset className="academic-level-options">
-            <legend>Subjects to activate · {selectedOfferingClass?.Class_Name || 'Select a class first'}</legend>
+            <legend>Subjects for {selectedOfferingClass?.Class_Name || 'the selected class'} · {selectedOfferingTerm?.Term_Name || 'All Terms'}</legend>
             <div className="academic-level-options__grid">
               {availableOfferingSubjects.map((subject) => {
                 const previous = offeringsForSelection.find((item) => item.Subject_ID === subject.Subject_ID && String(item.Status).toUpperCase() === 'INACTIVE');
                 return <label key={subject.Subject_ID}><input type="checkbox" checked={classOfferingForm.subjectIds.includes(subject.Subject_ID)} onChange={(event) => setClassOfferingForm((current) => ({ ...current, subjectIds: event.target.checked ? [...current.subjectIds, subject.Subject_ID] : current.subjectIds.filter((id) => id !== subject.Subject_ID) }))}/>{subject.Subject_Name}{previous ? ' · Reactivate' : ''}</label>;
               })}
             </div>
-            {!classOfferingForm.classId && <small>Select an academic year and class to view the applicable curriculum.</small>}
-            {classOfferingForm.classId && !availableOfferingSubjects.length && <small>All applicable active subjects are already offered, or no active catalogue subjects match this class level.</small>}
-            {classOfferingForm.classId && <small>{activeOfferingIds.size} subject(s) already active. Previously deactivated offerings can be reactivated without creating a new ID.</small>}
+            {!classOfferingForm.academicYearId && <small>Select an academic year to begin.</small>}
+            {classOfferingForm.academicYearId && !classOfferingForm.classId && <small>Select a class to view its applicable curriculum.</small>}
+            {classOfferingForm.classId && !availableOfferingSubjects.length && <small>All applicable active subjects are already offered for this period, or no active catalogue subjects match this class level.</small>}
+            {classOfferingForm.classId && <small>{activeOfferingIds.size} subject(s) already active for the selected period. Previously deactivated offerings can be reactivated without creating a new ID.</small>}
           </fieldset>
           <div className="academic-allocation-actions">
-            <button className="button button--primary" type="submit" disabled={saving || !classOfferingForm.subjectIds.length}>{saving && operation === 'Activating class subjects' ? 'Activating…' : 'Activate selected subjects'}</button>
+            <button className="button button--primary" type="submit" disabled={saving || !classOfferingForm.academicYearId || !classOfferingForm.classId || !classOfferingForm.subjectIds.length}>{saving && operation === 'Saving class subject offerings' ? 'Saving…' : 'Save Subjects'}</button>
             <button className="button button--outline" type="button" disabled={saving || !classOfferingForm.subjectIds.length} onClick={() => setClassOfferingForm((current) => ({ ...current, subjectIds: [] }))}>Clear selection</button>
           </div>
         </form>
-        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Class</th><th>Subject</th><th>Academic year</th><th>Requirement</th><th>Status</th><th>Action</th></tr></thead><tbody>
-          {data.classSubjects.length?data.classSubjects.map(item=><tr key={item.Class_Subject_ID}><td>{data.classes.find(x=>x.Class_ID===item.Class_ID)?.Class_Name||item.Class_ID}</td><td>{data.subjects.find(x=>x.Subject_ID===item.Subject_ID)?.Subject_Name||item.Subject_ID}</td><td>{data.academicYears.find(x=>x.Academic_Year_ID===item.Academic_Year_ID)?.Academic_Year_Name||item.Academic_Year_ID}</td><td>{item.Is_Compulsory===true||String(item.Is_Compulsory).toUpperCase()==='TRUE'?'Compulsory':'Optional'}</td><td>{item.Status}</td><td><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>void submit('/api/school-admin/class-subject-status','PATCH',{classSubjectId:item.Class_Subject_ID,status:item.Status==='ACTIVE'?'INACTIVE':'ACTIVE'},item.Status==='ACTIVE'?'Class subject offering deactivated.':'Class subject offering reactivated.')}>{item.Status==='ACTIVE'?'Deactivate':'Reactivate'}</button></td></tr>):<tr><td colSpan={6}>No class subject offerings configured yet.</td></tr>}
-        </tbody></table></div>
+
       </section>
 
       {feedback && (
