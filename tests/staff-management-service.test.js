@@ -100,7 +100,7 @@ test('term-specific assignments are scoped separately while year-wide assignment
   assert.equal(context.staffAssignmentConflicts_({...first,Term_ID:''},first,year,null),true,'a year-wide assignment overlaps the same term');
 });
 
-test('teacher access guard enforces active staff, class, subject, term and effective assignment dates',()=>{
+test('teacher access separates class management from subject teaching and enforces effective scope',()=>{
   const contextData={schoolId:'SCH-1',spreadsheet:{}};
   let staff={Staff_ID:'STF-1',Teacher_ID:'TCH-1',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'};
   const years=[{Academic_Year_ID:'AY-1',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
@@ -109,31 +109,60 @@ test('teacher access guard enforces active staff, class, subject, term and effec
   const subjects=[{Subject_ID:'SCI',Subject_Status:'ACTIVE'},{Subject_ID:'HIST',Subject_Status:'ACTIVE'}];
   const offerings=[{Class_ID:'CLS-1',Subject_ID:'SCI',Academic_Year_ID:'AY-1',Status:'ACTIVE'}];
   const assignments=[
-    {Assignment_ID:'A-SCI',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'SCI',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE'},
-    {Assignment_ID:'A-CLASS',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE'}
+    {Assignment_ID:'A-SCI',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'SCI',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE'}
   ];
-  context.staffReadRows_=(spreadsheet,name,schoolId)=>name==='Staff'?[staff]:[];
-  context.readAcademicRows_=(spreadsheet,name)=>({Academic_Years:years,Academic_Terms:terms,Classes:classes,Subjects:subjects,Class_Subjects:offerings,Teacher_Assignments:assignments}[name]||[]);
+  const management=[
+    {Management_Assignment_ID:'M-1',Staff_ID:'STF-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Term_ID:'',Start_Date:'2026-09-01',End_Date:'2027-07-31',Assignment_Status:'ACTIVE'}
+  ];
+  context.staffReadRows_=(spreadsheet,name)=>name==='Staff'?[staff]:[];
+  context.staffMigrateLegacyClassManagementAssignments_=()=>({migrated:0,unmapped:0});
+  context.readAcademicRows_=(spreadsheet,name)=>({
+    Academic_Years:years,Academic_Terms:terms,Classes:classes,Subjects:subjects,
+    Class_Subjects:offerings,Teacher_Assignments:assignments,
+    Class_Management_Assignments:management
+  }[name]||[]);
   const params={teacherId:'TCH-1',classId:'CLS-1',subjectId:'SCI',academicYearId:'AY-1',termId:'TERM-1',accessDate:'2026-11-01'};
   assert.equal(context.assertTeacherAssignmentAccess_(contextData,params).assignment.Assignment_ID,'A-SCI');
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:''}).assignment.Management_Assignment_ID,'M-1');
+  assert.equal(context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:''}).responsibilityType,'CLASS_MANAGEMENT');
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,classId:'CLS-2'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'HIST'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,accessDate:'2027-01-05'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
-  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,termId:'TERM-2',accessDate:'2027-02-01'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','a term-one assignment must not grant access in term two');
-  const classAssignment=assignments.pop();
-  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','subject teaching alone must not grant class-level access');
-  assignments.push(classAssignment);
-  assert.equal(context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:'',termId:''}).assignment.Assignment_ID,'A-CLASS','class-teacher responsibility is a separate class-level permission');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,termId:'TERM-2',accessDate:'2027-02-01'}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','a term-one teaching assignment must not grant access in term two');
+  management[0].Assignment_Status='SUSPENDED';
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,{...params,subjectId:''}),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','suspended class-management assignments must not grant access');
+  management[0].Assignment_Status='ACTIVE';
   assignments[0].Assignment_Status='SUSPENDED';
-  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','suspended assignments must not grant access');
+  assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED','suspended teaching assignments must not grant access');
   assignments[0].Assignment_Status='ACTIVE';
   assignments[0].Assignment_Type='ROTATIONAL_TEACHER';
   assert.equal(context.assertTeacherAssignmentAccess_(contextData,params).assignment.Assignment_ID,'A-SCI','rotational teachers receive only the explicitly assigned subject scope');
-  assignments[0].Assignment_Type='SUBJECT_TEACHER';
   staff={...staff,Staff_Status:'ON_LEAVE'};
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
 });
 
+test('legacy CLASS_TEACHER assignments migrate additively and idempotently to class management',()=>{
+  const staff=[{Staff_ID:'STF-1',Teacher_ID:'TCH-1',Full_Name:'Test Teacher'}];
+  const legacy=[
+    {Assignment_ID:'LEG-1',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Assignment_Type:'CLASS_TEACHER',Assigned_By:'ADMIN',Created_At:'2026-09-01T00:00:00Z'},
+    {Assignment_ID:'SUB-1',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Subject_ID:'SCI',Academic_Year_ID:'AY-1',Assignment_Status:'ACTIVE',Assignment_Type:'SUBJECT_TEACHER'}
+  ];
+  const original=JSON.stringify(legacy);
+  const migrated=[];
+  context.staffReadRows_=(spreadsheet,name)=>name==='Staff'?staff:name==='Class_Management_Assignments'?migrated:[];
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Teacher_Assignments'?legacy:[];
+  context.academicId_=()=> 'CMA-1';
+  context.staffAppendRecord_=(spreadsheet,name,record)=>{assert.equal(name,'Class_Management_Assignments');migrated.push({...record});};
+  const data={schoolId:'SCH-1',spreadsheet:{}};
+  assert.deepEqual(JSON.parse(JSON.stringify(context.staffMigrateLegacyClassManagementAssignments_(data))),{migrated:1,unmapped:0});
+  assert.equal(migrated.length,1);
+  assert.equal(migrated[0].Staff_ID,'STF-1');
+  assert.equal(migrated[0].Legacy_Assignment_ID,'LEG-1');
+  assert.equal(migrated[0].Assignment_Status,'ACTIVE');
+  assert.deepEqual(JSON.parse(JSON.stringify(context.staffMigrateLegacyClassManagementAssignments_(data))),{migrated:0,unmapped:0});
+  assert.equal(migrated.length,1,'re-running migration must not duplicate records');
+  assert.equal(JSON.stringify(legacy),original,'legacy Teacher_Assignments rows must remain unchanged');
+});
 test('staff assignment service requires active class-subject offerings and supports term scope',()=>{
   assert.match(source,/function createSchoolStaffAssignments_/);
   assert.match(source,/readAcademicRows_\(context\.spreadsheet, 'Class_Subjects', context\.schoolId\)/);
