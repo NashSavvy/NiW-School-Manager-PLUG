@@ -50,12 +50,12 @@ function makeContext() {
       'Created_At', 'Updated_At'
     ]),
     Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At','Applicable_Education_Levels']),
-    Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status']),
+    Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status','Term_ID']),
     Classes: makeSheet([
       'Class_ID', 'School_ID', 'Class_Code', 'Class_Name', 'Education_Level',
       'Grade_Order', 'Section', 'Capacity', 'Class_Status', 'Created_At', 'Updated_At'
     ]),
-    Teacher_Assignments: makeSheet(['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status']),
+    Teacher_Assignments: makeSheet(['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Term_ID']),
     Learners: makeSheet(['Learner_ID','School_ID','Current_Class_ID','Learner_Status']),
     School_Audit_Logs: makeSheet([
       'Log_ID', 'School_ID', 'User_ID', 'Action', 'Module', 'Entity_Type',
@@ -318,6 +318,43 @@ test('class-subject offering requires active same-level class, subject and acade
   assert.equal(sheets.Class_Subjects.values.length,2);
   assert.throws(()=>vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})",context),/already offered/i);
 });
+test('class-subject offerings support term scope while retaining All Terms compatibility', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Academic_Terms.appendRow(['TERM-1', schoolId, 'AY-1', 'First Term', 1, '2026-09-01', '2026-12-18', 'ACTIVE', false, 'OPEN', '', '']);
+  sheets.Academic_Terms.appendRow(['TERM-2', schoolId, 'AY-1', 'Second Term', 2, '2027-01-05', '2027-04-02', 'ACTIVE', false, 'OPEN', '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '', 'PRIMARY']);
+
+  const first = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',termId:'TERM-1'})", context);
+  const second = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',termId:'TERM-2'})", context);
+  assert.equal(first.Term_ID, 'TERM-1');
+  assert.equal(second.Term_ID, 'TERM-2');
+  assert.equal(sheets.Class_Subjects.values.length, 3);
+
+  assert.throws(
+    () => vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',termId:'TERM-1'})", context),
+    /already offered/i
+  );
+  assert.throws(
+    () => vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})", context),
+    /overlapping academic period/i
+  );
+});
+
+test('term-specific offerings reject a term from another academic year', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Academic_Years.appendRow(['AY-2', schoolId, '2027/2028', '2027-09-01', '2028-07-31', 'ACTIVE', false, '', '']);
+  sheets.Academic_Terms.appendRow(['TERM-2', schoolId, 'AY-2', 'First Term', 1, '2027-09-01', '2027-12-18', 'ACTIVE', false, 'OPEN', '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '', 'PRIMARY']);
+  assert.throws(
+    () => vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1',termId:'TERM-2'})", context),
+    /active academic term within the chosen academic year/i
+  );
+});
+
 test('class-subject offering rejects an education-level mismatch',()=>{
   const {context,sheets,schoolId}=makeContext();
   sheets.Academic_Years.appendRow(['AY-1',schoolId,'2026/2027','2026-09-01','2027-07-31','ACTIVE',false,'','']);
