@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 
 type StaffOption={Staff_ID:string;Full_Name:string;Staff_Category:string;Staff_Status:string};
 type ClassOption={Class_ID:string;Class_Name:string;Class_Code?:string;Education_Level?:string};
@@ -54,7 +55,7 @@ export default function ClassManagementPanel({staff,classes,academicYears,academ
   }
   function close(){if(!saving){setMode(null);setSelected(null);}}
   function change<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
-  async function submit(event:React.FormEvent){
+  async function submit(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback('');
     try{
       if(mode==='create'){
