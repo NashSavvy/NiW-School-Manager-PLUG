@@ -43,10 +43,13 @@ function getSchoolStaffWorkspace_(params) {
     });
   });
   classManagementAssignments.sort(function (a, b) { return String(a.Staff_Name).localeCompare(String(b.Staff_Name)); });
+  var currentDate = new Date().toISOString().slice(0, 10);
   staff = staff.map(function (x) {
     x.Class_Manager_Classes = classManagementAssignments.filter(function (a) {
       return String(a.Staff_ID) === String(x.Staff_ID) &&
-        String(a.Assignment_Status).toUpperCase() === 'ACTIVE';
+        String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
+        (!a.Start_Date || String(a.Start_Date) <= currentDate) &&
+        (!a.End_Date || String(a.End_Date) >= currentDate);
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
 
     x.Assigned_Classes = assignments.filter(function (a) {
