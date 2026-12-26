@@ -96,6 +96,7 @@ function getSchoolStaffWorkspace_(params) {
       nonTeachingStaff: staff.filter(function (x) { return x.Staff_Category === 'NON_TEACHING' && x.Staff_Status === 'ACTIVE'; }).length,
       onLeave: staff.filter(function (x) { return x.Staff_Status === 'ON_LEAVE'; }).length,
       inactive: staff.filter(function (x) { return x.Staff_Status === 'INACTIVE'; }).length,
+      former: staff.filter(function (x) { return x.Staff_Status === 'FORMER'; }).length,
       suspended: staff.filter(function (x) { return x.Staff_Status === 'SUSPENDED'; }).length
     },
     migratedLegacyTeachers: migrated
@@ -197,7 +198,7 @@ function updateSchoolStaffStatus_(params) {
   var nextStatus = staffText_(params.status, 30, 'Select a staff status.').toUpperCase();
   var effectiveDate = staffDate_(params.effectiveDate || new Date().toISOString().slice(0, 10), 'Enter a valid effective date.');
   var reason = staffText_(params.reason, 300, 'Provide a reason for the status change.');
-  if (['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'SUSPENDED'].indexOf(nextStatus) < 0) throw apiError_('INVALID_STAFF_STATUS', 'Choose Active, On leave, Suspended or Inactive.');
+  if (['ACTIVE', 'INACTIVE', 'ON_LEAVE', 'SUSPENDED', 'FORMER'].indexOf(nextStatus) < 0) throw apiError_('INVALID_STAFF_STATUS', 'Choose Active, On leave, Suspended, Inactive or Former staff.');
   var context = getSchoolAcademicContext_(params);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -206,7 +207,9 @@ function updateSchoolStaffStatus_(params) {
     var before = found.values.slice(), record = staffObject_(found.headers, before);
     var previous = String(record.Staff_Status || 'ACTIVE').toUpperCase();
     if (previous === nextStatus) throw apiError_('STAFF_STATUS_UNCHANGED', 'The staff member already has this status.');
-    record.Staff_Status = nextStatus; record.Updated_At = new Date().toISOString();
+    record.Staff_Status = nextStatus;
+    if (nextStatus === 'FORMER' && !record.Employment_End_Date) record.Employment_End_Date = effectiveDate;
+    record.Updated_At = new Date().toISOString();
     staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
     var history = {
       Status_History_ID: academicId_('STH'), School_ID: context.schoolId, Staff_ID: id,
@@ -798,7 +801,7 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
       if (legacyType === 'CLASS_TEACHER') continue;
       var current = String(values[i][statusIndex] || '').toUpperCase(), next = current, endDate = values[i][endIndex] || '';
       if ((nextStatus === 'ON_LEAVE' || nextStatus === 'SUSPENDED') && current === 'ACTIVE') next = 'SUSPENDED';
-      else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) { next = 'ENDED'; endDate = effectiveDate; }
+      else if ((nextStatus === 'INACTIVE' || nextStatus === 'FORMER') && (current === 'ACTIVE' || current === 'SUSPENDED')) { next = 'ENDED'; endDate = effectiveDate; }
       else if (nextStatus === 'ACTIVE' && (previousStatus === 'ON_LEAVE' || previousStatus === 'SUSPENDED') && current === 'SUSPENDED') {
         var termId = String(headers.indexOf('Term_ID') >= 0 ? values[i][headers.indexOf('Term_ID')] || '' : '');
         var yearId = String(headers.indexOf('Academic_Year_ID') >= 0 ? values[i][headers.indexOf('Academic_Year_ID')] || '' : '');
@@ -838,7 +841,7 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
         var endedByIndex = headers.indexOf('Ended_By');
         var endedAtIndex = headers.indexOf('Ended_At');
         if (scheduledEndIndex >= 0 && !updated[scheduledEndIndex]) updated[scheduledEndIndex] = staffClassManagementScheduledEnd_(context, recordBeforeEnd);
-        if (reasonIndex >= 0) updated[reasonIndex] = reason || 'Staff status changed to INACTIVE.';
+        if (reasonIndex >= 0) updated[reasonIndex] = reason || ('Staff status changed to ' + nextStatus + '.');
         if (endedByIndex >= 0) updated[endedByIndex] = String((context.membership && context.membership.userId) || 'SCHOOL_ADMIN');
         if (endedAtIndex >= 0) updated[endedAtIndex] = new Date().toISOString();
       }
@@ -1036,7 +1039,7 @@ function staffEmail_(value) {
 
 function staffStatus_(value) {
   var status = String(value || '').trim().toUpperCase();
-  return status === 'ON_LEAVE' || status === 'ON LEAVE' ? 'ON_LEAVE' : status === 'SUSPENDED' ? 'SUSPENDED' : status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+  return status === 'ON_LEAVE' || status === 'ON LEAVE' ? 'ON_LEAVE' : status === 'SUSPENDED' ? 'SUSPENDED' : status === 'INACTIVE' ? 'INACTIVE' : status === 'FORMER' ? 'FORMER' : 'ACTIVE';
 }
 
 
@@ -1228,7 +1231,7 @@ function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, 
       var updated = values[i].slice(), endDate = updated[endIndex] || '';
       if ((nextStatus === 'ON_LEAVE' || nextStatus === 'SUSPENDED') && current === 'ACTIVE') {
         next = 'SUSPENDED';
-      } else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) {
+      } else if ((nextStatus === 'INACTIVE' || nextStatus === 'FORMER') && (current === 'ACTIVE' || current === 'SUSPENDED')) {
         next = 'ENDED'; endDate = effectiveDate;
       } else if (nextStatus === 'ACTIVE' &&
           (previousStatus === 'ON_LEAVE' || previousStatus === 'SUSPENDED') && current === 'SUSPENDED') {
