@@ -262,3 +262,15 @@ test('workspace navigation places Academics before Staff and Staff no longer own
   assert.doesNotMatch(staff,/PRESCHOOL_SUBJECTS|PRIMARY_SUBJECTS|JHS_SUBJECTS|curriculumSubjectAllowed/);
   assert.match(staff,/Teaching allocations · read only/);
 });
+
+test('schema 1.4.5 appends class-management audit fields without reordering legacy data',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(schemaSource).runInContext(context);
+  const existing=contract.tabs.Class_Management_Assignments.headers.filter(field=>!['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By'].includes(field));
+  let appended=[];
+  const sheet={getLastColumn:()=>existing.length,getRange:()=>({getDisplayValues:()=>[existing],setValues:rows=>{appended=rows[0];}}),setFrozenRows:()=>{}};
+  context.ensureWorkbookHeaderRow_(sheet,contract.tabs.Class_Management_Assignments.headers);
+  assert.deepEqual(appended,['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By']);
+  assert.deepEqual(existing,contract.tabs.Class_Management_Assignments.headers.slice(0,existing.length));
+});
