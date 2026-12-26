@@ -139,6 +139,7 @@ test('staff assignment service requires active class-subject offerings and suppo
   assert.match(source,/readAcademicRows_\(context\.spreadsheet, 'Class_Subjects', context\.schoolId\)/);
   assert.match(source,/SUBJECT_NOT_OFFERED/);
   assert.match(source,/Term_ID: termId/);
+  assert.match(source,/!termId \? !String\(x\.Term_ID \|\| ''\) : \(!String\(x\.Term_ID \|\| ''\) \|\| String\(x\.Term_ID\) === termId\)/);
   assert.match(source,/function staffAssignmentConflicts_/);
   assert.match(source,/complete batch is validated before the first workbook write/);
 });
