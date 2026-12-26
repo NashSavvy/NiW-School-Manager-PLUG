@@ -286,8 +286,11 @@ function createSchoolStaffAssignments_(params) {
       var yearId = staffText_(input.academicYearId, 100, 'Select an academic year.');
       var termId = String(input.termId || '').trim();
       var subjectId = String(input.subjectId || '').trim();
-      if (['CLASS_TEACHER','SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(type) < 0) {
-        throw apiError_('INVALID_ASSIGNMENT_TYPE', 'Allocation ' + rowNumber + ': choose Class teacher, Subject teacher or Rotational teacher.');
+      if (type === 'CLASS_TEACHER') {
+        throw apiError_('CLASS_MANAGEMENT_SEPARATE', 'Class manager responsibilities are managed separately in Staff Management > Class Management.');
+      }
+      if (['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(type) < 0) {
+        throw apiError_('INVALID_ASSIGNMENT_TYPE', 'Allocation ' + rowNumber + ': choose Subject teacher or Rotational teacher.');
       }
       if (type === 'CLASS_TEACHER' && subjectId) {
         throw apiError_('INVALID_CLASS_TEACHER_SUBJECT', 'Allocation ' + rowNumber + ': a class-teacher allocation cannot include a subject.');
