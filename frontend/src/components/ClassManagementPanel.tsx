@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 
 type StaffOption={Staff_ID:string;Full_Name:string;Staff_Category:string;Staff_Status:string};
 type ClassOption={Class_ID:string;Class_Name:string;Class_Code?:string;Education_Level?:string};
-type YearOption={Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string};
+type YearOption={Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current?:boolean};
 type TermOption={Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
 type ManagementAssignment={
   Management_Assignment_ID:string;Staff_ID:string;Class_ID:string;Academic_Year_ID:string;Term_ID:string;
@@ -34,7 +34,7 @@ export default function ClassManagementPanel({staff,classes,academicYears,academ
   const activeStaff=useMemo(()=>staff.filter(x=>x.Staff_Category==='TEACHING'&&x.Staff_Status==='ACTIVE'),[staff]);
   const terms=academicTerms.filter(x=>x.Academic_Year_ID===form.academicYearId);
   function openCreate(){
-    const year=academicYears[0];
+    const year=academicYears.find(x=>x.Is_Current===true||String(x.Is_Current).toUpperCase()==='TRUE')||academicYears[0];
     setSelected(null);setForm({...blank,staffId:activeStaff[0]?.Staff_ID||'',classId:classes[0]?.Class_ID||'',academicYearId:year?.Academic_Year_ID||'',startDate:year?.Start_Date||today(),endDate:year?.End_Date||''});
     setFeedback('');setMode('create');
   }
