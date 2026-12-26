@@ -261,126 +261,350 @@ function staffSubjectAppliesToClass_(configuredLevels, classLevel) {
   return applicable.indexOf(selected) >= 0;
 }
 
+/**
+ * Direct teaching assignment writes are disabled. All new assignments must
+ * pass through a saved teacher draft and the explicit batch confirmation action.
+ */
 function createSchoolStaffAssignments_(params) {
+  throw apiError_('TEACHING_DRAFT_REQUIRED',
+    'Teaching allocations must be saved as a teacher draft and confirmed as one complete batch.');
+}
+
+function staffPrepareTeachingDraftItems_(context, staff, inputs, existingAssignments, checkExistingConflicts) {
+  if (!Array.isArray(inputs) || inputs.length > 60) {
+    throw apiError_('INVALID_ASSIGNMENT_BATCH', 'A teaching draft may contain up to 60 class-subject allocations.');
+  }
+  var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
+  var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
+  var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+  var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
+  var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
+  var prepared = [], now = new Date().toISOString();
+  inputs.forEach(function (input, index) {
+    var rowNumber = index + 1;
+    var type = staffText_(input.assignmentType || input.Assignment_Type, 30, 'Select an assignment type.').toUpperCase();
+    var classId = staffText_(input.classId || input.Class_ID, 100, 'Select a class.');
+    var yearId = staffText_(input.academicYearId || input.Academic_Year_ID, 100, 'Select an academic year.');
+    var termId = String(input.termId || input.Term_ID || '').trim();
+    var subjectId = staffText_(input.subjectId || input.Subject_ID, 100, 'Select a subject.');
+    if (['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(type) < 0) {
+      throw apiError_('INVALID_ASSIGNMENT_TYPE', 'Allocation ' + rowNumber + ': choose Subject Teacher or Rotational Teacher.');
+    }
+    var cls = classes.find(function (x) {
+      return String(x.Class_ID) === classId && String(x.Class_Status).toUpperCase() === 'ACTIVE';
+    });
+    var year = years.find(function (x) {
+      return String(x.Academic_Year_ID) === yearId && String(x.Academic_Year_Status).toUpperCase() === 'ACTIVE';
+    });
+    if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active class belonging to this school.');
+    if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active academic year.');
+    var term = null;
+    if (termId) {
+      term = terms.find(function (x) {
+        return String(x.Term_ID) === termId && String(x.Academic_Year_ID) === yearId &&
+          String(x.Term_Status).toUpperCase() === 'ACTIVE';
+      });
+      if (!term) throw apiError_('TERM_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active term within the chosen academic year.');
+    }
+    var subject = subjects.find(function (x) {
+      return String(x.Subject_ID) === subjectId && String(x.Subject_Status).toUpperCase() === 'ACTIVE';
+    });
+    if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active subject.');
+    if (!staffSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
+      throw apiError_('SUBJECT_LEVEL_MISMATCH', 'Allocation ' + rowNumber + ': the subject is not configured for this class level.');
+    }
+    var offered = offerings.some(function (x) {
+      return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
+        String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE' &&
+        (!termId ? !String(x.Term_ID || '') : (!String(x.Term_ID || '') || String(x.Term_ID) === termId));
+    });
+    if (!offered) {
+      throw apiError_('SUBJECT_NOT_OFFERED', 'Allocation ' + rowNumber + ': this subject is not actively offered to the selected class for this academic period.');
+    }
+    var periodStart = String((term && term.Start_Date) || year.Start_Date || '');
+    var periodEnd = String((term && term.End_Date) || year.End_Date || '');
+    var startDate = staffDate_(input.startDate || input.Start_Date || periodStart,
+      'Allocation ' + rowNumber + ': enter a valid start date.');
+    var endDate = staffDate_(input.endDate || input.End_Date || '',
+      'Allocation ' + rowNumber + ': enter a valid end date.');
+    if (!periodStart || !periodEnd || startDate < periodStart || startDate > periodEnd ||
+        (endDate && (endDate < startDate || endDate > periodEnd))) {
+      throw apiError_('ASSIGNMENT_OUTSIDE_ACADEMIC_PERIOD', 'Allocation ' + rowNumber + ': assignment dates must fall within the selected academic period.');
+    }
+    var sharedGroupId = staffText_(input.sharedGroupId || input.Shared_Group_ID, 100, '');
+    var candidate = {
+      School_ID: context.schoolId,
+      Teacher_ID: staff.Teacher_ID || staff.Staff_ID,
+      Class_ID: classId,
+      Subject_ID: subjectId,
+      Assignment_Type: type,
+      Academic_Year_ID: yearId,
+      Term_ID: termId,
+      Start_Date: startDate,
+      End_Date: endDate,
+      Shared_Group_ID: sharedGroupId,
+      Assignment_Status: 'ACTIVE'
+    };
+    var conflictPool = prepared.concat(checkExistingConflicts ? (existingAssignments || []) : []);
+    if (sharedGroupId) {
+      var invalidGroupReuse = conflictPool.some(function (other) {
+        return String(other.Shared_Group_ID || '') === sharedGroupId && (
+          String(other.Class_ID) !== classId || String(other.Subject_ID || '') !== subjectId ||
+          String(other.Academic_Year_ID) !== yearId || String(other.Term_ID || '') !== termId ||
+          String(other.Start_Date || '') !== startDate || String(other.End_Date || '') !== endDate ||
+          String(other.Teacher_ID) === String(candidate.Teacher_ID)
+        );
+      });
+      if (invalidGroupReuse) {
+        throw apiError_('INVALID_SHARED_ASSIGNMENT_GROUP', 'A shared group must identify different teachers allocated to the same class, subject and academic period with matching dates.');
+      }
+    }
+    var conflict = conflictPool.some(function (other) {
+      if (String(other.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
+      var otherYear = years.find(function (x) { return String(x.Academic_Year_ID) === String(other.Academic_Year_ID); }) || year;
+      var otherTerm = terms.find(function (x) { return String(x.Term_ID) === String(other.Term_ID); }) || null;
+      return staffAssignmentConflicts_(candidate, other, otherYear, otherTerm);
+    });
+    if (conflict) {
+      throw apiError_('STAFF_ASSIGNMENT_CONFLICT', 'Allocation ' + rowNumber + ': this class-subject allocation conflicts with an active or another draft allocation.');
+    }
+    prepared.push(candidate);
+  });
+  return prepared;
+}
+
+function staffGetTeachingAllocationDraftRecord_(context, staffId) {
+  var drafts = staffReadRows_(context.spreadsheet, 'Teacher_Assignment_Drafts', context.schoolId, 'Draft_ID')
+    .filter(function (x) {
+      return String(x.Staff_ID) === String(staffId) && String(x.Draft_Status).toUpperCase() === 'DRAFT';
+    });
+  if (drafts.length > 1) {
+    throw apiError_('DUPLICATE_TEACHING_DRAFT', 'More than one open teaching draft exists for this staff member. Contact the school administrator before editing.');
+  }
+  if (!drafts.length) return { draft: null, items: [] };
+  var draft = drafts[0];
+  var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
+  var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
+  var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+  var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
+  var classMap = {}, subjectMap = {}, yearMap = {}, termMap = {};
+  classes.forEach(function (x) { classMap[String(x.Class_ID)] = x; });
+  subjects.forEach(function (x) { subjectMap[String(x.Subject_ID)] = x; });
+  years.forEach(function (x) { yearMap[String(x.Academic_Year_ID)] = x; });
+  terms.forEach(function (x) { termMap[String(x.Term_ID)] = x; });
+  var items = staffReadRows_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', context.schoolId, 'Draft_Item_ID')
+    .filter(function (x) {
+      return String(x.Draft_ID) === String(draft.Draft_ID) && String(x.Item_Status).toUpperCase() === 'ACTIVE';
+    }).map(function (x) {
+      return Object.assign({}, x, {
+        Class_Name: classMap[String(x.Class_ID)] ? classMap[String(x.Class_ID)].Class_Name : '',
+        Subject_Name: subjectMap[String(x.Subject_ID)] ? subjectMap[String(x.Subject_ID)].Subject_Name : '',
+        Academic_Year_Name: yearMap[String(x.Academic_Year_ID)] ? yearMap[String(x.Academic_Year_ID)].Academic_Year_Name : '',
+        Term_Name: termMap[String(x.Term_ID)] ? termMap[String(x.Term_ID)].Term_Name : ''
+      });
+    });
+  return { draft: draft, items: items };
+}
+
+function getSchoolTeachingAllocationDraft_(params) {
+  var staffId = staffText_(params.staffId, 100, 'Select a teaching staff member.');
+  var context = getSchoolAcademicContext_(params);
+  var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID')
+    .find(function (x) { return String(x.Staff_ID) === staffId; });
+  if (!staff || String(staff.Staff_Category).toUpperCase() !== 'TEACHING') {
+    throw apiError_('STAFF_NOT_FOUND', 'The selected teaching staff member was not found.');
+  }
+  return staffGetTeachingAllocationDraftRecord_(context, staffId);
+}
+
+function saveSchoolTeachingAllocationDraft_(params) {
   var staffId = staffText_(params.staffId, 100, 'Select a teaching staff member.');
   var inputs = Array.isArray(params.assignments) ? params.assignments : [];
-  if (!inputs.length || inputs.length > 60) throw apiError_('INVALID_ASSIGNMENT_BATCH', 'Add between 1 and 60 teaching allocations.');
+  if (inputs.length > 60) throw apiError_('INVALID_ASSIGNMENT_BATCH', 'A teaching draft may contain up to 60 class-subject allocations.');
   var context = getSchoolAcademicContext_(params);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
-  var created = [];
+  var appendedItems = [], replacedSnapshots = [], headerSnapshot = null, createdHeaderId = '';
   try {
     var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID')
       .find(function (x) { return String(x.Staff_ID) === staffId; });
     if (!staff) throw apiError_('STAFF_NOT_FOUND', 'The selected staff member was not found.');
-    if (staff.Staff_Category !== 'TEACHING' || staff.Staff_Status !== 'ACTIVE') {
-      throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only active teaching staff can receive teaching assignments.');
+    if (String(staff.Staff_Category).toUpperCase() !== 'TEACHING' || String(staff.Staff_Status).toUpperCase() !== 'ACTIVE') {
+      throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only active teaching staff can have a teaching allocation draft.');
     }
-    var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
-    var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
-    var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
-    var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
-    var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
-    var existing = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
-    var now = new Date().toISOString(), prepared = [];
-
-    inputs.forEach(function (input, index) {
-      var rowNumber = index + 1;
-      var type = staffText_(input.assignmentType, 30, 'Select an assignment type.').toUpperCase();
-      var classId = staffText_(input.classId, 100, 'Select a class.');
-      var yearId = staffText_(input.academicYearId, 100, 'Select an academic year.');
-      var termId = String(input.termId || '').trim();
-      var subjectId = String(input.subjectId || '').trim();
-      if (type === 'CLASS_TEACHER') {
-        throw apiError_('CLASS_MANAGEMENT_SEPARATE', 'Class manager responsibilities are managed separately in Staff Management > Class Management.');
-      }
-      if (['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(type) < 0) {
-        throw apiError_('INVALID_ASSIGNMENT_TYPE', 'Allocation ' + rowNumber + ': choose Subject teacher or Rotational teacher.');
-      }
-      if (type === 'CLASS_TEACHER' && subjectId) {
-        throw apiError_('INVALID_CLASS_TEACHER_SUBJECT', 'Allocation ' + rowNumber + ': a class-teacher allocation cannot include a subject.');
-      }
-      if ((type === 'SUBJECT_TEACHER' || type === 'ROTATIONAL_TEACHER') && !subjectId) {
-        throw apiError_('SUBJECT_REQUIRED', 'Allocation ' + rowNumber + ': select a subject for a subject-teacher allocation.');
-      }
-      var cls = classes.find(function (x) { return String(x.Class_ID) === classId && String(x.Class_Status).toUpperCase() === 'ACTIVE'; });
-      var year = years.find(function (x) { return String(x.Academic_Year_ID) === yearId && String(x.Academic_Year_Status).toUpperCase() === 'ACTIVE'; });
-      if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active class belonging to this school.');
-      if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active academic year.');
-      var term = null;
-      if (termId) {
-        term = terms.find(function (x) {
-          return String(x.Term_ID) === termId && String(x.Academic_Year_ID) === yearId &&
-            String(x.Term_Status).toUpperCase() === 'ACTIVE';
-        });
-        if (!term) throw apiError_('TERM_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active term within the chosen academic year.');
-      }
-      var subject = null;
-      if (subjectId) {
-        subject = subjects.find(function (x) { return String(x.Subject_ID) === subjectId && String(x.Subject_Status).toUpperCase() === 'ACTIVE'; });
-        if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Allocation ' + rowNumber + ': select an active subject.');
-        if (!staffSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
-          throw apiError_('SUBJECT_LEVEL_MISMATCH', 'Allocation ' + rowNumber + ': the subject is not configured for this class level.');
-        }
-        var offered = offerings.some(function (x) {
-          return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
-            String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE' &&
-            (!termId ? !String(x.Term_ID || '') : (!String(x.Term_ID || '') || String(x.Term_ID) === termId));
-        });
-        if (!offered) throw apiError_('SUBJECT_NOT_OFFERED', 'Allocation ' + rowNumber + ': this subject is not offered to the selected class for this academic year. Configure it in Academics first.');
-      }
-      var periodStart = String((term && term.Start_Date) || year.Start_Date || '');
-      var periodEnd = String((term && term.End_Date) || year.End_Date || '');
-      var startDate = staffDate_(input.startDate || periodStart, 'Allocation ' + rowNumber + ': enter a valid start date.');
-      var endDate = staffDate_(input.endDate || '', 'Allocation ' + rowNumber + ': enter a valid end date.');
-      if (!periodStart || !periodEnd || startDate < periodStart || startDate > periodEnd ||
-          (endDate && (endDate < startDate || endDate > periodEnd))) {
-        throw apiError_('ASSIGNMENT_OUTSIDE_ACADEMIC_PERIOD', 'Allocation ' + rowNumber + ': assignment dates must fall within the selected academic period.');
-      }
-      var sharedGroupId = staffText_(input.sharedGroupId, 100, '');
-      if (sharedGroupId && type !== 'SUBJECT_TEACHER' && type !== 'ROTATIONAL_TEACHER') {
-        throw apiError_('INVALID_SHARED_ASSIGNMENT', 'A shared teaching group can only be used for a subject-teacher allocation.');
-      }
-      var candidate = {
-        Assignment_ID: academicId_('TAS'), School_ID: context.schoolId,
-        Teacher_ID: staff.Teacher_ID || staff.Staff_ID, Class_ID: classId,
-        Subject_ID: subjectId, Assignment_Type: type, Academic_Year_ID: yearId,
-        Start_Date: startDate, End_Date: endDate, Assignment_Status: 'ACTIVE',
-        Assigned_By: context.membership.userId || '', Created_At: now, Term_ID: termId,
-        Shared_Group_ID: sharedGroupId
-      };
-      if (sharedGroupId) {
-        var invalidGroupReuse = existing.concat(prepared).some(function (other) {
-          return String(other.Shared_Group_ID || '') === sharedGroupId && (
-            String(other.Class_ID) !== classId || String(other.Subject_ID || '') !== subjectId ||
-            String(other.Academic_Year_ID) !== yearId || String(other.Term_ID || '') !== termId ||
-            String(other.Start_Date || '') !== startDate || String(other.End_Date || '') !== endDate ||
-            String(other.Teacher_ID) === String(candidate.Teacher_ID)
-          );
-        });
-        if (invalidGroupReuse) {
-          throw apiError_('INVALID_SHARED_ASSIGNMENT_GROUP', 'A shared group must identify different teachers allocated to the same class, subject and academic period with matching dates.');
-        }
-      }
-      var conflict = existing.concat(prepared).some(function (other) {
-        return staffAssignmentConflicts_(candidate, other, year, term);
+    var prepared = staffPrepareTeachingDraftItems_(context, staff, inputs, [], false);
+    var drafts = staffReadRows_(context.spreadsheet, 'Teacher_Assignment_Drafts', context.schoolId, 'Draft_ID')
+      .filter(function (x) { return String(x.Staff_ID) === staffId && String(x.Draft_Status).toUpperCase() === 'DRAFT'; });
+    if (drafts.length > 1) throw apiError_('DUPLICATE_TEACHING_DRAFT', 'More than one open teaching draft exists for this staff member.');
+    var existing = drafts[0] || null;
+    var expectedVersion = Number(params.expectedVersion || 0);
+    if (existing && Number(existing.Draft_Version || 0) !== expectedVersion) {
+      throw apiError_('TEACHING_DRAFT_VERSION_CONFLICT', 'This teaching draft has changed since it was loaded. Reload the draft before saving again.');
+    }
+    if (!existing && expectedVersion !== 0) {
+      throw apiError_('TEACHING_DRAFT_NOT_FOUND', 'The teaching draft no longer exists. Reload the staff member before saving.');
+    }
+    if (!existing && !prepared.length) throw apiError_('EMPTY_TEACHING_DRAFT', 'Add at least one class and subject before saving a teaching draft.');
+    var now = new Date().toISOString(), actor = String(context.membership.userId || params.firebaseUid || 'SCHOOL_ADMIN');
+    var headerSheet = context.spreadsheet.getSheetByName('Teacher_Assignment_Drafts');
+    var header = existing ? Object.assign({}, existing) : {
+      Draft_ID: academicId_('TAD'), School_ID: context.schoolId, Staff_ID: staffId,
+      Draft_Status: 'DRAFT', Draft_Version: 0, Created_By: actor, Created_At: now,
+      Confirmed_By: '', Confirmed_At: '', Confirmed_Batch_ID: '', Confirmed_Count: 0
+    };
+    if (existing) {
+      var headerFound = staffFindRow_(headerSheet, 'Draft_ID', existing.Draft_ID, context.schoolId);
+      if (!headerFound) throw apiError_('TEACHING_DRAFT_NOT_FOUND', 'The teaching draft could not be found.');
+      headerSnapshot = { id: existing.Draft_ID, values: headerFound.values.slice() };
+    } else {
+      createdHeaderId = header.Draft_ID;
+    }
+    var itemSheet = context.spreadsheet.getSheetByName('Teacher_Assignment_Draft_Items');
+    var currentItems = staffReadRows_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', context.schoolId, 'Draft_Item_ID')
+      .filter(function (x) {
+        return String(x.Draft_ID) === String(header.Draft_ID) && String(x.Item_Status).toUpperCase() === 'ACTIVE';
       });
-      if (conflict) throw apiError_('STAFF_ASSIGNMENT_CONFLICT', 'Allocation ' + rowNumber + ': this allocation conflicts with an existing or another pending allocation.');
-      prepared.push(candidate);
+    currentItems.forEach(function (item) {
+      var found = staffFindRow_(itemSheet, 'Draft_Item_ID', item.Draft_Item_ID, context.schoolId);
+      if (!found) throw apiError_('TEACHING_DRAFT_ITEM_NOT_FOUND', 'A saved draft item could not be found.');
+      replacedSnapshots.push({ id: item.Draft_Item_ID, values: found.values.slice() });
+      item.Item_Status = 'REPLACED';
+      item.Updated_By = actor;
+      item.Updated_At = now;
+      item.Replaced_At = now;
+      staffWriteRecord_(itemSheet, found.rowNumber, found.headers, item);
     });
-
-    // The complete batch is validated before the first workbook write.
-    prepared.forEach(function (record) {
-      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignments', record);
-      created.push(record);
+    prepared.forEach(function (item) {
+      var record = {
+        Draft_Item_ID: academicId_('TADI'), School_ID: context.schoolId, Draft_ID: header.Draft_ID,
+        Class_ID: item.Class_ID, Subject_ID: item.Subject_ID, Assignment_Type: item.Assignment_Type,
+        Academic_Year_ID: item.Academic_Year_ID, Term_ID: item.Term_ID, Start_Date: item.Start_Date,
+        End_Date: item.End_Date, Shared_Group_ID: item.Shared_Group_ID, Item_Status: 'ACTIVE',
+        Created_By: actor, Created_At: now, Updated_By: actor, Updated_At: now,
+        Replaced_By: '', Replaced_At: '', Confirmed_Assignment_ID: ''
+      };
+      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', record);
+      appendedItems.push(record.Draft_Item_ID);
     });
-    writeAcademicAudit_(context, 'ASSIGN_STAFF_BATCH', 'STAFF', 'STAFF_ASSIGNMENT',
-      created.map(function (x) { return x.Assignment_ID; }).join(','),
-      'Created ' + created.length + ' teaching allocation(s) for ' + staff.Full_Name + '.');
-    return { assignments: created, createdCount: created.length };
+    header.Draft_Version = Number(header.Draft_Version || 0) + 1;
+    header.Updated_By = actor;
+    header.Updated_At = now;
+    if (existing) {
+      var updateFound = staffFindRow_(headerSheet, 'Draft_ID', header.Draft_ID, context.schoolId);
+      staffWriteRecord_(headerSheet, updateFound.rowNumber, updateFound.headers, header);
+    } else {
+      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignment_Drafts', header);
+    }
+    writeAcademicAudit_(context, 'SAVE_TEACHING_ALLOCATION_DRAFT', 'STAFF', 'TEACHING_ALLOCATION_DRAFT',
+      header.Draft_ID, 'Saved teaching allocation draft version ' + header.Draft_Version + ' for staff ' + staffId + '.');
+    return staffGetTeachingAllocationDraftRecord_(context, staffId);
   } catch (error) {
-    created.slice().reverse().forEach(function (record) {
-      staffDeleteRow_(context.spreadsheet, 'Teacher_Assignments', 'Assignment_ID', record.Assignment_ID, context.schoolId);
+    appendedItems.slice().reverse().forEach(function (id) {
+      try { staffDeleteRow_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', 'Draft_Item_ID', id, context.schoolId); } catch (ignore) {}
     });
+    replacedSnapshots.forEach(function (snapshot) {
+      try {
+        var found = staffFindRow_(context.spreadsheet.getSheetByName('Teacher_Assignment_Draft_Items'), 'Draft_Item_ID', snapshot.id, context.schoolId);
+        if (found) staffWriteRecord_(context.spreadsheet.getSheetByName('Teacher_Assignment_Draft_Items'), found.rowNumber, found.headers, staffObject_(found.headers, snapshot.values));
+      } catch (ignore) {}
+    });
+    if (createdHeaderId) {
+      try { staffDeleteRow_(context.spreadsheet, 'Teacher_Assignment_Drafts', 'Draft_ID', createdHeaderId, context.schoolId); } catch (ignore) {}
+    } else if (headerSnapshot) {
+      try {
+        var headerFound = staffFindRow_(context.spreadsheet.getSheetByName('Teacher_Assignment_Drafts'), 'Draft_ID', headerSnapshot.id, context.schoolId);
+        if (headerFound) staffWriteRecord_(context.spreadsheet.getSheetByName('Teacher_Assignment_Drafts'), headerFound.rowNumber, headerFound.headers, staffObject_(headerFound.headers, headerSnapshot.values));
+      } catch (ignore) {}
+    }
+    throw error;
+  } finally { lock.releaseLock(); }
+}
+
+function confirmSchoolTeachingAllocationDraft_(params) {
+  var draftId = staffText_(params.draftId, 100, 'Select a saved teaching draft.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  var createdAssignments = [], itemSnapshots = [], headerSnapshot = null;
+  try {
+    var draftSheet = context.spreadsheet.getSheetByName('Teacher_Assignment_Drafts');
+    var foundDraft = staffFindRow_(draftSheet, 'Draft_ID', draftId, context.schoolId);
+    if (!foundDraft) throw apiError_('TEACHING_DRAFT_NOT_FOUND', 'The saved teaching draft could not be found.');
+    var header = staffObject_(foundDraft.headers, foundDraft.values);
+    if (String(header.Draft_Status).toUpperCase() !== 'DRAFT') {
+      throw apiError_('TEACHING_DRAFT_NOT_CONFIRMABLE', 'Only an open teaching draft can be confirmed.');
+    }
+    if (Number(header.Draft_Version || 0) !== Number(params.expectedVersion || 0)) {
+      throw apiError_('TEACHING_DRAFT_VERSION_CONFLICT', 'This teaching draft has changed. Reload it before confirmation.');
+    }
+    var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID')
+      .find(function (x) { return String(x.Staff_ID) === String(header.Staff_ID); });
+    if (!staff || String(staff.Staff_Category).toUpperCase() !== 'TEACHING' || String(staff.Staff_Status).toUpperCase() !== 'ACTIVE') {
+      throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only active teaching staff can receive confirmed teaching assignments.');
+    }
+    var items = staffReadRows_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', context.schoolId, 'Draft_Item_ID')
+      .filter(function (x) {
+        return String(x.Draft_ID) === draftId && String(x.Item_Status).toUpperCase() === 'ACTIVE';
+      });
+    if (!items.length) throw apiError_('EMPTY_TEACHING_DRAFT', 'Add at least one class and subject before confirming this draft.');
+    var existing = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
+    var prepared = staffPrepareTeachingDraftItems_(context, staff, items, existing, true);
+    var now = new Date().toISOString(), actor = String(context.membership.userId || params.firebaseUid || 'SCHOOL_ADMIN');
+    var batchId = academicId_('TAB');
+    var assignments = prepared.map(function (item) {
+      return {
+        Assignment_ID: academicId_('TAS'), School_ID: context.schoolId,
+        Teacher_ID: staff.Teacher_ID || staff.Staff_ID, Class_ID: item.Class_ID,
+        Subject_ID: item.Subject_ID, Assignment_Type: item.Assignment_Type,
+        Academic_Year_ID: item.Academic_Year_ID, Term_ID: item.Term_ID,
+        Start_Date: item.Start_Date, End_Date: item.End_Date, Shared_Group_ID: item.Shared_Group_ID,
+        Assignment_Status: 'ACTIVE', Assigned_By: actor, Created_At: now
+      };
+    });
+    // All staff, class, subject, offering, date and conflict checks complete before the first write.
+    assignments.forEach(function (record) {
+      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignments', record);
+      createdAssignments.push(record);
+    });
+    headerSnapshot = foundDraft.values.slice();
+    header.Draft_Status = 'CONFIRMED';
+    header.Draft_Version = Number(header.Draft_Version || 0) + 1;
+    header.Updated_By = actor;
+    header.Updated_At = now;
+    header.Confirmed_By = actor;
+    header.Confirmed_At = now;
+    header.Confirmed_Batch_ID = batchId;
+    header.Confirmed_Count = assignments.length;
+    staffWriteRecord_(draftSheet, foundDraft.rowNumber, foundDraft.headers, header);
+    var itemSheet = context.spreadsheet.getSheetByName('Teacher_Assignment_Draft_Items');
+    items.forEach(function (item, index) {
+      var foundItem = staffFindRow_(itemSheet, 'Draft_Item_ID', item.Draft_Item_ID, context.schoolId);
+      if (!foundItem) throw apiError_('TEACHING_DRAFT_ITEM_NOT_FOUND', 'A saved teaching draft item could not be found.');
+      itemSnapshots.push({ id: item.Draft_Item_ID, values: foundItem.values.slice() });
+      item.Item_Status = 'CONFIRMED';
+      item.Updated_By = actor;
+      item.Updated_At = now;
+      item.Confirmed_Assignment_ID = assignments[index].Assignment_ID;
+      staffWriteRecord_(itemSheet, foundItem.rowNumber, foundItem.headers, item);
+    });
+    writeAcademicAudit_(context, 'CONFIRM_TEACHING_ALLOCATION_DRAFT', 'STAFF', 'TEACHING_ASSIGNMENT_BATCH',
+      batchId, 'Confirmed ' + assignments.length + ' teaching allocation(s) for staff ' + staff.Staff_ID + '.');
+    return { draft: header, assignments: assignments, createdCount: assignments.length };
+  } catch (error) {
+    createdAssignments.slice().reverse().forEach(function (record) {
+      try { staffDeleteRow_(context.spreadsheet, 'Teacher_Assignments', 'Assignment_ID', record.Assignment_ID, context.schoolId); } catch (ignore) {}
+    });
+    itemSnapshots.forEach(function (snapshot) {
+      try {
+        var itemSheet = context.spreadsheet.getSheetByName('Teacher_Assignment_Draft_Items');
+        var foundItem = staffFindRow_(itemSheet, 'Draft_Item_ID', snapshot.id, context.schoolId);
+        if (foundItem) staffWriteRecord_(itemSheet, foundItem.rowNumber, foundItem.headers, staffObject_(foundItem.headers, snapshot.values));
+      } catch (ignore) {}
+    });
+    if (headerSnapshot) {
+      try {
+        var currentDraft = staffFindRow_(draftSheet, 'Draft_ID', draftId, context.schoolId);
+        if (currentDraft) staffWriteRecord_(draftSheet, currentDraft.rowNumber, currentDraft.headers, staffObject_(currentDraft.headers, headerSnapshot));
+      } catch (ignore) {}
+    }
     throw error;
   } finally { lock.releaseLock(); }
 }
