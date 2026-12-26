@@ -125,7 +125,11 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Created_At",
     "Updated_At",
     "End_Reason",
-    "Legacy_Assignment_ID"
+    "Legacy_Assignment_ID",
+    "Ended_By",
+    "Ended_At",
+    "Supersedes_Assignment_ID",
+    "Superseded_By"
   ],
   "Learner_Class_History": [
     "History_ID",
