@@ -647,7 +647,10 @@ function removeSchoolClassSubject_(params) {
       var dependencySheet = context.spreadsheet.getSheetByName(sheetName);
       if (!dependencySheet || dependencySheet.getLastRow() < 2) return;
       readAcademicRows_(context.spreadsheet, sheetName, context.schoolId).forEach(function (item) {
-        var sameOffering = String(item.Class_ID || '') === String(record.Class_ID) &&
+        var dependencyClassId = String(item.Class_ID || '');
+        var classMatches = dependencyClassId === String(record.Class_ID) ||
+          (!dependencyClassId && ['Assessment_Schemes', 'Grading_Scales'].indexOf(sheetName) >= 0);
+        var sameOffering = classMatches &&
           String(item.Subject_ID || '') === String(record.Subject_ID) &&
           String(item.Academic_Year_ID || '') === String(record.Academic_Year_ID);
         var offeringTerm = String(record.Term_ID || '');
