@@ -626,6 +626,83 @@ function updateSchoolClassSubjectStatus_(params) {
   } finally { lock.releaseLock(); }
 }
 
+
+/**
+ * Remove an offering only when no historical or assessment records depend on it.
+ * If dependencies exist, retain the permanent row as INACTIVE instead.
+ */
+function removeSchoolClassSubject_(params) {
+  var id = academicText_(params.classSubjectId, 100, 'Select a class-subject offering.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Class_Subjects');
+    var found = academicFindRow_(sheet, 'Class_Subject_ID', id, context.schoolId);
+    if (!found) throw apiError_('CLASS_SUBJECT_NOT_FOUND', 'The class-subject offering was not found.');
+    var before = found.values.slice();
+    var record = academicObject_(found.headers, before);
+    var dependencySheets = ['Teacher_Assignments', 'Assessment_Schemes', 'Assessment_Entries', 'Grading_Scales'];
+    var dependencies = [];
+    dependencySheets.forEach(function (sheetName) {
+      var dependencySheet = context.spreadsheet.getSheetByName(sheetName);
+      if (!dependencySheet || dependencySheet.getLastRow() < 2) return;
+      readAcademicRows_(context.spreadsheet, sheetName, context.schoolId).forEach(function (item) {
+        var sameOffering = String(item.Class_ID || '') === String(record.Class_ID) &&
+          String(item.Subject_ID || '') === String(record.Subject_ID) &&
+          String(item.Academic_Year_ID || '') === String(record.Academic_Year_ID);
+        var offeringTerm = String(record.Term_ID || '');
+        var dependencyTerm = String(item.Term_ID || '');
+        var overlappingPeriod = !offeringTerm || !dependencyTerm || offeringTerm === dependencyTerm;
+        if (sameOffering && overlappingPeriod) dependencies.push({ sheet: sheetName, record: item });
+      });
+    });
+
+    if (dependencies.length) {
+      var activeAssignments = dependencies.filter(function (item) {
+        return item.sheet === 'Teacher_Assignments' &&
+          ['ACTIVE', 'SUSPENDED'].indexOf(String(item.record.Assignment_Status || '').toUpperCase()) >= 0;
+      });
+      if (activeAssignments.length) {
+        throw apiError_('OFFERING_HAS_ASSIGNMENTS',
+          'This offering cannot be removed or deactivated while ' + activeAssignments.length +
+          ' active or suspended teaching assignment(s) depend on it. Resolve those assignments first.');
+      }
+      if (String(record.Status).toUpperCase() !== 'INACTIVE') {
+        record.Status = 'INACTIVE';
+        academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
+        try {
+          writeAcademicAudit_(context, 'DEACTIVATE_CLASS_SUBJECT', 'ACADEMICS', 'CLASS_SUBJECT', id,
+            'Retained as inactive because ' + dependencies.length + ' historical teaching or assessment record(s) depend on this offering.');
+        } catch (error) {
+          sheet.getRange(found.rowNumber, 1, found.headers.length, 1);
+          sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
+          throw error;
+        }
+      }
+      return {
+        Class_Subject_ID: id,
+        removed: false,
+        deactivated: true,
+        dependencyCount: dependencies.length
+      };
+    }
+
+    sheet.deleteRow(found.rowNumber);
+    try {
+      writeAcademicAudit_(context, 'DELETE_CLASS_SUBJECT_OFFERING', 'ACADEMICS', 'CLASS_SUBJECT', id,
+        'Permanently removed a class-subject offering with no teaching or assessment dependencies.');
+    } catch (error) {
+      sheet.insertRowBefore(found.rowNumber);
+      sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
+      throw error;
+    }
+    return { Class_Subject_ID: id, removed: true, deactivated: false, dependencyCount: 0 };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+
 function academicDeleteById_(spreadsheet, sheetName, idHeader, id, schoolId) {
   var sheet = spreadsheet.getSheetByName(sheetName), headers = sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0].map(String);
   var values = sheet.getDataRange().getValues(), idIndex = headers.indexOf(idHeader), schoolIndex = headers.indexOf('School_ID');
