@@ -2,8 +2,8 @@
  * NiW School Manager PLUG — school workbook schema and template seeding.
  * Schema upgrades are additive; this code never deletes tabs, rows or columns.
  */
-const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.4.5';
-const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.4.5';
+const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.4.6';
+const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.4.6';
 const NIW_SCHOOL_WORKBOOK_TABS_ = {
   "School_Profile": [
     "School_ID",
@@ -129,7 +129,8 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Ended_By",
     "Ended_At",
     "Supersedes_Assignment_ID",
-    "Superseded_By"
+    "Superseded_By",
+    "Scheduled_End_Date"
   ],
   "Learner_Class_History": [
     "History_ID",
