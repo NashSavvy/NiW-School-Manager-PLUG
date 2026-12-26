@@ -190,14 +190,15 @@ test('schema 1.4.3 appends Term_ID to existing class-subject headers without reo
   assert.deepEqual(existing, ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status']);
 });
 
-test('class-subject offering API passes optional term scope to the authenticated backend', () => {
+test('class-subject offering API and Staff teaching allocations preserve optional term scope', () => {
   const api = fs.readFileSync(path.join(root, 'api/school-admin/[action].js'), 'utf8');
   const academics = fs.readFileSync(path.join(root, 'frontend/src/pages/SchoolModuleWorkspace.tsx'), 'utf8');
+  const teaching = fs.readFileSync(path.join(root, 'frontend/src/components/TeachingAllocationPanel.tsx'), 'utf8');
   const service = fs.readFileSync(path.join(root, 'backend/apps-script/services/AcademicSetupService.gs'), 'utf8');
   assert.match(api,/termId: body\.termId \|\| ''/);
   assert.match(academics,/termId: selectedOfferingTermId/);
-  assert.match(academics,/!termId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === termId\)/);
-  assert.match(academics,/!viewTermId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === viewTermId\)/);
+  assert.match(teaching,/!termId\?!x\.Term_ID:\(!x\.Term_ID\|\|x\.Term_ID===termId\)/);
+  assert.match(teaching,/!viewTermId\|\|!x\.Term_ID\|\|x\.Term_ID===viewTermId/);
   assert.match(service,/String\(x\.Term_ID \|\| ''\) === termId/);
   assert.match(service,/overlapping academic period/);
 });
