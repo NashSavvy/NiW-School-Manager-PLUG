@@ -1351,3 +1351,25 @@
 
 /* Compact staff register row typography. */
 .staff-workspace .school-module-table td { font-size: 9px; }
+
+
+/* Academics: keep calendar management in one panel and retain the existing workspace design language. */
+.academic-calendar-panel{display:grid;gap:20px}
+.academic-calendar-management-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px;align-items:start}
+.academic-calendar-section{display:grid;gap:12px;min-width:0}
+.academic-calendar-section-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.academic-calendar-section-heading h3{margin:0;color:var(--dark);font-size:12px;font-weight:700}
+.academic-calendar-section-heading p{margin:4px 0 0;color:var(--text-secondary,#69736d);font-size:10px;line-height:1.5}
+.academic-calendar-section .academic-form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 4px}
+.academic-calendar-section .academic-form-grid label{font-size:10px;gap:5px}
+.academic-calendar-section .academic-form-grid input,.academic-calendar-section .academic-form-grid select{min-height:36px;padding:7px 9px;font-size:10px}
+.academic-calendar-section .academic-form-grid button{align-self:end;min-height:36px;font-size:10px}
+.academic-calendar-section .school-module-table{min-width:440px;font-size:10px}
+.academic-calendar-section .school-module-table th,.academic-calendar-section .school-module-table td{padding:8px 9px;font-size:10px}
+.academic-current-period{display:grid;gap:12px;border-top:1px solid var(--border,#e4eae2);padding-top:17px}
+.academic-current-period-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;align-items:end}
+.academic-current-period-form label{display:grid;gap:5px;color:var(--text-secondary,#69736d);font-size:10px;font-weight:600}
+.academic-current-period-form select{width:100%;min-width:0;min-height:36px;padding:7px 9px;border:1px solid var(--border,#dce5da);border-radius:7px;background:var(--surface,#fff);color:var(--text-primary,#334338);font:inherit;font-size:10px}
+.academic-current-period-form button{min-height:36px;font-size:10px}
+@media(max-width:900px){.academic-calendar-management-grid{grid-template-columns:1fr}.academic-current-period-form{grid-template-columns:repeat(2,minmax(0,1fr))}.academic-current-period-form button{grid-column:1/-1}}
+@media(max-width:600px){.academic-calendar-panel{padding:16px}.academic-calendar-section .academic-form-grid,.academic-current-period-form{grid-template-columns:1fr}.academic-current-period-form button{grid-column:auto}}
