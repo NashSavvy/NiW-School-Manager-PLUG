@@ -155,6 +155,8 @@ test('legacy CLASS_TEACHER assignments migrate additively and idempotently to cl
   context.staffAppendRecord_=(spreadsheet,name,record)=>{assert.equal(name,'Class_Management_Assignments');migrated.push({...record});};
   context.LockService={getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})};
   const data={schoolId:'SCH-1',spreadsheet:{}};
+  assert.equal(context.readAcademicRows_(data.spreadsheet,'Teacher_Assignments',data.schoolId).length,2,'test fixture exposes legacy assignments');
+  assert.equal(context.staffReadRows_(data.spreadsheet,'Staff',data.schoolId).length,1,'test fixture exposes the linked staff record');
   assert.deepEqual(JSON.parse(JSON.stringify(context.staffMigrateLegacyClassManagementAssignments_(data))),{migrated:1,unmapped:0});
   assert.equal(migrated.length,1);
   assert.equal(migrated[0].Staff_ID,'STF-1');
