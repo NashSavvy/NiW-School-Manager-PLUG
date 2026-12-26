@@ -678,7 +678,7 @@ function AcademicTeachingAllocationPanel() {
   const eligibleTeachers = data.staff.filter((item) =>
     item.Staff_Category === 'TEACHING' && item.Staff_Status === 'ACTIVE'
   );
-  const termsForYear = data.academicTerms.filter((term) => term.Academic_Year_ID === academicYearId);
+  const termsForYear = data.academicTerms.filter((term) => term.Academic_Year_ID === academicYearId && term.Term_Status === 'ACTIVE');
   const classesForYear = data.classes.filter((item) => item.Class_Status === 'ACTIVE');
   const selectedClass = data.classes.find((item) => item.Class_ID === viewClassId);
   const activeViewAssignments = data.assignments.filter((item) =>
@@ -690,7 +690,8 @@ function AcademicTeachingAllocationPanel() {
     item.Class_ID === viewClassId && item.Assignment_Type === 'CLASS_TEACHER'
   );
   const offeredSubjects = data.classSubjects.filter((item) =>
-    item.Class_ID === viewClassId && item.Academic_Year_ID === viewYearId && item.Status === 'ACTIVE'
+    item.Class_ID === viewClassId && item.Academic_Year_ID === viewYearId && item.Status === 'ACTIVE' &&
+    (!viewTermId ? !item.Term_ID : (!item.Term_ID || item.Term_ID === viewTermId))
   );
   const subjectRows = offeredSubjects.map((offering) => {
     const subject = data.subjects.find((item) => item.Subject_ID === offering.Subject_ID);
@@ -860,7 +861,8 @@ function AcademicTeachingAllocationPanel() {
               </fieldset>
               {(responsibilities.includes('SUBJECT_TEACHER') || responsibilities.includes('ROTATIONAL_TEACHER')) && classIds.map((classId) => {
                 const cls = data.classes.find((item) => item.Class_ID === classId);
-                const offered = data.classSubjects.filter((item) => item.Class_ID === classId && item.Academic_Year_ID === academicYearId && item.Status === 'ACTIVE');
+                const offered = data.classSubjects.filter((item) => item.Class_ID === classId && item.Academic_Year_ID === academicYearId && item.Status === 'ACTIVE' &&
+                  (!termId ? !item.Term_ID : (!item.Term_ID || item.Term_ID === termId)));
                 return (
                   <fieldset className="academic-level-options" key={classId}>
                     <legend>Offered subjects · {cls?.Class_Name || 'Selected class'}</legend>
