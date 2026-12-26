@@ -1529,3 +1529,15 @@
   color: var(--text-primary, #18231c);
   font-size: 10px;
 }
+
+
+/* Independent class-management workspace */
+.staff-class-management{margin-top:18px}
+.staff-management-note{display:grid;gap:3px;margin:12px 0 14px;padding:10px 12px;border:1px solid #e1e9df;border-radius:8px;background:#f8faf6;color:#59685d;font-size:10px;line-height:1.45}
+.staff-management-note strong{color:#355b3b;font-size:10px}
+.staff-management-actions{display:flex;flex-wrap:wrap;gap:5px}
+.staff-management-end{color:#8d5148!important;border-color:#e8d2cd!important;background:#fff8f6!important}
+.staff-class-management .school-module-table{min-width:820px;font-size:10px}
+.staff-class-management .school-module-table th,.staff-class-management .school-module-table td{font-size:9px;padding:8px 7px;vertical-align:top}
+.staff-class-management .staff-form-grid{margin-top:14px}
+@media(max-width:760px){.staff-class-management .school-panel-heading{align-items:flex-start;gap:12px;flex-direction:column}.staff-class-management .school-panel-heading>.button{width:100%}}
