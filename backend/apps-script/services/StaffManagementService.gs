@@ -6,7 +6,9 @@
 function getSchoolStaffWorkspace_(params) {
   var context = getSchoolAcademicContext_(params);
   var migrated = staffMigrateLegacyTeachers_(context);
+  var migratedClassManagement = staffMigrateLegacyClassManagementAssignments_(context);
   var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID');
+  var classManagementAssignments = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
   var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
   var subjects = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId);
   var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
@@ -32,7 +34,21 @@ function getSchoolStaffWorkspace_(params) {
     });
   });
   assignments.sort(function (a, b) { return String(a.Staff_Name).localeCompare(String(b.Staff_Name)); });
+  classManagementAssignments = classManagementAssignments.map(function (x) {
+    return Object.assign({}, x, {
+      Staff_Name: staffMap[String(x.Staff_ID)] ? staffMap[String(x.Staff_ID)].Full_Name : '',
+      Class_Name: classMap[String(x.Class_ID)] ? classMap[String(x.Class_ID)].Class_Name : '',
+      Academic_Year_Name: yearMap[String(x.Academic_Year_ID)] ? yearMap[String(x.Academic_Year_ID)].Academic_Year_Name : '',
+      Term_Name: termMap[String(x.Term_ID)] ? termMap[String(x.Term_ID)].Term_Name : ''
+    });
+  });
+  classManagementAssignments.sort(function (a, b) { return String(a.Staff_Name).localeCompare(String(b.Staff_Name)); });
   staff = staff.map(function (x) {
+    x.Class_Manager_Classes = classManagementAssignments.filter(function (a) {
+      return String(a.Staff_ID) === String(x.Staff_ID) &&
+        String(a.Assignment_Status).toUpperCase() === 'ACTIVE';
+    }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
+
     x.Assigned_Classes = assignments.filter(function (a) {
       return String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
         String(a.Assignment_Status).toUpperCase() === 'ACTIVE';
@@ -54,7 +70,13 @@ function getSchoolStaffWorkspace_(params) {
       });
     }),
     assignments: assignments,
+    classManagementAssignments: classManagementAssignments,
     statusHistory: history,
+    migration: {
+      legacyTeachers: migrated,
+      legacyClassManagementAssignments: migratedClassManagement.migrated,
+      unmappedLegacyClassManagementAssignments: migratedClassManagement.unmapped
+    },
     summary: {
       total: staff.length,
       activeTeachers: staff.filter(function (x) { return x.Staff_Category === 'TEACHING' && x.Staff_Status === 'ACTIVE'; }).length,
@@ -568,6 +590,52 @@ function staffMigrateLegacyTeachers_(context) {
   });
   return migrated;
   } finally { lock.releaseLock(); }
+}
+
+/**
+ * Copies legacy CLASS_TEACHER rows into the independent class-management ledger.
+ * Original Teacher_Assignments rows are intentionally retained as immutable legacy
+ * evidence; Legacy_Assignment_ID makes this migration safe to repeat.
+ */
+function staffMigrateLegacyClassManagementAssignments_(context) {
+  var existing = staffReadRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId, 'Management_Assignment_ID');
+  var migratedLegacyIds = {};
+  existing.forEach(function (record) {
+    if (record.Legacy_Assignment_ID) migratedLegacyIds[String(record.Legacy_Assignment_ID)] = true;
+  });
+  var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID');
+  var staffByTeacherId = {};
+  staff.forEach(function (record) {
+    staffByTeacherId[String(record.Teacher_ID || record.Staff_ID)] = record;
+    staffByTeacherId[String(record.Staff_ID)] = record;
+  });
+  var legacy = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
+  var migrated = 0, unmapped = 0, now = new Date().toISOString();
+  legacy.forEach(function (record) {
+    var type = String(record.Assignment_Type || (record.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
+    if (type !== 'CLASS_TEACHER' || migratedLegacyIds[String(record.Assignment_ID)]) return;
+    var owner = staffByTeacherId[String(record.Teacher_ID)];
+    if (!owner) { unmapped++; return; }
+    staffAppendRecord_(context.spreadsheet, 'Class_Management_Assignments', {
+      Management_Assignment_ID: academicId_('CMA'),
+      School_ID: context.schoolId,
+      Staff_ID: owner.Staff_ID,
+      Class_ID: record.Class_ID,
+      Academic_Year_ID: record.Academic_Year_ID,
+      Term_ID: record.Term_ID || '',
+      Start_Date: record.Start_Date || '',
+      End_Date: record.End_Date || '',
+      Assignment_Status: record.Assignment_Status || 'ACTIVE',
+      Assigned_By: record.Assigned_By || '',
+      Created_At: record.Created_At || now,
+      Updated_At: now,
+      End_Reason: '',
+      Legacy_Assignment_ID: record.Assignment_ID
+    });
+    migratedLegacyIds[String(record.Assignment_ID)] = true;
+    migrated++;
+  });
+  return { migrated: migrated, unmapped: unmapped };
 }
 
 function staffSyncTeacher_(spreadsheet, staff) {
