@@ -3,8 +3,8 @@ const test=require('node:test'); const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
-test('school workbook schema contains the approved 50 tabs',()=>{
-  assert.equal(contract.version,'1.4.3'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
+test('school workbook schema contains the approved 51 tabs',()=>{
+  assert.equal(contract.version,'1.4.4'); assert.equal(contract.tabCount,51); assert.equal(Object.keys(contract.tabs).length,51);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.3';
+  let version='1.4.4';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -84,6 +84,9 @@ test('staff workbook supports permanent staff profiles, status history and teach
   for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Shared_Group_ID'),'shared subject teaching must require an explicit group identifier');
+  const management=contract.tabs.Class_Management_Assignments.headers;
+  for(const field of ['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Assignment_Status','Legacy_Assignment_ID']) assert.ok(management.includes(field));
+  assert.ok(!management.includes('Teacher_ID'),'class management is keyed to the permanent Staff ID, not the teaching assignment identity');
 });
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
