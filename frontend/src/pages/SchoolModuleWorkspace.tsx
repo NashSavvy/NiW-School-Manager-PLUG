@@ -359,7 +359,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     );
     if (!toRemove.length && !toAdd.length) {
       setEditingOverviewClassId('');
-      setNotice('');
       return;
     }
     const yearName = data.academicYears.find((item) => item.Academic_Year_ID === overviewYearId)?.Academic_Year_Name || '';
@@ -406,7 +405,8 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     } catch (cause) {
       failure = cause instanceof Error ? cause.message : 'The subject changes could not be completed.';
     }
-    await refresh();
+    const refreshed = await refresh();
+    if (!refreshed && !failure) failure = 'The changes were submitted, but the updated overview could not be refreshed for confirmation.';
     setSaving(false);
     setOperation('');
     setEditingOverviewClassId('');
