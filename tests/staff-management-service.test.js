@@ -25,6 +25,7 @@ test('staff status mapping preserves active, inactive and leave states',()=>{
   assert.equal(context.staffStatus_('ON_LEAVE'),'ON_LEAVE');
   assert.equal(context.staffStatus_('ON LEAVE'),'ON_LEAVE');
   assert.equal(context.staffStatus_('SUSPENDED'),'SUSPENDED');
+  assert.equal(context.staffStatus_('FORMER'),'FORMER');
 });
 test('staff names and profile text are trimmed and bounded',()=>{
   assert.equal(context.staffText_('  Ama  ',20,''),'Ama');
@@ -503,4 +504,18 @@ test('ending a confirmed teaching permission records reason, actor and original 
   assert.ok(row[16]);
   assert.equal(row[17],'2026-12-20');
   assert.equal(fixture.auditEvents.at(-1).action,'END_STAFF_ASSIGNMENT');
+});
+
+
+test('former staff status ends active teaching permissions and preserves scheduled dates and audit details',()=>{
+  const assignment={Assignment_ID:'TAS-FORMER',School_ID:'SCH-1',Teacher_ID:'STF-1',Class_ID:'CLS-1',Subject_ID:'SUB-1',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE',Assigned_By:'ADMIN-1',Created_At:'2026-09-01T00:00:00Z'};
+  const fixture=makeTeachingDraftFixture([assignment]);
+  fixture.context.staffAdjustAssignmentsForStatus_(fixture.data,'STF-1','ACTIVE','FORMER','2026-12-15','Employment ended.');
+  const row=fixture.sheets.Teacher_Assignments.rows[1];
+  assert.equal(row[9],'ENDED');
+  assert.equal(row[8],'2026-12-15');
+  assert.equal(row[14],'Employment ended.');
+  assert.equal(row[15],'ADMIN-1');
+  assert.ok(row[16]);
+  assert.equal(row[17],'2026-12-20');
 });
