@@ -142,6 +142,8 @@ test('teacher access separates class management from subject teaching and enforc
 });
 
 test('legacy CLASS_TEACHER assignments migrate additively and idempotently to class management',()=>{
+  // Re-evaluate the original service because the preceding access test stubs migration.
+  new vm.Script(source).runInContext(context);
   const staff=[{Staff_ID:'STF-1',Teacher_ID:'TCH-1',Full_Name:'Test Teacher'}];
   const legacy=[
     {Assignment_ID:'LEG-1',Teacher_ID:'TCH-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Assignment_Type:'CLASS_TEACHER',Assigned_By:'ADMIN',Created_At:'2026-09-01T00:00:00Z'},
