@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
   "title": "NiW School Manager PLUG per-school workbook contract",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
   "dateFormat": "YYYY-MM-DD",
   "timestampFormat": "ISO-8601 UTC",
   "moneyStorage": "Amounts are stored as integer Ghana pesewas; user-facing views format to GHS.",
-  "tabCount": 50,
+  "tabCount": 51,
   "tabs": {
     "School_Profile": {
       "headers": [
@@ -859,6 +859,25 @@
         "Created_At"
       ],
       "primaryKey": "Status_History_ID"
+    },
+    "Class_Management_Assignments": {
+      "headers": [
+        "Management_Assignment_ID",
+        "School_ID",
+        "Staff_ID",
+        "Class_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Start_Date",
+        "End_Date",
+        "Assignment_Status",
+        "Assigned_By",
+        "Created_At",
+        "Updated_At",
+        "End_Reason",
+        "Legacy_Assignment_ID"
+      ],
+      "primaryKey": "Management_Assignment_ID"
     }
   },
   "attendanceSummary": {
