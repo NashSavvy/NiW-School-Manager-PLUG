@@ -178,21 +178,19 @@ test('staff assignment service requires active class-subject offerings and suppo
   assert.match(source,/complete batch is validated before the first workbook write/);
 });
 
-test('returning from leave does not restore a class-teacher allocation that conflicts with a replacement teacher',()=>{
+test('legacy CLASS_TEACHER rows remain unchanged after their class management records are migrated',()=>{
   const headers=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Term_ID'];
-  const rows=[headers,['A1','SCH-1','STAFF-1','CLASS-1','','CLASS_TEACHER','AY-1','2026-09-01','','SUSPENDED','','','']];
+  const rows=[headers,['A1','SCH-1','STAFF-1','CLASS-1','','CLASS_TEACHER','AY-1','2026-09-01','','ACTIVE','','','']];
   const sheetRows=rows.map(row=>row.slice());
   const sheet={getLastRow:()=>sheetRows.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>sheetRows.map(row=>row.slice())}),getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(values)=>{sheetRows[row-1]=values[0].slice();}})};
   const contextData={schoolId:'SCH-1',spreadsheet:{getSheetByName:()=>sheet}};
   context.readAcademicRows_=(spreadsheet,name)=>name==='Teacher_Assignments'?
-    [{Assignment_ID:'A1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'SUSPENDED',Term_ID:''},{Assignment_ID:'A2',Teacher_ID:'STAFF-2',Class_ID:'CLASS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-10-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''}]:
-    name==='Academic_Years'?[{Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31'}]:[];
-  const snapshots=context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ON_LEAVE','ACTIVE','2026-12-25');
-  assert.equal(sheetRows[1][9],'SUSPENDED');
+    [{Assignment_ID:'A1',Teacher_ID:'STAFF-1',Class_ID:'CLASS-1',Subject_ID:'',Assignment_Type:'CLASS_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'',Assignment_Status:'ACTIVE',Term_ID:''}]:[];
+  const snapshots=context.staffAdjustAssignmentsForStatus_(contextData,'STAFF-1','ACTIVE','ON_LEAVE','2026-12-25');
+  assert.equal(sheetRows[1][9],'ACTIVE','the legacy row remains unchanged');
   assert.equal(snapshots.length,0);
-  assert.equal(snapshots.restorationConflicts.length,1);
+  assert.equal(snapshots.restorationConflicts.length,0);
 });
-
 
 test('rotational teaching uses the same exact subject scope and conflict protections',()=>{
   const year={Start_Date:'2026-09-01',End_Date:'2027-07-31'};
