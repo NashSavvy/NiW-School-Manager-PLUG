@@ -886,7 +886,7 @@ function staffPrepareClassManagementAssignment_(context, params, original) {
     if (!term) throw apiError_('ACADEMIC_TERM_NOT_FOUND', 'Select an active term belonging to the selected academic year.');
   }
   var startDate = staffDate_(params.startDate || (term ? term.Start_Date : year.Start_Date), 'Enter a valid responsibility start date.');
-  var endDate = staffDate_(params.endDate || (term ? term.End_Date : year.End_Date), 'Enter a valid responsibility end date.');
+  var endDate = staffDate_(params.assignmentEndDate || params.endDate || (term ? term.End_Date : year.End_Date), 'Enter a valid responsibility end date.');
   var lowerBound = term ? String(term.Start_Date || year.Start_Date || '') : String(year.Start_Date || '');
   var upperBound = term ? String(term.End_Date || year.End_Date || '') : String(year.End_Date || '');
   if (!startDate || !endDate || startDate > endDate || (lowerBound && startDate < lowerBound) || (upperBound && endDate > upperBound)) {
