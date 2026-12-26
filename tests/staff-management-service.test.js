@@ -306,13 +306,15 @@ test('Staff Management renders independent Class Manager data and Class Manageme
 });
 
 
-test('new teaching allocations cannot create class manager responsibilities',()=>{
-  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
-  assert.match(source,/CLASS_MANAGEMENT_SEPARATE/);
-  assert.match(source,/Class manager responsibilities are managed separately in Staff Management/);
-  assert.doesNotMatch(panel,/value: 'CLASS_TEACHER', label: 'Class Teacher'/);
-  assert.match(panel,/classManagementAssignments/);
-  assert.match(panel,/Class managers are assigned in Staff Management/);
+test('teaching allocation writes require a persistent draft and remain separate from Class Management',()=>{
+  const academics=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  const staffPanel=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/TeachingAllocationPanel.tsx'),'utf8');
+  assert.match(source,/TEACHING_DRAFT_REQUIRED/);
+  assert.match(source,/function saveSchoolTeachingAllocationDraft_/);
+  assert.match(source,/function confirmSchoolTeachingAllocationDraft_/);
+  assert.doesNotMatch(academics,/AcademicTeachingAllocationPanel|academic-assignments|CLASS_TEACHER/);
+  assert.match(staffPanel,/classManagementAssignments/);
+  assert.match(staffPanel,/Class manager:/);
 });
 
 
