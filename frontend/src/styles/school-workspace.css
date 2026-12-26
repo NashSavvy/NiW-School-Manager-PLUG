@@ -1373,3 +1373,24 @@
 .academic-current-period-form button{min-height:36px;font-size:10px}
 @media(max-width:900px){.academic-calendar-management-grid{grid-template-columns:1fr}.academic-current-period-form{grid-template-columns:repeat(2,minmax(0,1fr))}.academic-current-period-form button{grid-column:1/-1}}
 @media(max-width:600px){.academic-calendar-panel{padding:16px}.academic-calendar-section .academic-form-grid,.academic-current-period-form{grid-template-columns:1fr}.academic-current-period-form button{grid-column:auto}}
+
+
+/* School Classes: preserve the six preset tiles in a deliberate three-column layout. */
+.academic-school-classes .academic-group-options {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.academic-school-classes .academic-group-option {
+  min-height: 72px;
+  padding: 12px;
+}
+@media (max-width: 760px) {
+  .academic-school-classes .academic-group-options {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 480px) {
+  .academic-school-classes .academic-group-options {
+    grid-template-columns: 1fr;
+  }
+}
