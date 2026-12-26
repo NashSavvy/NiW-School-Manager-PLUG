@@ -4,7 +4,7 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 50 tabs',()=>{
-  assert.equal(contract.version,'1.4.2'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
+  assert.equal(contract.version,'1.4.3'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.2';
+  let version='1.4.3';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -126,7 +126,7 @@ test('class removal is an audited status transition rather than a destructive AP
   assert.doesNotMatch(academic,/function deleteSchoolClass_/);
 });
 
-test('schema 1.4.2 appends the subject applicability column without reordering legacy headers',()=>{
+test('schema 1.4.3 appends the subject applicability column without reordering legacy headers',()=>{
   const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
   new vm.Script(schemaSource).runInContext(context);
@@ -154,6 +154,25 @@ test('class-centred subject offerings support bulk activation and safe reactivat
   assert.match(academics,/class-subject-status/);
   assert.match(service,/REACTIVATE_CLASS_SUBJECT/);
   assert.match(service,/existingOffering\.Class_Subject_ID/);
+});
+
+test('schema 1.4.3 appends Term_ID to existing class-subject headers without reordering legacy fields', () => {
+  const schemaSource = fs.readFileSync(path.join(root, 'backend/apps-script/config/SchoolWorkbookSchema.gs'), 'utf8');
+  const context = vm.createContext({ apiError_: (code, message) => Object.assign(new Error(message), { code }) });
+  new vm.Script(schemaSource).runInContext(context);
+  const existing = ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status'];
+  let appended = [];
+  const sheet = {
+    getLastColumn: () => existing.length,
+    getRange: () => ({
+      getDisplayValues: () => [existing],
+      setValues: (rows) => { appended = rows[0]; }
+    }),
+    setFrozenRows: () => {}
+  };
+  context.ensureWorkbookHeaderRow_(sheet, [...existing, 'Term_ID']);
+  assert.deepEqual(appended, ['Term_ID']);
+  assert.deepEqual(existing, ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status']);
 });
 
 test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
