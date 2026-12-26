@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.4';
+  let version='1.4.5';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
