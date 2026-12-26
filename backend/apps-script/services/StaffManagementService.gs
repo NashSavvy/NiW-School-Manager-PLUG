@@ -204,22 +204,27 @@ function updateSchoolStaffStatus_(params) {
       Reason: reason, Changed_By: context.membership.userId || '', Created_At: new Date().toISOString()
     };
     var historyRow = 0, assignmentSnapshots = [], assignmentRestorationConflicts = [];
+    var classManagementSnapshots = [], classManagementRestorationConflicts = [];
     try {
       historyRow = staffAppendRecord_(context.spreadsheet, 'Staff_Status_History', history);
       if (record.Staff_Category === 'TEACHING') {
         assignmentSnapshots = staffAdjustAssignmentsForStatus_(context, id, previous, nextStatus, effectiveDate);
         assignmentRestorationConflicts = assignmentSnapshots.restorationConflicts || [];
+        classManagementSnapshots = staffAdjustClassManagementForStatus_(context, id, previous, nextStatus, effectiveDate);
+        classManagementRestorationConflicts = classManagementSnapshots.restorationConflicts || [];
         staffSyncTeacher_(context.spreadsheet, record);
       }
       writeAcademicAudit_(context, 'CHANGE_STAFF_STATUS', 'STAFF', 'STAFF', id, 'Changed ' + record.Full_Name + ' from ' + previous + ' to ' + nextStatus + '. Reason: ' + reason);
     } catch (error) {
       sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
       staffRestoreAssignmentSnapshots_(context.spreadsheet, assignmentSnapshots);
+      staffRestoreClassManagementSnapshots_(context.spreadsheet, classManagementSnapshots);
       if (historyRow) staffDeleteRow_(context.spreadsheet, 'Staff_Status_History', 'Status_History_ID', history.Status_History_ID, context.schoolId);
       if (record.Staff_Category === 'TEACHING') staffSyncTeacher_(context.spreadsheet, staffObject_(found.headers, before));
       throw error;
     }
-    return { staff: record, history: history, assignmentRestorationConflicts: assignmentRestorationConflicts };
+    return { staff: record, history: history, assignmentRestorationConflicts: assignmentRestorationConflicts,
+      classManagementRestorationConflicts: classManagementRestorationConflicts };
   } finally { lock.releaseLock(); }
 }
 
@@ -927,4 +932,82 @@ function staffClassManagementConflicts_(candidate, other, context) {
 function staffAppendClassManagementRecord_(context, record) {
   staffAppendRecord_(context.spreadsheet, 'Class_Management_Assignments', record);
   return record;
+}
+
+
+/**
+ * Pause or end class-management responsibilities alongside staff lifecycle changes.
+ * Restoring a staff member never overrides another manager's active responsibility.
+ */
+function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate) {
+  var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+  var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
+  var schoolIndex = headers.indexOf('School_ID'), staffIndex = headers.indexOf('Staff_ID');
+  var statusIndex = headers.indexOf('Assignment_Status'), endIndex = headers.indexOf('End_Date');
+  if (schoolIndex < 0 || staffIndex < 0 || statusIndex < 0 || endIndex < 0) {
+    throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The class-management worksheet has an incompatible structure.');
+  }
+  var all = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
+  var snapshots = [], conflicts = [], now = new Date().toISOString();
+  try {
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][schoolIndex] || '') !== String(context.schoolId) ||
+          String(values[i][staffIndex] || '') !== String(staffId)) continue;
+      var current = String(values[i][statusIndex] || '').toUpperCase(), next = current;
+      var updated = values[i].slice(), endDate = updated[endIndex] || '';
+      if ((nextStatus === 'ON_LEAVE' || nextStatus === 'SUSPENDED') && current === 'ACTIVE') {
+        next = 'SUSPENDED';
+      } else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) {
+        next = 'ENDED'; endDate = effectiveDate;
+      } else if (nextStatus === 'ACTIVE' &&
+          (previousStatus === 'ON_LEAVE' || previousStatus === 'SUSPENDED') && current === 'SUSPENDED') {
+        var candidate = staffObject_(headers, updated);
+        var year = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (x) {
+          return String(x.Academic_Year_ID) === String(candidate.Academic_Year_ID);
+        });
+        var term = candidate.Term_ID ? readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (x) {
+          return String(x.Term_ID) === String(candidate.Term_ID);
+        }) : null;
+        var periodEnd = String((term && term.End_Date) || (year && year.End_Date) || '');
+        if ((endDate && effectiveDate > String(endDate)) || (periodEnd && effectiveDate > periodEnd)) {
+          next = 'ENDED'; endDate = endDate || periodEnd;
+        } else {
+          candidate.Assignment_Status = 'ACTIVE';
+          var conflict = all.some(function (other) {
+            return String(other.Management_Assignment_ID) !== String(candidate.Management_Assignment_ID) &&
+              staffClassManagementConflicts_(candidate, other, context);
+          });
+          if (conflict) {
+            next = 'SUSPENDED';
+            conflicts.push({Management_Assignment_ID:candidate.Management_Assignment_ID,Class_ID:candidate.Class_ID});
+          } else next = 'ACTIVE';
+        }
+      }
+      if (next === current && endDate === updated[endIndex]) continue;
+      snapshots.push({rowNumber:i+1,values:values[i].slice()});
+      updated[statusIndex] = next; updated[endIndex] = endDate;
+      if (next === 'ENDED') {
+        var reasonIndex = headers.indexOf('End_Reason'), endedByIndex = headers.indexOf('Ended_By');
+        var endedAtIndex = headers.indexOf('Ended_At'), updatedAtIndex = headers.indexOf('Updated_At');
+        if (reasonIndex >= 0) updated[reasonIndex] = 'Staff status changed to ' + nextStatus + '.';
+        if (endedByIndex >= 0) updated[endedByIndex] = context.membership && context.membership.userId || '';
+        if (endedAtIndex >= 0) updated[endedAtIndex] = now;
+        if (updatedAtIndex >= 0) updated[updatedAtIndex] = now;
+      }
+      sheet.getRange(i+1,1,1,headers.length).setValues([updated]);
+    }
+    snapshots.restorationConflicts = conflicts;
+    return snapshots;
+  } catch (error) {
+    staffRestoreClassManagementSnapshots_(context.spreadsheet, snapshots);
+    throw error;
+  }
+}
+
+function staffRestoreClassManagementSnapshots_(spreadsheet, snapshots) {
+  if (!snapshots || !snapshots.length) return;
+  var sheet = spreadsheet.getSheetByName('Class_Management_Assignments');
+  snapshots.forEach(function (snapshot) {
+    sheet.getRange(snapshot.rowNumber,1,1,snapshot.values.length).setValues([snapshot.values]);
+  });
 }
