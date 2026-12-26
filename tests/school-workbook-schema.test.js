@@ -206,6 +206,20 @@ test('class-subject removal route is authenticated and dependency-aware', () => 
   assert.match(service,/DELETE_CLASS_SUBJECT_OFFERING/);
 });
 
+test('General Class and Subjects Overview groups offerings into one compact row per saved class', () => {
+  const academics = fs.readFileSync(path.join(root, 'frontend/src/pages/SchoolModuleWorkspace.tsx'), 'utf8');
+  const styles = fs.readFileSync(path.join(root, 'frontend/src/styles/school-workspace.css'), 'utf8');
+  for (const heading of ['Academic Calendar', 'School Classes', 'Class Subject Offerings', 'General Class and Subjects Overview']) {
+    assert.equal(academics.split('<h2>' + heading + '</h2>').length - 1, 1, heading + ' heading should appear once');
+  }
+  for (const column of ['Class', 'Code', 'Education Level', 'Subjects', 'Status', 'Action']) assert.ok(academics.includes('<th>' + column + '</th>'));
+  assert.match(academics,/overviewRows\.map\(\(\{ schoolClass, offerings \}\)/);
+  assert.match(academics,/No subject recorded yet/);
+  assert.match(academics,/Manage/);
+  assert.match(styles,/\.academic-overview-table th,[\s\S]*?font-size: 10px/);
+  assert.match(styles,/\.academic-overview-status\.is-active/);
+});
+
 test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
   const staffService=fs.readFileSync(path.join(root,'backend/apps-script/services/StaffManagementService.gs'),'utf8');
   assert.match(staffService,/staffMap\[String\(x\.Staff_ID\)\] = x; if \(x\.Teacher_ID\) staffMap\[String\(x\.Teacher_ID\)\] = x;/);
