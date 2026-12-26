@@ -216,7 +216,7 @@ function updateSchoolStaffStatus_(params) {
       if (record.Staff_Category === 'TEACHING') {
         assignmentSnapshots = staffAdjustAssignmentsForStatus_(context, id, previous, nextStatus, effectiveDate);
         assignmentRestorationConflicts = assignmentSnapshots.restorationConflicts || [];
-        classManagementSnapshots = staffAdjustClassManagementForStatus_(context, id, previous, nextStatus, effectiveDate);
+        classManagementSnapshots = staffAdjustClassManagementForStatus_(context, id, previous, nextStatus, effectiveDate, reason);
         classManagementRestorationConflicts = classManagementSnapshots.restorationConflicts || [];
         staffSyncTeacher_(context.spreadsheet, record);
       }
@@ -948,7 +948,7 @@ function staffAppendClassManagementRecord_(context, record) {
  * Pause or end class-management responsibilities alongside staff lifecycle changes.
  * Restoring a staff member never overrides another manager's active responsibility.
  */
-function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate) {
+function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate, reason) {
   var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
   var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
   var schoolIndex = headers.indexOf('School_ID'), staffIndex = headers.indexOf('Staff_ID');
@@ -998,7 +998,7 @@ function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, 
       if (next === 'ENDED') {
         var reasonIndex = headers.indexOf('End_Reason'), endedByIndex = headers.indexOf('Ended_By');
         var endedAtIndex = headers.indexOf('Ended_At'), updatedAtIndex = headers.indexOf('Updated_At');
-        if (reasonIndex >= 0) updated[reasonIndex] = 'Staff status changed to ' + nextStatus + '.';
+        if (reasonIndex >= 0) updated[reasonIndex] = reason || ('Staff status changed to ' + nextStatus + '.');
         if (endedByIndex >= 0) updated[endedByIndex] = context.membership && context.membership.userId || '';
         if (endedAtIndex >= 0) updated[endedAtIndex] = now;
         if (updatedAtIndex >= 0) updated[updatedAtIndex] = now;
