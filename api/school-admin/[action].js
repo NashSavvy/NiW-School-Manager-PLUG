@@ -152,7 +152,7 @@ module.exports = async function schoolAdminAction(req,res){
       'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
       'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
       'class-management-assign': { method: 'POST', scriptAction: 'createSchoolClassManagementAssignment', params: (body) => ({ staffId: body.staffId, classId: body.classId, academicYearId: body.academicYearId, termId: body.termId || '', startDate: body.startDate, endDate: body.endDate }) },
-      'class-management-replace': { method: 'PATCH', scriptAction: 'replaceSchoolClassManagementAssignment', params: (body) => ({ assignmentId: body.assignmentId, staffId: body.staffId, classId: body.classId, academicYearId: body.academicYearId, termId: body.termId || '', startDate: body.startDate, endDate: body.newEndDate, endDate: body.endDate, reason: body.reason }) },
+      'class-management-replace': { method: 'PATCH', scriptAction: 'replaceSchoolClassManagementAssignment', params: (body) => ({ assignmentId: body.assignmentId, staffId: body.staffId, classId: body.classId, academicYearId: body.academicYearId, termId: body.termId || '', startDate: body.startDate, assignmentEndDate: body.newEndDate, endDate: body.endDate, reason: body.reason }) },
       'class-management-end': { method: 'PATCH', scriptAction: 'endSchoolClassManagementAssignment', params: (body) => ({ assignmentId: body.assignmentId, endDate: body.endDate, reason: body.reason }) },
     };
     const staffRoute = staffRoutes[action];
