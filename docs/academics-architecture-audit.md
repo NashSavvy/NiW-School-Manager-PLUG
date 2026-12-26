@@ -85,3 +85,12 @@ Learner progression/promotion workflows and assessment/grading configuration are
 - Perform authenticated Preview UI and Apps Script TEST integration checks for subject applicability, bulk offering activation/reactivation, assignment create/end, read-only Staff allocation display, class/subject/class-offering lifecycle protections and navigation. No authenticated browser test or Apps Script TEST deployment has been performed by this implementation.
 - The available Vercel Preview is READY at commit `2413a3a30c98f216d592a238667f1ed158143c5d`, which contains the completed frontend and functional API routes. Later commits contain backend/API safety cleanup only. A fresh Vercel deployment was blocked by the team's 100-deployments-per-day API quota; no billing or project settings were changed.
 - No Production deployment or PR merge is authorized by this implementation record.
+
+## Academics page refinement — December 2026
+
+- The visible Academics workspace is being consolidated into four named sections: Academic Calendar, School Classes, Class Subject Offerings, and General Class and Subjects Overview. The standalone Subject Catalogue UI is removed; the underlying subject catalogue records and backend services remain available as the curriculum source.
+- Class Subject Offerings now uses Academic Year, Academic Term and active Class selectors. The term selector supports **All Terms** as the year-wide scope. The subject checklist uses four columns on desktop and wraps additional subjects onto subsequent rows.
+- `Class_Subjects.Term_ID` is an additive optional field in workbook schema **1.4.3**. Existing year-only rows are preserved with a blank `Term_ID`, interpreted as **All Terms**. The schema upgrader appends the new column after existing fields and does not reorder or rewrite existing offering records.
+- Backend creation, reactivation and deactivation validate overlapping term scopes. A year-wide offering overlaps every term-specific offering for the same class and subject; separate term-specific offerings may coexist for different terms. Teaching allocation validation and its subject checklist respect the same scope.
+- Existing class-subject IDs, audit history, subject applicability checks and dependency protections remain in place. No Production deployment or PR merge is included.
+- CI and authenticated Preview/Apps Script TEST verification remain required before this implementation slice is marked fully verified.
