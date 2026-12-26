@@ -153,6 +153,7 @@ test('legacy CLASS_TEACHER assignments migrate additively and idempotently to cl
   context.readAcademicRows_=(spreadsheet,name)=>name==='Teacher_Assignments'?legacy:[];
   context.academicId_=()=> 'CMA-1';
   context.staffAppendRecord_=(spreadsheet,name,record)=>{assert.equal(name,'Class_Management_Assignments');migrated.push({...record});};
+  context.LockService={getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})};
   const data={schoolId:'SCH-1',spreadsheet:{}};
   assert.deepEqual(JSON.parse(JSON.stringify(context.staffMigrateLegacyClassManagementAssignments_(data))),{migrated:1,unmapped:0});
   assert.equal(migrated.length,1);
