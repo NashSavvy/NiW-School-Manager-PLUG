@@ -314,3 +314,35 @@ test('new teaching allocations cannot create class manager responsibilities',()=
   assert.match(panel,/classManagementAssignments/);
   assert.match(panel,/Class managers are assigned in Staff Management/);
 });
+
+
+test('class manager creation validates school records, appends independently and rejects overlapping managers',()=>{
+  new vm.Script(source).runInContext(context);
+  const staff=[{Staff_ID:'STF-1',Full_Name:'Class Manager One',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'}];
+  const classes=[{Class_ID:'CLS-1',Class_Name:'Basic 1',Class_Status:'ACTIVE'}];
+  const years=[{Academic_Year_ID:'AY-1',Academic_Year_Name:'2026/2027',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
+  const terms=[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'}];
+  const existing=[],created=[];
+  const data={schoolId:'SCH-1',spreadsheet:{},membership:{userId:'ADMIN-1'}};
+  context.getSchoolAcademicContext_=()=>data;
+  context.LockService={getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})};
+  context.staffReadRows_=(spreadsheet,name)=>name==='Staff'?staff:[];
+  context.readAcademicRows_=(spreadsheet,name)=>({
+    Classes:classes,Academic_Years:years,Academic_Terms:terms,Class_Management_Assignments:existing
+  }[name]||[]);
+  context.staffAppendRecord_=(spreadsheet,name,record)=>{assert.equal(name,'Class_Management_Assignments');created.push(record);};
+  context.academicId_=()=> 'CMA-NEW';
+  context.writeAcademicAudit_=()=>{};
+  const params={staffId:'STF-1',classId:'CLS-1',academicYearId:'AY-1',termId:'TERM-1',startDate:'2026-09-01',endDate:'2026-12-20',firebaseUid:'ADMIN-UID'};
+  const createdRecord=context.createSchoolClassManagementAssignment_(params);
+  assert.equal(createdRecord.Staff_ID,'STF-1');
+  assert.equal(createdRecord.Class_ID,'CLS-1');
+  assert.equal(createdRecord.Assignment_Status,'ACTIVE');
+  assert.equal(created.length,1);
+  assert.equal(createdRecord.Assigned_By,'ADMIN-UID');
+  existing.push({...createdRecord,Management_Assignment_ID:'CMA-EXISTING'});
+  assert.throws(()=>context.createSchoolClassManagementAssignment_({...params,staffId:'STF-2'}),e=>e.code==='STAFF_NOT_ASSIGNABLE');
+  staff.push({Staff_ID:'STF-2',Full_Name:'Class Manager Two',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'});
+  assert.throws(()=>context.createSchoolClassManagementAssignment_({...params,staffId:'STF-2'}),e=>e.code==='CLASS_MANAGER_CONFLICT');
+  assert.equal(created.length,1,'conflicting assignments must not write a second row');
+});
