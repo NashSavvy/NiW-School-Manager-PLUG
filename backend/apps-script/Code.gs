@@ -60,6 +60,9 @@ function doGet() {
       'updateSchoolStaffStatus',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
+      'createSchoolClassManagementAssignment',
+      'replaceSchoolClassManagementAssignment',
+      'endSchoolClassManagementAssignment',
     ],
   });
 }
@@ -202,6 +205,15 @@ function doPost(event) {
           break;
         case 'endSchoolStaffAssignment':
           data = endSchoolStaffAssignment_(params);
+          break;
+        case 'createSchoolClassManagementAssignment':
+          data = createSchoolClassManagementAssignment_(params);
+          break;
+        case 'replaceSchoolClassManagementAssignment':
+          data = replaceSchoolClassManagementAssignment_(params);
+          break;
+        case 'endSchoolClassManagementAssignment':
+          data = endSchoolClassManagementAssignment_(params);
           break;
 
 
