@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import '../styles/school-workspace.css';
+import ClassManagementPanel from '../components/ClassManagementPanel';
 
 type StaffRecord = {
   Staff_ID:string; First_Name:string; Middle_Name:string; Last_Name:string; Full_Name:string;
@@ -8,10 +9,13 @@ type StaffRecord = {
   Email_Address:string; Residential_Address:string; Highest_Qualification:string;
   Professional_Qualification:string; Specialisation:string; Employment_Type:string;
   Employment_Start_Date:string; Employment_End_Date:string; Staff_Status:'ACTIVE'|'INACTIVE'|'ON_LEAVE'|'SUSPENDED';
-  Teacher_ID:string; Assigned_Classes:string;
+  Teacher_ID:string; Assigned_Classes:string; Class_Manager_Classes:string;
 };
 type ClassRecord = {Class_ID:string;Class_Name:string;Class_Code:string;Education_Level:string};
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
+type ManagementAssignment = {Management_Assignment_ID:string;Staff_ID:string;Class_ID:string;Academic_Year_ID:string;Term_ID:string;Start_Date:string;End_Date:string;Assignment_Status:string;End_Reason?:string;Staff_Name?:string;Class_Name?:string;Academic_Year_Name?:string;Term_Name?:string};
+type AcademicYear = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string};
+type AcademicTerm = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
 type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Created_At:string};
 type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string};
 type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
@@ -48,6 +52,9 @@ function csvCell(value:unknown){return '"'+String(value??'').replace(/"/g,'""')+
 export default function StaffManagementPanel(){
   const [staff,setStaff]=useState<StaffRecord[]>([]);
   const [classes,setClasses]=useState<ClassRecord[]>([]);
+  const [academicYears,setAcademicYears]=useState<AcademicYear[]>([]);
+  const [academicTerms,setAcademicTerms]=useState<AcademicTerm[]>([]);
+  const [classManagementAssignments,setClassManagementAssignments]=useState<ManagementAssignment[]>([]);
   const [assignments,setAssignments]=useState<Assignment[]>([]);
   const [history,setHistory]=useState<StatusHistory[]>([]);
   const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
@@ -71,6 +78,7 @@ export default function StaffManagementPanel(){
     try{
       const data=await staffApi('/api/school-admin/staff');
       setStaff(data.staff||[]);setClasses(data.classes||[]);
+      setAcademicYears(data.academicYears||[]);setAcademicTerms(data.academicTerms||[]);setClassManagementAssignments(data.classManagementAssignments||[]);
       setAssignments(data.assignments||[]);setHistory(data.statusHistory||[]);setSummary(data.summary||{total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
       return data;
     }catch(error){setFeedback({kind:'error',scope:'general',message:error instanceof Error?error.message:'Could not load staff records.'});return null;}
@@ -81,10 +89,10 @@ export default function StaffManagementPanel(){
 
   const filtered=useMemo(()=>staff.filter(x=>{
     const q=search.trim().toLowerCase();
-    const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,x.Assigned_Classes].some(v=>String(v||'').toLowerCase().includes(q));
-    const inClass=classFilter==='ALL'||assignments.some(a=>a.Teacher_ID===(x.Teacher_ID||x.Staff_ID)&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE');
+    const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,x.Assigned_Classes,x.Class_Manager_Classes].some(v=>String(v||'').toLowerCase().includes(q));
+    const inClass=classFilter==='ALL'||assignments.some(a=>a.Teacher_ID===(x.Teacher_ID||x.Staff_ID)&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE')||classManagementAssignments.some(a=>a.Staff_ID===x.Staff_ID&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE');
     return matches&&inClass&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
-  }),[staff,search,categoryFilter,statusFilter,classFilter,assignments]);
+  }),[staff,search,categoryFilter,statusFilter,classFilter,assignments,classManagementAssignments]);
 
 
 
@@ -136,7 +144,7 @@ export default function StaffManagementPanel(){
   }
 
   function exportCsv(){
-    const rows=[['Staff ID','Staff name','Category','Role','Department','Phone','Email','Assigned classes','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,x.Department,x.Phone_Number,x.Email_Address,x.Assigned_Classes,x.Staff_Status])];
+    const rows=[['Staff ID','Staff name','Category','Role','Class manager','Teaching classes','Department','Phone','Email','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,x.Class_Manager_Classes,x.Assigned_Classes,x.Department,x.Phone_Number,x.Email_Address,x.Staff_Status])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='niw-staff-register.csv';document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -177,11 +185,12 @@ export default function StaffManagementPanel(){
     <section className="school-panel school-module-records">
       <div className="school-panel-heading"><div><h2>Staff register</h2><p>Permanent staff records for this school. Teaching assignments are linked to the existing academic teacher register.</p></div><button type="button" className="button button--outline button--small" onClick={exportCsv}>Export CSV</button></div>
       <div className="staff-toolbar"><input type="search" placeholder="Search name, Staff ID, role, phone or email" value={search} onChange={e=>setSearch(e.target.value)}/><select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">All classes</option>{classes.map(c=><option key={c.Class_ID} value={c.Class_ID}>{c.Class_Name}</option>)}</select><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="ALL">All categories</option><option value="TEACHING">Teaching</option><option value="NON_TEACHING">Non-teaching</option></select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option></select></div>
-      {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Assigned classes</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status}</span></td><td><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button></td></tr>)}
-        {!filtered.length&&<tr><td colSpan={7}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
+      {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Class manager</th><th>Teaching classes</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Class_Manager_Classes||'—'}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status}</span></td><td><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button></td></tr>)}
+        {!filtered.length&&<tr><td colSpan={8}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
       </tbody></table></div>}
     </section>
+    <ClassManagementPanel staff={staff} classes={classes} academicYears={academicYears} academicTerms={academicTerms} assignments={classManagementAssignments} onRefresh={()=>load(false)}/>
     {selected&&<div className="learner-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setSelected(null);}}>
       <section className="learner-edit-modal staff-profile-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-profile-title">
         <div className="school-panel-heading"><div><h2 id="staff-profile-title">{selected.Full_Name}</h2><p>{selected.Staff_ID} · {selected.Staff_Category==='TEACHING'?'Teaching staff':'Non-teaching staff'}</p></div><button type="button" className="button button--outline button--small" onClick={()=>setSelected(null)} disabled={saving}>Close</button></div>
