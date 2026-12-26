@@ -875,7 +875,11 @@
         "Created_At",
         "Updated_At",
         "End_Reason",
-        "Legacy_Assignment_ID"
+        "Legacy_Assignment_ID",
+        "Ended_By",
+        "Ended_At",
+        "Supersedes_Assignment_ID",
+        "Superseded_By"
       ],
       "primaryKey": "Management_Assignment_ID"
     }
