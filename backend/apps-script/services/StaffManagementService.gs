@@ -218,7 +218,7 @@ function updateSchoolStaffStatus_(params) {
     try {
       historyRow = staffAppendRecord_(context.spreadsheet, 'Staff_Status_History', history);
       if (record.Staff_Category === 'TEACHING') {
-        assignmentSnapshots = staffAdjustAssignmentsForStatus_(context, id, previous, nextStatus, effectiveDate);
+        assignmentSnapshots = staffAdjustAssignmentsForStatus_(context, id, previous, nextStatus, effectiveDate, reason);
         assignmentRestorationConflicts = assignmentSnapshots.restorationConflicts || [];
         classManagementSnapshots = staffAdjustClassManagementForStatus_(context, id, previous, nextStatus, effectiveDate, reason);
         classManagementRestorationConflicts = classManagementSnapshots.restorationConflicts || [];
@@ -774,7 +774,7 @@ function endSchoolStaffAssignment_(params) {
  * The immutable academic audit event is retained. Staff login revocation is not
  * performed here: the current staff schema has no Firebase/Auth UID linkage.
  */
-function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate) {
+function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, nextStatus, effectiveDate, reason) {
   var sheet = context.spreadsheet.getSheetByName('Teacher_Assignments');
   var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
   var allAssignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
@@ -828,7 +828,20 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
       }
       if (next === current && endDate === values[i][endIndex]) continue;
       snapshots.push({ rowNumber: i + 1, values: values[i].slice() });
-      var updated = values[i].slice(); updated[statusIndex] = next; updated[endIndex] = endDate;
+      var updated = values[i].slice();
+      updated[statusIndex] = next;
+      updated[endIndex] = endDate;
+      if (next === 'ENDED') {
+        var recordBeforeEnd = staffObject_(headers, values[i]);
+        var scheduledEndIndex = headers.indexOf('Scheduled_End_Date');
+        var reasonIndex = headers.indexOf('End_Reason');
+        var endedByIndex = headers.indexOf('Ended_By');
+        var endedAtIndex = headers.indexOf('Ended_At');
+        if (scheduledEndIndex >= 0 && !updated[scheduledEndIndex]) updated[scheduledEndIndex] = staffClassManagementScheduledEnd_(context, recordBeforeEnd);
+        if (reasonIndex >= 0) updated[reasonIndex] = reason || 'Staff status changed to INACTIVE.';
+        if (endedByIndex >= 0) updated[endedByIndex] = String(context.membership.userId || 'SCHOOL_ADMIN');
+        if (endedAtIndex >= 0) updated[endedAtIndex] = new Date().toISOString();
+      }
       sheet.getRange(i + 1, 1, 1, headers.length).setValues([updated]);
     }
     snapshots.restorationConflicts = restorationConflicts;
