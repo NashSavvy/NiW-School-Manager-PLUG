@@ -489,3 +489,18 @@ test('failed confirmation audit rolls back the complete teaching batch and resto
   assert.equal(fixture.sheets.Teacher_Assignment_Drafts.rows[1][3],'DRAFT','the draft remains available for retry');
   assert.ok(fixture.sheets.Teacher_Assignment_Draft_Items.rows.slice(1).every(row=>row[11]==='ACTIVE'));
 });
+
+
+test('ending a confirmed teaching permission records reason, actor and original scheduled period',()=>{
+  const assignment={Assignment_ID:'TAS-1',School_ID:'SCH-1',Teacher_ID:'STF-1',Class_ID:'CLS-1',Subject_ID:'SUB-1',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE',Assigned_By:'ADMIN-1',Created_At:'2026-09-01T00:00:00Z'};
+  const fixture=makeTeachingDraftFixture([assignment]);
+  const ended=fixture.context.endSchoolStaffAssignment_({assignmentId:'TAS-1',endDate:'2026-12-10',reason:'Teacher reassigned to another class.'});
+  const row=fixture.sheets.Teacher_Assignments.rows[1];
+  assert.equal(ended.Assignment_Status,'ENDED');
+  assert.equal(row[8],'2026-12-10');
+  assert.equal(row[14],'Teacher reassigned to another class.');
+  assert.equal(row[15],'ADMIN-1');
+  assert.ok(row[16]);
+  assert.equal(row[17],'2026-12-20');
+  assert.equal(fixture.auditEvents.at(-1).action,'END_STAFF_ASSIGNMENT');
+});
