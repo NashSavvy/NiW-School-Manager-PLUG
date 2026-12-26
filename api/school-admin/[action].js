@@ -129,21 +129,6 @@ module.exports = async function schoolAdminAction(req,res){
         scriptAction: 'removeSchoolClassSubject',
         params: (body) => ({ classSubjectId: body.classSubjectId })
       },
-      'academic-teaching': {
-        method: 'GET',
-        scriptAction: 'getSchoolStaffWorkspace',
-        params: () => ({})
-      },
-      'academic-assignments': {
-        method: 'POST',
-        scriptAction: 'createSchoolStaffAssignments',
-        params: (body) => ({ staffId: body.staffId, assignments: body.assignments || [] })
-      },
-      'academic-assignment-status': {
-        method: 'PATCH',
-        scriptAction: 'endSchoolStaffAssignment',
-        params: (body) => ({ assignmentId: body.assignmentId, endDate: body.endDate, reason: body.reason })
-      }
     };
 
     const staffRoutes = {
