@@ -367,3 +367,123 @@ test('only one overlapping suspended class manager is restored after a leave per
   assert.equal(values[2][8],'SUSPENDED');
   assert.equal(result.restorationConflicts.length,1);
 });
+
+
+function makeTeachingDraftFixture(existingAssignments=[]) {
+  const vmContext=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(source).runInContext(vmContext);
+  function makeSheet(headers,records=[]){
+    const rows=[headers.slice(),...records.map(x=>headers.map(h=>x[h]===undefined?'':x[h]))];
+    return {
+      rows,
+      getLastRow:()=>rows.length,
+      getLastColumn:()=>headers.length,
+      getDataRange:()=>({getValues:()=>rows.map(row=>row.slice())}),
+      getRange:(row)=>({
+        getDisplayValues:()=>[rows[row-1].map(value=>String(value??''))],
+        setValues:(values)=>values.forEach((value,index)=>{rows[row-1+index]=value.slice();})
+      }),
+      deleteRow:(row)=>rows.splice(row-1,1)
+    };
+  }
+  const assignmentHeaders=['Assignment_ID','School_ID','Teacher_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Term_ID','Shared_Group_ID','End_Reason','Ended_By','Ended_At','Scheduled_End_Date'];
+  const draftHeaders=['Draft_ID','School_ID','Staff_ID','Draft_Status','Draft_Version','Created_By','Created_At','Updated_By','Updated_At','Confirmed_By','Confirmed_At','Confirmed_Batch_ID','Confirmed_Count'];
+  const itemHeaders=['Draft_Item_ID','School_ID','Draft_ID','Class_ID','Subject_ID','Assignment_Type','Academic_Year_ID','Term_ID','Start_Date','End_Date','Shared_Group_ID','Item_Status','Created_By','Created_At','Updated_By','Updated_At','Replaced_By','Replaced_At','Confirmed_Assignment_ID'];
+  const sheets={
+    Staff:makeSheet(['Staff_ID','School_ID','Teacher_ID','Full_Name','Staff_Category','Staff_Status'],[
+      {Staff_ID:'STF-1',School_ID:'SCH-1',Teacher_ID:'STF-1',Full_Name:'Test Teacher',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'}
+    ]),
+    Teacher_Assignments:makeSheet(assignmentHeaders,existingAssignments),
+    Teacher_Assignment_Drafts:makeSheet(draftHeaders),
+    Teacher_Assignment_Draft_Items:makeSheet(itemHeaders)
+  };
+  const spreadsheet={getSheetByName:name=>sheets[name]||null};
+  const data={schoolId:'SCH-1',spreadsheet,membership:{userId:'ADMIN-1'}};
+  const academicRows={
+    Classes:[
+      {Class_ID:'CLS-1',Class_Name:'Basic 1',Education_Level:'PRIMARY',Class_Status:'ACTIVE'},
+      {Class_ID:'CLS-2',Class_Name:'Basic 2',Education_Level:'PRIMARY',Class_Status:'ACTIVE'}
+    ],
+    Subjects:[{Subject_ID:'SUB-1',Subject_Name:'Mathematics',Education_Level:'PRIMARY',Applicable_Education_Levels:'PRIMARY',Subject_Status:'ACTIVE'}],
+    Academic_Years:[{Academic_Year_ID:'AY-1',Academic_Year_Name:'2026/2027',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}],
+    Academic_Terms:[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Name:'First Term',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'}],
+    Class_Subjects:[
+      {Class_Subject_ID:'CS-1',Class_ID:'CLS-1',Subject_ID:'SUB-1',Academic_Year_ID:'AY-1',Term_ID:'',Status:'ACTIVE'},
+      {Class_Subject_ID:'CS-2',Class_ID:'CLS-2',Subject_ID:'SUB-1',Academic_Year_ID:'AY-1',Term_ID:'',Status:'ACTIVE'}
+    ]
+  };
+  vmContext.getSchoolAcademicContext_=()=>data;
+  vmContext.LockService={getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})};
+  let id=0;
+  vmContext.academicId_=(prefix)=>prefix+'-'+(++id);
+  vmContext.readAcademicRows_=(book,name,schoolId)=>{
+    if(name==='Teacher_Assignments')return vmContext.staffReadRows_(book,name,schoolId,'Assignment_ID');
+    return academicRows[name]||[];
+  };
+  const fixture={context:vmContext,data,sheets,academicRows,failAudit:false,auditEvents:[]};
+  vmContext.writeAcademicAudit_=(ctx,action,category,entity,idValue,description)=>{
+    fixture.auditEvents.push({action,idValue,description});
+    if(fixture.failAudit)throw new Error('Audit write failed');
+  };
+  return fixture;
+}
+
+const validDraftInputs=[
+  {assignmentType:'SUBJECT_TEACHER',classId:'CLS-1',subjectId:'SUB-1',academicYearId:'AY-1',termId:'TERM-1',startDate:'2026-09-01',endDate:'2026-12-20'},
+  {assignmentType:'ROTATIONAL_TEACHER',classId:'CLS-2',subjectId:'SUB-1',academicYearId:'AY-1',termId:'TERM-1',startDate:'2026-09-01',endDate:'2026-12-20'}
+];
+
+test('direct teaching assignment writes are blocked in favour of persistent draft confirmation',()=>{
+  assert.throws(()=>context.createSchoolStaffAssignments_({}),error=>error.code==='TEACHING_DRAFT_REQUIRED');
+});
+
+test('teaching draft saves multiple class-subject items without creating active teaching permissions',()=>{
+  const fixture=makeTeachingDraftFixture();
+  const saved=fixture.context.saveSchoolTeachingAllocationDraft_({staffId:'STF-1',assignments:validDraftInputs,expectedVersion:0});
+  assert.equal(saved.draft.Draft_Status,'DRAFT');
+  assert.equal(saved.draft.Draft_Version,1);
+  assert.equal(saved.items.length,2);
+  assert.equal(fixture.sheets.Teacher_Assignments.rows.length,1,'draft save must not create active Teacher_Assignments rows');
+  assert.equal(fixture.sheets.Teacher_Assignment_Draft_Items.rows.length,3);
+  assert.equal(fixture.auditEvents[0].action,'SAVE_TEACHING_ALLOCATION_DRAFT');
+});
+
+test('teaching draft uses optimistic version checks to prevent overwriting a newer draft',()=>{
+  const fixture=makeTeachingDraftFixture();
+  fixture.context.saveSchoolTeachingAllocationDraft_({staffId:'STF-1',assignments:validDraftInputs,expectedVersion:0});
+  assert.throws(()=>fixture.context.saveSchoolTeachingAllocationDraft_({staffId:'STF-1',assignments:validDraftInputs,expectedVersion:0}),error=>error.code==='TEACHING_DRAFT_VERSION_CONFLICT');
+});
+
+test('confirming a teacher draft activates every validated allocation in one batch',()=>{
+  const fixture=makeTeachingDraftFixture();
+  const saved=fixture.context.saveSchoolTeachingAllocationDraft_({staffId:'STF-1',assignments:validDraftInputs,expectedVersion:0});
+  assert.equal(fixture.sheets.Teacher_Assignments.rows.length,1);
+  const result=fixture.context.confirmSchoolTeachingAllocationDraft_({draftId:saved.draft.Draft_ID,expectedVersion:saved.draft.Draft_Version});
+  assert.equal(result.createdCount,2);
+  assert.equal(fixture.sheets.Teacher_Assignments.rows.length,3);
+  assert.ok(fixture.sheets.Teacher_Assignments.rows.slice(1).every(row=>row[9]==='ACTIVE'));
+  assert.equal(fixture.sheets.Teacher_Assignment_Drafts.rows[1][3],'CONFIRMED');
+  assert.equal(fixture.sheets.Teacher_Assignment_Drafts.rows[1][12],2);
+  assert.ok(fixture.sheets.Teacher_Assignment_Draft_Items.rows.slice(1).every(row=>row[11]==='CONFIRMED'));
+  assert.equal(fixture.auditEvents.at(-1).action,'CONFIRM_TEACHING_ALLOCATION_DRAFT');
+});
+
+test('a conflict found during confirmation prevents every allocation from being written',()=>{
+  const conflict={Assignment_ID:'EXISTING',School_ID:'SCH-1',Teacher_ID:'STF-1',Class_ID:'CLS-2',Subject_ID:'SUB-1',Assignment_Type:'SUBJECT_TEACHER',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE',Term_ID:'TERM-1'};
+  const fixture=makeTeachingDraftFixture([conflict]);
+  const saved=fixture.context.saveSchoolTeachingAllocationDraft_({staffId:'STF-1',assignments:validDraftInputs,expectedVersion:0});
+  assert.throws(()=>fixture.context.confirmSchoolTeachingAllocationDraft_({draftId:saved.draft.Draft_ID,expectedVersion:saved.draft.Draft_Version}),error=>error.code==='STAFF_ASSIGNMENT_CONFLICT');
+  assert.equal(fixture.sheets.Teacher_Assignments.rows.length,2,'only the pre-existing assignment remains');
+  assert.equal(fixture.sheets.Teacher_Assignment_Drafts.rows[1][3],'DRAFT');
+  assert.ok(fixture.sheets.Teacher_Assignment_Draft_Items.rows.slice(1).every(row=>row[11]==='ACTIVE'));
+});
+
+test('failed confirmation audit rolls back the complete teaching batch and restores the saved draft',()=>{
+  const fixture=makeTeachingDraftFixture();
+  const saved=fixture.context.saveSchoolTeachingAllocationDraft_({staffId:'STF-1',assignments:validDraftInputs,expectedVersion:0});
+  fixture.failAudit=true;
+  assert.throws(()=>fixture.context.confirmSchoolTeachingAllocationDraft_({draftId:saved.draft.Draft_ID,expectedVersion:saved.draft.Draft_Version}),/Audit write failed/);
+  assert.equal(fixture.sheets.Teacher_Assignments.rows.length,1,'no partial teaching assignments remain');
+  assert.equal(fixture.sheets.Teacher_Assignment_Drafts.rows[1][3],'DRAFT','the draft remains available for retry');
+  assert.ok(fixture.sheets.Teacher_Assignment_Draft_Items.rows.slice(1).every(row=>row[11]==='ACTIVE'));
+});
