@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import '../styles/school-workspace.css';
 import ClassManagementPanel from '../components/ClassManagementPanel';
+import TeachingAllocationPanel from '../components/TeachingAllocationPanel';
 
 type StaffRecord = {
   Staff_ID:string; First_Name:string; Middle_Name:string; Last_Name:string; Full_Name:string;
@@ -72,6 +73,7 @@ export default function StaffManagementPanel(){
   const [statusFilter,setStatusFilter]=useState('ALL');
   const [classFilter,setClassFilter]=useState('ALL');
   const [feedback,setFeedback]=useState<Feedback|null>(null);
+  const [allocationStaffId,setAllocationStaffId]=useState('');
 
   async function load(showLoading=true){
     if(showLoading)setLoading(true);
@@ -153,7 +155,7 @@ export default function StaffManagementPanel(){
 
   return <div className="staff-workspace">
     <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Staff Management</span></div>
-    <section className="school-module-heading"><div><span className="school-eyebrow">SCHOOL MANAGEMENT / STAFF</span><h1>Staff Management</h1><p>Manage permanent teaching and non-teaching staff profiles, employment details and staff status history. Teaching allocations are managed in Academics.</p></div><button type="button" className="button button--primary" onClick={openAddForm} disabled={saving}>Add staff member</button></section>
+    <section className="school-module-heading"><div><span className="school-eyebrow">SCHOOL MANAGEMENT / STAFF</span><h1>Staff Management</h1><p>Manage permanent teaching and non-teaching staff profiles, employment details, class-management responsibilities and teaching allocations.</p></div><button type="button" className="button button--primary" onClick={openAddForm} disabled={saving}>Add staff member</button></section>
     {feedback&&feedback.scope==='general'&&<div className={'staff-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ': '! '}{feedback.message}</div>}
     <section className="school-module-stat-grid" aria-label="Staff summary">
       {[['Total staff',summary.total],['Active teachers',summary.activeTeachers],['Non-teaching staff',summary.nonTeachingStaff],['On leave',summary.onLeave],['Suspended',summary.suspended||0],['Inactive staff',summary.inactive]].map(([label,value])=><article className="school-module-stat" key={String(label)}><small>{label}</small><strong>{Number(value).toLocaleString('en-GH')}</strong><span>From the school staff register</span></article>)}
@@ -183,14 +185,15 @@ export default function StaffManagementPanel(){
       </section>
     </div>}
     <section className="school-panel school-module-records">
-      <div className="school-panel-heading"><div><h2>Staff register</h2><p>Permanent staff records for this school. Teaching assignments are linked to the existing academic teacher register.</p></div><button type="button" className="button button--outline button--small" onClick={exportCsv}>Export CSV</button></div>
+      <div className="school-panel-heading"><div><h2>Staff register</h2><p>Permanent staff records for this school. Class management and subject teaching are managed as separate responsibilities.</p></div><button type="button" className="button button--outline button--small" onClick={exportCsv}>Export CSV</button></div>
       <div className="staff-toolbar"><input type="search" placeholder="Search name, Staff ID, role, phone or email" value={search} onChange={e=>setSearch(e.target.value)}/><select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">All classes</option>{classes.map(c=><option key={c.Class_ID} value={c.Class_ID}>{c.Class_Name}</option>)}</select><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="ALL">All categories</option><option value="TEACHING">Teaching</option><option value="NON_TEACHING">Non-teaching</option></select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option></select></div>
       {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Class manager</th><th>Teaching classes</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Class_Manager_Classes||'—'}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status}</span></td><td><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button></td></tr>)}
+        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Class_Manager_Classes||'—'}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status}</span></td><td><div className="staff-register-actions"><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button>{x.Staff_Category==='TEACHING'&&<button type="button" className={'staff-allocation-trigger'+(x.Assigned_Classes?' is-allocated':'')} disabled={x.Staff_Status!=='ACTIVE'} onClick={()=>{setAllocationStaffId(x.Staff_ID);document.getElementById('staff-teaching-allocations')?.scrollIntoView({behavior:'smooth',block:'start'});}}>{x.Assigned_Classes?'Teacher allocated':'Allocate Teacher'}</button>}</div></td></tr>)}
         {!filtered.length&&<tr><td colSpan={8}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
       </tbody></table></div>}
     </section>
     <ClassManagementPanel staff={staff} classes={classes} academicYears={academicYears} academicTerms={academicTerms} assignments={classManagementAssignments} onRefresh={()=>load(false)}/>
+    <TeachingAllocationPanel initialStaffId={allocationStaffId} onRefresh={()=>load(false)}/>
     {selected&&<div className="learner-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setSelected(null);}}>
       <section className="learner-edit-modal staff-profile-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-profile-title">
         <div className="school-panel-heading"><div><h2 id="staff-profile-title">{selected.Full_Name}</h2><p>{selected.Staff_ID} · {selected.Staff_Category==='TEACHING'?'Teaching staff':'Non-teaching staff'}</p></div><button type="button" className="button button--outline button--small" onClick={()=>setSelected(null)} disabled={saving}>Close</button></div>
@@ -222,8 +225,8 @@ export default function StaffManagementPanel(){
         <p className="staff-delete-panel">Staff records are retained. Use the status controls above to suspend, place on leave or deactivate a staff member; status history and linked teaching records remain available.</p>
         <div className="staff-history-list">{selectedHistory.length?selectedHistory.map(x=><div key={x.Status_History_ID}><strong>{x.Previous_Status} → {x.New_Status}</strong><span>{x.Effective_Date} · {x.Reason}</span></div>):<p>No status changes recorded.</p>}</div>
         {selected.Staff_Category==='TEACHING'&&<div className="staff-section-divider">
-          <h3>Teaching allocations · read only</h3>
-          <p>Teaching allocations are created, changed and ended in Academics. This panel displays the approved records linked to this permanent Staff ID.</p>
+          <h3>Teaching allocation history</h3>
+          <p>Manage and confirm new teaching allocations in the Teaching Allocations workspace below. These are the confirmed records linked to this permanent Staff ID.</p>
           <div className="staff-assignment-list">{selectedAssignments.length?selectedAssignments.map(x=><div key={x.Assignment_ID}><div><strong>{x.Class_Name||'Class unavailable'}{x.Assignment_Type==='CLASS_TEACHER'?' · Class teacher':x.Assignment_Type==='ROTATIONAL_TEACHER'?' · Rotational teacher · '+(x.Subject_Name||'Subject unavailable'):(x.Subject_Name?' · '+x.Subject_Name:' · Subject unavailable')}</strong><span>{x.Academic_Year_Name}{x.Term_Name?' · '+x.Term_Name:' · All Terms'} · {x.Start_Date}{x.End_Date?' to '+x.End_Date:''} · {x.Assignment_Status}</span></div></div>):<p>No teaching allocations are recorded for this staff member.</p>}</div>
         </div>}
       </section>
