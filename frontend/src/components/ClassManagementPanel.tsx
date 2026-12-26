@@ -32,7 +32,6 @@ export default function ClassManagementPanel({staff,classes,academicYears,academ
   const [saving,setSaving]=useState(false);
   const [feedback,setFeedback]=useState('');
   const activeStaff=useMemo(()=>staff.filter(x=>x.Staff_Category==='TEACHING'&&x.Staff_Status==='ACTIVE'),[staff]);
-  const activeAssignments=assignments.filter(x=>x.Assignment_Status==='ACTIVE');
   const terms=academicTerms.filter(x=>x.Academic_Year_ID===form.academicYearId);
   function openCreate(){
     const year=academicYears[0];
@@ -46,7 +45,7 @@ export default function ClassManagementPanel({staff,classes,academicYears,academ
     const term=academicTerms.find(x=>x.Term_ID===record.Term_ID);
     const periodEnd=term?.End_Date||year?.End_Date||record.End_Date;
     setForm({staffId:record.Staff_ID,classId:record.Class_ID,academicYearId:record.Academic_Year_ID,termId:record.Term_ID||'',
-      startDate:newStart,endDate:record.End_Date&&record.End_Date>=newStart?record.End_Date:(periodEnd||newStart),
+      startDate:newStart,endDate:record.End_Date&&record.End_Date>=newStart?record.End_Date:(periodEnd&&periodEnd>=newStart?periodEnd:newStart),
       previousEndDate:previousDay(newStart),reason:''});
     setFeedback('');setMode('replace');
   }
