@@ -881,6 +881,7 @@ type AcademicTeachingAssignment = {
   Academic_Year_Name: string;
   Term_Name: string;
 };
+type AcademicClassManagementAssignment = {Management_Assignment_ID:string;Staff_ID:string;Class_ID:string;Academic_Year_ID:string;Term_ID:string;Start_Date:string;End_Date:string;Assignment_Status:string;Staff_Name:string;Class_Name:string;Academic_Year_Name:string;Term_Name:string};
 type AcademicTeachingWorkspace = {
   staff: AcademicTeachingStaff[];
   classes: SchoolClassRecord[];
@@ -889,11 +890,12 @@ type AcademicTeachingWorkspace = {
   academicTerms: AcademicTermRecord[];
   classSubjects: ClassSubjectRecord[];
   assignments: AcademicTeachingAssignment[];
+  classManagementAssignments: AcademicClassManagementAssignment[];
 };
 
 function AcademicTeachingAllocationPanel() {
   const [data, setData] = useState<AcademicTeachingWorkspace>({
-    staff: [], classes: [], subjects: [], academicYears: [], academicTerms: [], classSubjects: [], assignments: []
+    staff: [], classes: [], subjects: [], academicYears: [], academicTerms: [], classSubjects: [], assignments: [], classManagementAssignments: []
   });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -948,10 +950,13 @@ function AcademicTeachingAllocationPanel() {
   const activeViewAssignments = data.assignments.filter((item) =>
     item.Academic_Year_ID === viewYearId &&
     (!viewTermId || !item.Term_ID || item.Term_ID === viewTermId) &&
+    item.Assignment_Type !== 'CLASS_TEACHER' &&
     String(item.Assignment_Status).toUpperCase() === 'ACTIVE'
   );
-  const classTeacherAssignments = activeViewAssignments.filter((item) =>
-    item.Class_ID === viewClassId && item.Assignment_Type === 'CLASS_TEACHER'
+  const classManagerAssignments = data.classManagementAssignments.filter((item) =>
+    item.Class_ID === viewClassId && item.Academic_Year_ID === viewYearId &&
+    (!viewTermId || !item.Term_ID || item.Term_ID === viewTermId) &&
+    String(item.Assignment_Status).toUpperCase() === 'ACTIVE'
   );
   const offeredSubjects = data.classSubjects.filter((item) =>
     item.Class_ID === viewClassId && item.Academic_Year_ID === viewYearId && item.Status === 'ACTIVE' &&
@@ -998,12 +1003,6 @@ function AcademicTeachingAllocationPanel() {
   function buildAssignments() {
     const batch: Record<string, unknown>[] = [];
     classIds.forEach((classId) => {
-      if (responsibilities.includes('CLASS_TEACHER')) {
-        batch.push({
-          assignmentType: 'CLASS_TEACHER', classId, academicYearId, termId,
-          startDate, endDate
-        });
-      }
       if (responsibilities.includes('SUBJECT_TEACHER') || responsibilities.includes('ROTATIONAL_TEACHER')) {
         (subjectIdsByClass[classId] || []).forEach((subjectId) => {
           batch.push({
@@ -1031,7 +1030,7 @@ function AcademicTeachingAllocationPanel() {
     const summary = batch.map((item) => {
       const cls = data.classes.find((record) => record.Class_ID === item.classId)?.Class_Name || 'Class';
       const subject = item.subjectId ? data.subjects.find((record) => record.Subject_ID === item.subjectId)?.Subject_Name : '';
-      return cls + (subject ? ' — ' + subject : ' — Class Teacher') + ' (' + String(item.assignmentType).replace(/_/g, ' ') + ')';
+      return cls + (subject ? ' — ' + subject : ' — Subject') + ' (' + String(item.assignmentType).replace(/_/g, ' ') + ')';
     });
     if (!window.confirm('Review teaching allocation for ' + (teacher?.Full_Name || staffId) + ':\n\n' + summary.join('\n') + '\n\nAcademic year: ' + (data.academicYears.find((item) => item.Academic_Year_ID === academicYearId)?.Academic_Year_Name || '') + '\nTerm: ' + (termsForYear.find((item) => item.Term_ID === termId)?.Term_Name || 'All Terms') + '\n\nSave ' + batch.length + ' allocation(s)?')) return;
     setSaving(true);
@@ -1070,16 +1069,6 @@ function AcademicTeachingAllocationPanel() {
     }
   }
 
-  function prepareClassTeacher() {
-    if (!viewClassId) return;
-    setClassIds([viewClassId]);
-    setResponsibilities(['CLASS_TEACHER']);
-    setSubjectIdsByClass({});
-    setAcademicYearId(viewYearId);
-    setTermId(viewTermId);
-    setNotice('Class Teacher allocation selected. Complete the teacher field above and review before saving.');
-  }
-
   function prepareSubjectTeacher() {
     if (!viewClassId) return;
     setClassIds([viewClassId]);
@@ -1094,7 +1083,7 @@ function AcademicTeachingAllocationPanel() {
     <div className="academic-setup">
       <section className="school-panel">
         <div className="school-panel-heading">
-          <div><h2>Teaching allocations</h2><p>Academics owns approved class, subject and rotational teaching assignments. Staff records remain managed in Staff Management.</p></div>
+          <div><h2>Teaching allocations</h2><p>Academics manages subject and rotational teaching assignments. Class management is handled separately in Staff Management.</p></div>
           <span className="school-module-count">{data.assignments.filter((item) => item.Assignment_Status === 'ACTIVE').length} active assignments</span>
         </div>
         {loading ? <p className="learner-loading">Loading teaching allocation records…</p> : (
@@ -1110,12 +1099,11 @@ function AcademicTeachingAllocationPanel() {
                 <legend>Assignment responsibility *</legend>
                 <div className="academic-level-options__grid">
                   {[
-                    { value: 'CLASS_TEACHER', label: 'Class Teacher' },
                     { value: 'SUBJECT_TEACHER', label: 'Subject Teacher' },
                     { value: 'ROTATIONAL_TEACHER', label: 'Rotational Teacher' }
                   ].map((item) => <label key={item.value}><input type="checkbox" checked={responsibilities.includes(item.value)} onChange={() => toggleResponsibility(item.value)} />{item.label}</label>)}
                 </div>
-                <small>Class Teacher responsibility does not automatically grant subject permissions. Select subjects explicitly.</small>
+                <small>Class managers are assigned separately in Staff Management. Teaching allocations only grant the selected subject responsibilities.</small>
               </fieldset>
               <fieldset className="academic-level-options">
                 <legend>Class assignment *</legend>
@@ -1145,7 +1133,7 @@ function AcademicTeachingAllocationPanel() {
                 <button className="button button--outline" type="button" disabled={saving} onClick={() => { setClassIds([]); setResponsibilities([]); setSubjectIdsByClass({}); }}>Clear selections</button>
               </div>
             </form>
-            <div className="school-panel-heading"><div><h3>Class-centred allocation overview</h3><p>Review the approved class teacher and every subject offering for the selected academic period.</p></div></div>
+            <div className="school-panel-heading"><div><h3>Class-centred allocation overview</h3><p>Review the approved class manager and every subject offering for the selected academic period.</p></div></div>
             <div className="academic-form-grid">
               <label>Academic year<select value={viewYearId} onChange={(event) => { setViewYearId(event.target.value); setViewTermId(''); setViewClassId(''); }}><option value="">Select year</option>{data.academicYears.map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
               <label>Term<select value={viewTermId} onChange={(event) => setViewTermId(event.target.value)}><option value="">All Terms</option>{data.academicTerms.filter((item) => item.Academic_Year_ID === viewYearId).map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
@@ -1153,13 +1141,13 @@ function AcademicTeachingAllocationPanel() {
             </div>
             {selectedClass && (
               <>
-                <div className="academic-allocation-summary"><strong>{selectedClass.Class_Name}</strong><span>Class teacher: {classTeacherAssignments.map((item) => item.Staff_Name || item.Teacher_ID).join(', ') || 'Unassigned'}</span><span>Unassigned subjects: {unassignedCount} of {subjectRows.length}</span></div>
-                <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Class</th><th>Class teacher</th><th>Subject</th><th>Assigned teacher(s)</th><th>Allocation status</th><th>Action</th></tr></thead><tbody>
-                  {subjectRows.map((row) => <tr key={row.offering.Class_Subject_ID}><td>{selectedClass.Class_Name}</td><td>{classTeacherAssignments.map((item) => item.Staff_Name || item.Teacher_ID).join(', ') || 'Unassigned'}</td><td>{row.subject?.Subject_Name || row.offering.Subject_ID}</td><td>{row.assignments.map((item) => item.Staff_Name || item.Teacher_ID).join(', ') || 'Unassigned'}</td><td>{row.assignments.length ? 'Assigned' : 'Unassigned'}</td><td>{row.assignments.filter((item) => ['ACTIVE','SUSPENDED'].includes(item.Assignment_Status)).map((item) => <button key={item.Assignment_ID} type="button" className="button button--outline button--small" disabled={saving} onClick={() => void endAssignment(item.Assignment_ID)}>End</button>)}</td></tr>)}
+                <div className="academic-allocation-summary"><strong>{selectedClass.Class_Name}</strong><span>Class manager: {classManagerAssignments.map((item) => item.Staff_Name || item.Staff_ID).join(', ') || 'Unassigned'}</span><span>Unassigned subjects: {unassignedCount} of {subjectRows.length}</span></div>
+                <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Class</th><th>Class manager</th><th>Subject</th><th>Assigned teacher(s)</th><th>Allocation status</th><th>Action</th></tr></thead><tbody>
+                  {subjectRows.map((row) => <tr key={row.offering.Class_Subject_ID}><td>{selectedClass.Class_Name}</td><td>{classManagerAssignments.map((item) => item.Staff_Name || item.Staff_ID).join(', ') || 'Unassigned'}</td><td>{row.subject?.Subject_Name || row.offering.Subject_ID}</td><td>{row.assignments.map((item) => item.Staff_Name || item.Teacher_ID).join(', ') || 'Unassigned'}</td><td>{row.assignments.length ? 'Assigned' : 'Unassigned'}</td><td>{row.assignments.filter((item) => ['ACTIVE','SUSPENDED'].includes(item.Assignment_Status)).map((item) => <button key={item.Assignment_ID} type="button" className="button button--outline button--small" disabled={saving} onClick={() => void endAssignment(item.Assignment_ID)}>End</button>)}</td></tr>)}
                   {!subjectRows.length && <tr><td colSpan={6}>No active subject offerings exist for this class and academic year.</td></tr>}
                 </tbody></table></div>
                 <div className="academic-allocation-actions">
-                  <button type="button" className="button button--outline button--small" onClick={prepareClassTeacher}>Allocate Class Teacher</button>
+                  <span className="staff-overview-muted">Class managers are assigned in Staff Management → Class Management.</span>
                   <button type="button" className="button button--outline button--small" onClick={prepareSubjectTeacher}>Allocate Subject Teacher</button>
                 </div>
               </>
