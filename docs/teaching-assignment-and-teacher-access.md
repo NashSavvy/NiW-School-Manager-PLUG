@@ -21,8 +21,8 @@ The assignment model is also the future source of academic scope for the teacher
 The school workspace navigation contains six management areas:
 
 - Learners: operational learner register and import.
-- Staff: staff register and initial teacher allocation workflow.
-- Academics: academic years, terms and classes are currently managed; subject catalogue and class-subject offering management are required additions.
+- Staff: permanent staff register, independent Class Management and persistent Teaching Allocation draft-and-confirm workflow.
+- Academics: academic calendar, school classes, subject catalogue, class-subject offerings and class/subject overview.
 - Attendance: planned learner and staff attendance workflows; current repository contains the attendance data contract and pure attendance-summary logic, not a complete operational UI.
 - Fees and Finance: planned fee schedules, learner charges, receipts, allocations, adjustments and ledger.
 - Reports: planned academic, attendance and financial reports and immutable report publications.
@@ -82,7 +82,7 @@ The Staff Management Teaching Allocations editor must provide:
 
 1. Staff member (when allocating from the central allocation workspace); otherwise the selected staff profile is fixed and displayed.
 2. Academic year dropdown (active years only).
-3. Term-scope checkboxes filtered by selected academic year, with an exclusive “All Terms” choice.
+3. Term-scope dropdown filtered by selected academic year, with “All Terms” as the default wide scope.
 4. Multi-select class checkboxes (active classes only).
 5. Assignment type: Subject Teacher or Rotational Teacher. Class Manager responsibilities are assigned separately in Staff Management → Class Management.
 6. Subject checkboxes are filtered by each selected class and academic year's active `Class_Subjects` offerings. They are required for Subject Teacher and Rotational Teacher.
@@ -174,9 +174,9 @@ Every asynchronous action must provide feedback at or adjacent to the action tha
 ## 9. Compatibility and migration
 
 - Keep all existing Teacher_ID values and existing Teacher_Assignments rows.
-- Keep the first 12 Teacher_Assignments columns in their current order; append Term_ID.
+- Preserve the existing `Teacher_Assignments` header order and append new teaching lifecycle audit fields; the `Term_ID` and `Shared_Group_ID` columns remain in their existing positions.
 - Keep `Class_Subjects` and `Subjects` as existing tabs; do not create parallel tables.
-- Workbook schema change is additive and versioned as 1.4.0. Missing trailing headers may be appended. Existing records, tabs and unknown columns must not be deleted or rewritten.
+- Workbook schema change is additive and versioned as 1.4.7. Missing trailing headers may be appended and the two draft ledgers are created when absent. Existing records, tabs and unknown columns must not be deleted or rewritten.
 - Existing assignments with blank Term_ID remain year-wide.
 - Legacy assignment types are normalised conservatively during migration: blank Subject_ID on a legacy row is treated as CLASS_TEACHER and copied to Class_Management_Assignments; populated Subject_ID is treated as subject teaching. Original rows are retained unchanged. Invalid or orphaned legacy rows are surfaced for review and do not grant access.
 - No automatic wildcard assignment is introduced.
