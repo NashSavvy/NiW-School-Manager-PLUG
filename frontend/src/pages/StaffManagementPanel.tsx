@@ -90,7 +90,7 @@ export default function StaffManagementPanel(){
   const filtered=useMemo(()=>staff.filter(x=>{
     const q=search.trim().toLowerCase();
     const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,x.Assigned_Classes,x.Class_Manager_Classes].some(v=>String(v||'').toLowerCase().includes(q));
-    const inClass=classFilter==='ALL'||assignments.some(a=>a.Teacher_ID===(x.Teacher_ID||x.Staff_ID)&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE')||classManagementAssignments.some(a=>a.Staff_ID===x.Staff_ID&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE');
+    const inClass=classFilter==='ALL'||assignments.some(a=>a.Teacher_ID===(x.Teacher_ID||x.Staff_ID)&&a.Class_ID===classFilter&&['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].includes(a.Assignment_Type)&&a.Assignment_Status==='ACTIVE')||classManagementAssignments.some(a=>a.Staff_ID===x.Staff_ID&&a.Class_ID===classFilter&&a.Assignment_Status==='ACTIVE');
     return matches&&inClass&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
   }),[staff,search,categoryFilter,statusFilter,classFilter,assignments,classManagementAssignments]);
 
