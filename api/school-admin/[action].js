@@ -124,6 +124,11 @@ module.exports = async function schoolAdminAction(req,res){
         scriptAction: 'updateSchoolClassSubjectStatus',
         params: (body) => ({ classSubjectId: body.classSubjectId, status: body.status })
       },
+      'class-subject-delete': {
+        method: 'DELETE',
+        scriptAction: 'removeSchoolClassSubject',
+        params: (body) => ({ classSubjectId: body.classSubjectId })
+      },
       'academic-teaching': {
         method: 'GET',
         scriptAction: 'getSchoolStaffWorkspace',
