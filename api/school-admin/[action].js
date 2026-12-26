@@ -117,7 +117,7 @@ module.exports = async function schoolAdminAction(req,res){
       'class-subjects': {
         method: 'POST',
         scriptAction: 'createSchoolClassSubject',
-        params: (body) => ({ classId: body.classId, subjectId: body.subjectId, academicYearId: body.academicYearId, isCompulsory: body.isCompulsory === true })
+        params: (body) => ({ classId: body.classId, subjectId: body.subjectId, academicYearId: body.academicYearId, termId: body.termId || '', isCompulsory: body.isCompulsory === true })
       },
       'class-subject-status': {
         method: 'PATCH',
