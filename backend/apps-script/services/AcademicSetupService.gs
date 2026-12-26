@@ -493,6 +493,8 @@ function createSchoolClassSubject_(params) {
   var classId = academicText_(params.classId, 100, 'Select a class.');
   var subjectId = academicText_(params.subjectId, 100, 'Select a subject.');
   var yearId = academicText_(params.academicYearId, 100, 'Select an academic year.');
+  var termId = String(params.termId || '').trim();
+  if (termId.length > 100) throw apiError_('INVALID_ACADEMIC_TERM', 'Select a valid academic term.');
   var compulsory = params.isCompulsory === true;
   var context = getSchoolAcademicContext_(params);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -503,16 +505,29 @@ function createSchoolClassSubject_(params) {
     if (!cls) throw apiError_('CLASS_NOT_FOUND', 'Select an active class belonging to this school.');
     if (!subject) throw apiError_('SUBJECT_NOT_FOUND', 'Select an active subject belonging to this school.');
     if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'Select an active academic year belonging to this school.');
+    var term = null;
+    if (termId) {
+      term = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (x) {
+        return String(x.Term_ID) === termId && String(x.Academic_Year_ID) === yearId && String(x.Term_Status).toUpperCase() === 'ACTIVE';
+      });
+      if (!term) throw apiError_('TERM_NOT_FOUND', 'Select an active academic term within the chosen academic year.');
+    }
     if (!academicSubjectAppliesToClass_(subject.Applicable_Education_Levels || subject.Education_Level, cls.Education_Level)) {
       throw apiError_('SUBJECT_LEVEL_MISMATCH', 'The subject education level is not configured for the selected class level.');
     }
     var offerings = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
     var existingOffering = offerings.find(function (x) {
       return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
-        String(x.Academic_Year_ID) === yearId;
+        String(x.Academic_Year_ID) === yearId && String(x.Term_ID || '') === termId;
     });
-    if (existingOffering && String(existingOffering.Status).toUpperCase() === 'ACTIVE') {
-      throw apiError_('DUPLICATE_CLASS_SUBJECT', 'This subject is already offered in the selected class and academic year.');
+    var overlappingActiveOffering = offerings.some(function (x) {
+      var existingTermId = String(x.Term_ID || '');
+      return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
+        String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE' &&
+        (!termId || !existingTermId || existingTermId === termId);
+    });
+    if (overlappingActiveOffering) {
+      throw apiError_('DUPLICATE_CLASS_SUBJECT', 'This subject is already offered for an overlapping academic period in the selected class and year.');
     }
     if (existingOffering) {
       var offeringSheet = context.spreadsheet.getSheetByName('Class_Subjects');
@@ -522,10 +537,11 @@ function createSchoolClassSubject_(params) {
       var restored = academicObject_(existingRow.headers, previousValues);
       restored.Status = 'ACTIVE';
       restored.Is_Compulsory = compulsory;
+      restored.Term_ID = termId;
       academicWriteRecord_(offeringSheet, existingRow.rowNumber, existingRow.headers, restored);
       try {
         writeAcademicAudit_(context, 'REACTIVATE_CLASS_SUBJECT', 'ACADEMICS', 'CLASS_SUBJECT', restored.Class_Subject_ID,
-          subject.Subject_Name + ' reactivated for ' + cls.Class_Name + ' in ' + year.Academic_Year_Name + '.');
+          subject.Subject_Name + ' reactivated for ' + cls.Class_Name + ' in ' + year.Academic_Year_Name + (term ? ' (' + term.Term_Name + ')' : ' (All Terms)') + '.');
       } catch (error) {
         offeringSheet.getRange(existingRow.rowNumber, 1, 1, existingRow.headers.length).setValues([previousValues]);
         throw error;
@@ -534,10 +550,10 @@ function createSchoolClassSubject_(params) {
     }
     var record = {
       Class_Subject_ID: academicId_('CSO'), School_ID: context.schoolId, Class_ID: classId,
-      Subject_ID: subjectId, Academic_Year_ID: yearId, Is_Compulsory: compulsory, Status: 'ACTIVE'
+      Subject_ID: subjectId, Academic_Year_ID: yearId, Term_ID: termId, Is_Compulsory: compulsory, Status: 'ACTIVE'
     };
     appendAcademicRecord_(context.spreadsheet, 'Class_Subjects', record);
-    try { writeAcademicAudit_(context, 'OFFER_SUBJECT_TO_CLASS', 'ACADEMICS', 'CLASS_SUBJECT', record.Class_Subject_ID, subject.Subject_Name + ' offered to ' + cls.Class_Name + ' for ' + year.Academic_Year_Name + '.'); }
+    try { writeAcademicAudit_(context, 'OFFER_SUBJECT_TO_CLASS', 'ACADEMICS', 'CLASS_SUBJECT', record.Class_Subject_ID, subject.Subject_Name + ' offered to ' + cls.Class_Name + ' for ' + year.Academic_Year_Name + (term ? ' (' + term.Term_Name + ')' : ' (All Terms)') + '.'); }
     catch (error) { academicDeleteById_(context.spreadsheet, 'Class_Subjects', 'Class_Subject_ID', record.Class_Subject_ID, context.schoolId); throw error; }
     return record;
   } finally { lock.releaseLock(); }
@@ -575,7 +591,8 @@ function updateSchoolClassSubjectStatus_(params) {
       var duplicate = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId).some(function (item) {
         return String(item.Class_Subject_ID) !== id && String(item.Class_ID) === String(record.Class_ID) &&
           String(item.Subject_ID) === String(record.Subject_ID) && String(item.Academic_Year_ID) === String(record.Academic_Year_ID) &&
-          String(item.Status).toUpperCase() === 'ACTIVE';
+          String(item.Status).toUpperCase() === 'ACTIVE' &&
+          (!String(record.Term_ID || '') || !String(item.Term_ID || '') || String(item.Term_ID || '') === String(record.Term_ID || ''));
       });
       if (duplicate) throw apiError_('DUPLICATE_CLASS_SUBJECT', 'Another active offering already exists for this class, subject and academic year.');
     } else {
@@ -585,6 +602,7 @@ function updateSchoolClassSubjectStatus_(params) {
           return String(item.Class_ID) === String(record.Class_ID) &&
             String(item.Subject_ID) === String(record.Subject_ID) &&
             String(item.Academic_Year_ID) === String(record.Academic_Year_ID) &&
+            (!String(record.Term_ID || '') || !String(item.Term_ID || '') || String(item.Term_ID || '') === String(record.Term_ID || '')) &&
             ['ACTIVE','SUSPENDED'].indexOf(String(item.Assignment_Status || '').toUpperCase()) >= 0;
         });
         if (dependencies.length) {
