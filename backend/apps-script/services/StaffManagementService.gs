@@ -443,6 +443,24 @@ function assertTeacherAssignmentAccess_(context, params) {
     return String(record.Class_ID) === classId && String(record.Class_Status).toUpperCase() === 'ACTIVE';
   });
   if (!schoolClass) deny('The selected class is not active in this school.');
+  if (!subjectId) {
+    // Class-level access is a separate responsibility and never comes from
+    // Teacher_Assignments. Migrate legacy class-teacher rows before checking.
+    staffMigrateLegacyClassManagementAssignments_(context);
+    var managementAssignment = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId).find(function (record) {
+      var start = String(record.Start_Date || year.Start_Date || '');
+      var end = String(record.End_Date || (record.Term_ID && term ? term.End_Date : year.End_Date) || '');
+      return String(record.Staff_ID) === String(staff.Staff_ID) &&
+        String(record.Class_ID) === classId && String(record.Academic_Year_ID) === yearId &&
+        (!record.Term_ID || String(record.Term_ID) === termId) &&
+        String(record.Assignment_Status).toUpperCase() === 'ACTIVE' &&
+        accessDate >= start && (!end || accessDate <= end);
+    });
+    if (!managementAssignment) deny('This staff member is not the approved class manager for the requested period.');
+    return { staff: staff, assignment: managementAssignment, responsibilityType: 'CLASS_MANAGEMENT',
+      schoolId: String(context.schoolId), classId: classId, subjectId: '', academicYearId: yearId,
+      termId: termId, accessDate: accessDate };
+  }
   if (subjectId) {
     var subject = readAcademicRows_(context.spreadsheet, 'Subjects', context.schoolId).find(function (record) {
       return String(record.Subject_ID) === subjectId && String(record.Subject_Status).toUpperCase() === 'ACTIVE';
@@ -458,7 +476,7 @@ function assertTeacherAssignmentAccess_(context, params) {
   }
   var assignment = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId).find(function (record) {
     var type = String(record.Assignment_Type || (record.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
-    var correctType = subjectId ? (type === 'SUBJECT_TEACHER' || type === 'ROTATIONAL_TEACHER') && String(record.Subject_ID) === subjectId : type === 'CLASS_TEACHER';
+    var correctType = (type === 'SUBJECT_TEACHER' || type === 'ROTATIONAL_TEACHER') && String(record.Subject_ID) === subjectId;
     var start = String(record.Start_Date || (record.Term_ID && term ? term.Start_Date : year.Start_Date) || '');
     var end = String(record.End_Date || (record.Term_ID && term ? term.End_Date : year.End_Date) || '');
     return String(record.Teacher_ID) === String(staff.Teacher_ID || staff.Staff_ID) &&
@@ -467,8 +485,8 @@ function assertTeacherAssignmentAccess_(context, params) {
       String(record.Assignment_Status).toUpperCase() === 'ACTIVE' && correctType &&
       accessDate >= start && (!end || accessDate <= end);
   });
-  if (!assignment) deny(subjectId ? 'This teacher is not assigned to the selected class and subject for the requested period.' : 'This teacher is not the approved class teacher for the requested period.');
-  return { staff: staff, assignment: assignment, schoolId: String(context.schoolId), classId: classId,
+  if (!assignment) deny('This teacher is not assigned to the selected class and subject for the requested period.');
+  return { staff: staff, assignment: assignment, responsibilityType: 'TEACHING', schoolId: String(context.schoolId), classId: classId,
     subjectId: subjectId, academicYearId: yearId, termId: termId, accessDate: accessDate };
 }
 
