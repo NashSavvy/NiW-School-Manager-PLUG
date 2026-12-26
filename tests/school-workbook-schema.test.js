@@ -149,7 +149,10 @@ test('schema 1.4.3 appends the subject applicability column without reordering l
 test('class-centred subject offerings support bulk activation and safe reactivation',()=>{
   const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
   const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
-  assert.match(academics,/Activate selected subjects/);
+  assert.match(academics,/Save Subjects/);
+  assert.match(academics,/Academic term<select/);
+  assert.match(academics,/value="ALL">All Terms/);
+  assert.match(academics,/repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(academics,/Previously deactivated offerings can be reactivated/);
   assert.match(academics,/class-subject-status/);
   assert.match(service,/REACTIVATE_CLASS_SUBJECT/);
@@ -173,6 +176,16 @@ test('schema 1.4.3 appends Term_ID to existing class-subject headers without reo
   context.ensureWorkbookHeaderRow_(sheet, [...existing, 'Term_ID']);
   assert.deepEqual(appended, ['Term_ID']);
   assert.deepEqual(existing, ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status']);
+});
+
+test('class-subject offering API passes optional term scope to the authenticated backend', () => {
+  const api = fs.readFileSync(path.join(root, 'api/school-admin/[action].js'), 'utf8');
+  const academics = fs.readFileSync(path.join(root, 'frontend/src/pages/SchoolModuleWorkspace.tsx'), 'utf8');
+  const service = fs.readFileSync(path.join(root, 'backend/apps-script/services/AcademicSetupService.gs'), 'utf8');
+  assert.match(api,/termId: body\.termId \|\| ''/);
+  assert.match(academics,/termId: selectedOfferingTermId/);
+  assert.match(service,/String\(x\.Term_ID \|\| ''\) === termId/);
+  assert.match(service,/overlapping academic period/);
 });
 
 test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
