@@ -304,3 +304,13 @@ test('Staff Management renders independent Class Manager data and Class Manageme
   assert.match(component,/class-management-end/);
   assert.match(component,/The existing record will be ended and a replacement record will preserve the history/);
 });
+
+
+test('new teaching allocations cannot create class manager responsibilities',()=>{
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
+  assert.match(source,/CLASS_MANAGEMENT_SEPARATE/);
+  assert.match(source,/Class manager responsibilities are managed separately in Staff Management/);
+  assert.doesNotMatch(panel,/value: 'CLASS_TEACHER', label: 'Class Teacher'/);
+  assert.match(panel,/classManagementAssignments/);
+  assert.match(panel,/Class managers are assigned in Staff Management/);
+});
