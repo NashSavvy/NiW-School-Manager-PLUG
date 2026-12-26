@@ -470,6 +470,19 @@ test('class-subject offering with historical teaching or assessment dependencies
   assert.equal(sheets.Class_Subjects.values[1][6], 'INACTIVE');
 });
 
+test('class-subject offering with assessment scheme dependencies is retained as inactive', () => {
+  const { context, sheets, schoolId } = makeContext();
+  sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
+  sheets.Classes.appendRow(['CLASS-1', schoolId, 'B4', 'Basic 4', 'PRIMARY', 4, '', '', 'ACTIVE', '', '']);
+  sheets.Subjects.appendRow(['SUB-1', schoolId, 'SCI', 'Science', 'PRIMARY', 'CORE', 1, 'ACTIVE', '', '', 'PRIMARY']);
+  const offering = vm.runInContext("createSchoolClassSubject_({classId:'CLASS-1',subjectId:'SUB-1',academicYearId:'AY-1'})", context);
+  sheets.Assessment_Schemes.appendRow(['SCHEME-1', schoolId, 'AY-1', 'PRIMARY', 'CLASS-1', 'SUB-1', 'Science assessment', 100, 'SUM', 'ACTIVE', '', '']);
+  const result = vm.runInContext("removeSchoolClassSubject_({classSubjectId:'" + offering.Class_Subject_ID + "'})", context);
+  assert.equal(result.removed, false);
+  assert.equal(result.deactivated, true);
+  assert.equal(sheets.Class_Subjects.values[1][6], 'INACTIVE');
+});
+
 test('class-subject removal is blocked while active or suspended teacher assignments still depend on it', () => {
   const { context, sheets, schoolId } = makeContext();
   sheets.Academic_Years.appendRow(['AY-1', schoolId, '2026/2027', '2026-09-01', '2027-07-31', 'ACTIVE', false, '', '']);
