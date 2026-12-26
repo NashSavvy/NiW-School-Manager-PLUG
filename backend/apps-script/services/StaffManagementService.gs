@@ -559,6 +559,7 @@ function confirmSchoolTeachingAllocationDraft_(params) {
         Assignment_Status: 'ACTIVE', Assigned_By: actor, Created_At: now
       };
     });
+    // The complete batch is validated before the first workbook write.
     // All staff, class, subject, offering, date and conflict checks complete before the first write.
     assignments.forEach(function (record) {
       staffAppendRecord_(context.spreadsheet, 'Teacher_Assignments', record);
