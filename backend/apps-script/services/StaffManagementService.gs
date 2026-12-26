@@ -811,7 +811,7 @@ function replaceSchoolClassManagementAssignment_(params) {
     var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
     if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
     var before = found.values.slice(), original = staffObject_(found.headers, before);
-    if (String(original.Assignment_Status).toUpperCase() !== 'ACTIVE') throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'Only an active class-management assignment can be changed.');
+    if (['ACTIVE','SUSPENDED'].indexOf(String(original.Assignment_Status).toUpperCase()) < 0) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'Only an active or suspended class-management assignment can be changed.');
     var candidate = staffPrepareClassManagementAssignment_(context, params, original);
     var originalEnd = staffDate_(params.endDate, 'Enter the end date for the previous responsibility.');
     if (!originalEnd || originalEnd < String(original.Start_Date || '')) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The previous responsibility end date must be on or after its start date.');
@@ -856,7 +856,7 @@ function endSchoolClassManagementAssignment_(params) {
     var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
     if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
     var before = found.values.slice(), record = staffObject_(found.headers, before);
-    if (String(record.Assignment_Status).toUpperCase() !== 'ACTIVE') throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'This responsibility is no longer active.');
+    if (['ACTIVE','SUSPENDED'].indexOf(String(record.Assignment_Status).toUpperCase()) < 0) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'This responsibility is no longer active or suspended.');
     if (!endDate || (record.Start_Date && endDate < String(record.Start_Date))) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The end date cannot be before the responsibility start date.');
     var now = new Date().toISOString();
     record.End_Date = endDate; record.Assignment_Status = 'ENDED'; record.End_Reason = reason;
