@@ -194,12 +194,12 @@ test('legacy Teacher_ID references resolve to their permanent Staff record for d
   assert.match(staffService,/staffMap\[String\(x\.Staff_ID\)\] = x; if \(x\.Teacher_ID\) staffMap\[String\(x\.Teacher_ID\)\] = x;/);
 });
 
-test('existing subject records can be edited without creating a second catalogue identity',()=>{
+test('subject catalogue records remain the source for offerings without a separate visible catalogue card',()=>{
   const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
-  assert.match(academics,/setEditingSubjectId\(item\.Subject_ID\)/);
-  assert.match(academics,/educationLevels:String\(item\.Applicable_Education_Levels\|\|item\.Education_Level/);
+  assert.equal(academics.includes('<h2>Subject catalogue</h2>'),false);
+  assert.match(academics,/data\.subjects\.filter\(\(subject\) => subject\.Subject_Status === 'ACTIVE'/);
   assert.match(api,/'subject':\s*\{\s*method:\s*'PATCH'/);
   assert.match(api,/scriptAction:\s*'updateSchoolSubject'/);
   assert.match(service,/function updateSchoolSubject_\(params\)/);
@@ -207,7 +207,6 @@ test('existing subject records can be edited without creating a second catalogue
   assert.match(code,/case 'updateSchoolSubject'/);
   assert.match(service,/SUBJECT_HAS_INCOMPATIBLE_OFFERINGS/);
 });
-
 test('subject lifecycle actions are routed and dispatched only through Academics',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
