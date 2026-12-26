@@ -50,7 +50,7 @@ export default function ClassManagementPanel({staff,classes,academicYears,academ
     setFeedback('');setMode('replace');
   }
   function openEnd(record:ManagementAssignment){
-    setSelected(record);setForm({...blank,endDate:today()});setFeedback('');setMode('end');
+    setSelected(record);setForm({...blank,endDate:record.Start_Date&&record.Start_Date>today()?record.Start_Date:today()});setFeedback('');setMode('end');
   }
   function close(){if(!saving){setMode(null);setSelected(null);}}
   function change<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
