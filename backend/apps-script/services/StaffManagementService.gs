@@ -672,7 +672,7 @@ function staffMigrateLegacyClassManagementAssignments_(context) {
       Updated_At: now,
       End_Reason: '',
       Legacy_Assignment_ID: record.Assignment_ID,
-      Scheduled_End_Date: record.End_Date || ''
+      Scheduled_End_Date: staffClassManagementScheduledEnd_(context, record)
     });
     migratedLegacyIds[String(record.Assignment_ID)] = true;
     migrated++;
@@ -829,7 +829,7 @@ function replaceSchoolClassManagementAssignment_(params) {
       return String(record.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, record, context);
     })) throw apiError_('CLASS_MANAGER_CONFLICT', 'The replacement conflicts with another active class manager.');
     var now = new Date().toISOString();
-    if (!original.Scheduled_End_Date) original.Scheduled_End_Date = original.End_Date || '';
+    if (!original.Scheduled_End_Date) original.Scheduled_End_Date = staffClassManagementScheduledEnd_(context, original);
     original.End_Date = originalEnd;
     original.Assignment_Status = 'ENDED';
     original.End_Reason = reason;
@@ -868,7 +868,7 @@ function endSchoolClassManagementAssignment_(params) {
     if (['ACTIVE','SUSPENDED'].indexOf(String(record.Assignment_Status).toUpperCase()) < 0) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'This responsibility is no longer active or suspended.');
     if (!endDate || (record.Start_Date && endDate < String(record.Start_Date))) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The end date cannot be before the responsibility start date.');
     var now = new Date().toISOString();
-    if (!record.Scheduled_End_Date) record.Scheduled_End_Date = record.End_Date || '';
+    if (!record.Scheduled_End_Date) record.Scheduled_End_Date = staffClassManagementScheduledEnd_(context, record);
     record.End_Date = endDate; record.Assignment_Status = 'ENDED'; record.End_Reason = reason;
     record.Ended_By = String(params.firebaseUid || 'SCHOOL_ADMIN'); record.Ended_At = now; record.Updated_At = now;
     staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
@@ -1006,7 +1006,7 @@ function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, 
         var reasonIndex = headers.indexOf('End_Reason'), endedByIndex = headers.indexOf('Ended_By');
         var endedAtIndex = headers.indexOf('Ended_At'), updatedAtIndex = headers.indexOf('Updated_At');
         var scheduledEndIndex = headers.indexOf('Scheduled_End_Date');
-        if (scheduledEndIndex >= 0 && !updated[scheduledEndIndex] && values[i][endIndex]) updated[scheduledEndIndex] = values[i][endIndex];
+        if (scheduledEndIndex >= 0 && !updated[scheduledEndIndex]) updated[scheduledEndIndex] = staffClassManagementScheduledEnd_(context, staffObject_(headers, values[i]));
         if (reasonIndex >= 0) updated[reasonIndex] = reason || ('Staff status changed to ' + nextStatus + '.');
         if (endedByIndex >= 0) updated[endedByIndex] = context.membership && context.membership.userId || '';
         if (endedAtIndex >= 0) updated[endedAtIndex] = now;
@@ -1028,4 +1028,18 @@ function staffRestoreClassManagementSnapshots_(spreadsheet, snapshots) {
   snapshots.forEach(function (snapshot) {
     sheet.getRange(snapshot.rowNumber,1,1,snapshot.values.length).setValues([snapshot.values]);
   });
+}
+
+
+/** Resolve the planned end date before a responsibility's effective end date is changed. */
+function staffClassManagementScheduledEnd_(context, record) {
+  if (record.Scheduled_End_Date) return String(record.Scheduled_End_Date);
+  if (record.End_Date) return String(record.End_Date);
+  var year = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId).find(function (item) {
+    return String(item.Academic_Year_ID) === String(record.Academic_Year_ID);
+  });
+  var term = record.Term_ID ? readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId).find(function (item) {
+    return String(item.Term_ID) === String(record.Term_ID);
+  }) : null;
+  return String((term && term.End_Date) || (year && year.End_Date) || '');
 }
