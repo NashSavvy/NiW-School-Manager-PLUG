@@ -674,7 +674,6 @@ function removeSchoolClassSubject_(params) {
           writeAcademicAudit_(context, 'DEACTIVATE_CLASS_SUBJECT', 'ACADEMICS', 'CLASS_SUBJECT', id,
             'Retained as inactive because ' + dependencies.length + ' historical teaching or assessment record(s) depend on this offering.');
         } catch (error) {
-          sheet.getRange(found.rowNumber, 1, found.headers.length, 1);
           sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
           throw error;
         }
