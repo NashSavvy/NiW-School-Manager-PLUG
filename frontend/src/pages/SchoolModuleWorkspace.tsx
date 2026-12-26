@@ -449,64 +449,82 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
 
 
-      <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Academic years</h2><p>Create each school year once. Date ranges cannot overlap.</p></div><span className="school-module-count">{data.academicYears.length} records</span></div>
-        <form className="academic-form-grid" onSubmit={(event) => {
-          event.preventDefault();
-          void (async () => {
-            const saved = await submit('/api/school-admin/academic-years', 'POST', { academicYear: yearForm }, 'Academic year created.');
-            if (saved) setYearForm({ name: '', startDate: '', endDate: '' });
-          })();
-        }}>
-          <label>Academic year<select required value={customYear ? "__custom__" : yearForm.name} onChange={(event) => { if (event.target.value === "__custom__") { setCustomYear(true); setYearForm({ ...yearForm, name: "" }); } else { setCustomYear(false); setYearForm({ ...yearForm, name: event.target.value }); } }}><option value="">Select year</option>{yearChoices.map((year) => <option key={year} value={year}>{year}</option>)}<option value="__custom__">Other / custom year</option></select>{customYear && <input required maxLength={40} placeholder="Enter academic year" value={yearForm.name} onChange={(event) => setYearForm({ ...yearForm, name: event.target.value })} />}</label>
-          <label>Start date<input required type="date" value={yearForm.startDate} onChange={(event) => setYearForm({ ...yearForm, startDate: event.target.value })} /></label>
-          <label>End date<input required type="date" min={yearForm.startDate || undefined} value={yearForm.endDate} onChange={(event) => setYearForm({ ...yearForm, endDate: event.target.value })} /></label>
-          <button className="button button--primary" type="submit" disabled={saving}>Add academic year</button>
-        </form>
-        <div className="school-module-table-wrap"><table className="school-module-table">
-          <thead><tr><th>Academic year</th><th>Start</th><th>End</th><th>Status</th><th>Current</th></tr></thead>
-          <tbody>{data.academicYears.length ? data.academicYears.map((item) => <tr key={item.Academic_Year_ID}><td>{item.Academic_Year_Name}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Academic_Year_Status}</td><td>{item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE' ? 'Yes' : 'No'}</td></tr>) : <tr><td colSpan={5}>No academic years configured yet.</td></tr>}</tbody>
-        </table></div>
-      </section>
+      <section className="school-panel academic-calendar-panel">
+        <div className="school-panel-heading">
+          <div>
+            <h2>Academic Calendar</h2>
+            <p>Manage academic years, terms and the current academic period together.</p>
+          </div>
+          <span className="school-module-count">{data.academicYears.length} years · {data.academicTerms.length} terms</span>
+        </div>
 
-      <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Academic terms</h2><p>Terms must fall within their academic year and cannot overlap.</p></div><span className="school-module-count">{data.academicTerms.length} records</span></div>
-        <form className="academic-form-grid" onSubmit={(event) => {
-          event.preventDefault();
-          void (async () => {
-            const saved = await submit('/api/school-admin/academic-terms', 'POST', { term: { ...termForm, order: Number(termForm.order) } }, 'Academic term created.');
-            if (saved) setTermForm((previous) => ({ ...previous, name: '', startDate: '', endDate: '' }));
-          })();
-        }}>
-          <label>Academic year<select required value={termForm.academicYearId} onChange={(event) => setTermForm({ ...termForm, academicYearId: event.target.value })}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
-          <label>Term name<select required value={customTerm ? "__custom__" : termForm.name} onChange={(event) => { const value = event.target.value; if (value === "__custom__") { setCustomTerm(true); setTermForm({ ...termForm, name: "" }); } else { setCustomTerm(false); setTermForm({ ...termForm, name: value, order: String(standardTerms.indexOf(value) + 1) }); } }}>{standardTerms.map((term) => <option key={term} value={term}>{term}</option>)}<option value="__custom__">Other / custom term</option></select>{customTerm && <input required maxLength={40} placeholder="Enter custom term" value={termForm.name} onChange={(event) => setTermForm({ ...termForm, name: event.target.value })} />}</label>
-          <label>Term order<input required type="number" min="1" max="20" value={termForm.order} onChange={(event) => setTermForm({ ...termForm, order: event.target.value })} /></label>
-          <label>Start date<input required type="date" value={termForm.startDate} onChange={(event) => setTermForm({ ...termForm, startDate: event.target.value })} /></label>
-          <label>End date<input required type="date" min={termForm.startDate || undefined} value={termForm.endDate} onChange={(event) => setTermForm({ ...termForm, endDate: event.target.value })} /></label>
-          <button className="button button--primary" type="submit" disabled={saving || !data.academicYears.length}>Add term</button>
-        </form>
-        <div className="school-module-table-wrap"><table className="school-module-table">
-          <thead><tr><th>Term</th><th>Academic year</th><th>Start</th><th>End</th><th>Status</th><th>Current</th></tr></thead>
-          <tbody>{data.academicTerms.length ? data.academicTerms.map((item) => <tr key={item.Term_ID}><td>{item.Term_Name}</td><td>{data.academicYears.find((year) => year.Academic_Year_ID === item.Academic_Year_ID)?.Academic_Year_Name || '—'}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Term_Status}</td><td>{item.Is_Current === true || String(item.Is_Current).toUpperCase() === 'TRUE' ? 'Yes' : 'No'}</td></tr>) : <tr><td colSpan={6}>No terms configured yet.</td></tr>}</tbody>
-        </table></div>
-      </section>
+        <div className="academic-calendar-management-grid">
+          <div className="academic-calendar-section">
+            <div className="academic-calendar-section-heading">
+              <div><h3>Academic Years</h3><p>Create and maintain the school's academic years.</p></div>
+            </div>
+            <form className="academic-form-grid" onSubmit={(event) => {
+              event.preventDefault();
+              void (async () => {
+                const saved = await submit('/api/school-admin/academic-years', 'POST', { academicYear: yearForm }, 'Academic year created.');
+                if (saved) setYearForm({ name: '', startDate: '', endDate: '' });
+              })();
+            }}>
+              <label>Academic year<select required value={customYear ? "__custom__" : yearForm.name} onChange={(event) => { if (event.target.value === "__custom__") { setCustomYear(true); setYearForm({ ...yearForm, name: "" }); } else { setCustomYear(false); setYearForm({ ...yearForm, name: event.target.value }); } }}><option value="">Select year</option>{yearChoices.map((year) => <option key={year} value={year}>{year}</option>)}<option value="__custom__">Other / custom year</option></select>{customYear && <input required maxLength={40} placeholder="Enter academic year" value={yearForm.name} onChange={(event) => setYearForm({ ...yearForm, name: event.target.value })} />}</label>
+              <label>Start date<input required type="date" value={yearForm.startDate} onChange={(event) => setYearForm({ ...yearForm, startDate: event.target.value })} /></label>
+              <label>End date<input required type="date" min={yearForm.startDate || undefined} value={yearForm.endDate} onChange={(event) => setYearForm({ ...yearForm, endDate: event.target.value })} /></label>
+              <button className="button button--primary" type="submit" disabled={saving}>Add academic year</button>
+            </form>
+            <div className="school-module-table-wrap"><table className="school-module-table">
+              <thead><tr><th>Academic year</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+              <tbody>{data.academicYears.length ? data.academicYears.map((item) => <tr key={item.Academic_Year_ID}><td>{item.Academic_Year_Name}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Academic_Year_Status}</td></tr>) : <tr><td colSpan={4}>No academic years configured yet.</td></tr>}</tbody>
+            </table></div>
+          </div>
 
-      <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Current academic period</h2><p>Choose the active year and one of its terms. Only one of each can be current.</p></div></div>
-        <form className="academic-form-grid" onSubmit={(event) => {
-          event.preventDefault();
-          void submit('/api/school-admin/academic-current', 'PATCH', currentForm, 'Current academic period updated.');
-        }}>
-          <label>Academic year<select required value={currentForm.academicYearId} onChange={(event) => {
-            const nextYear = event.target.value;
-            const firstTerm = data.academicTerms.find((item) =>
-              item.Academic_Year_ID === nextYear && item.Term_Status === 'ACTIVE'
-            );
-            setCurrentForm({ academicYearId: nextYear, termId: firstTerm?.Term_ID || '' });
-          }}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
-          <label>Current term<select required value={currentForm.termId} onChange={(event) => setCurrentForm({ ...currentForm, termId: event.target.value })}><option value="">Select term</option>{termsForSelectedYear.filter((item) => item.Term_Status === 'ACTIVE').map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
-          <button className="button button--primary" type="submit" disabled={saving || !selectedYear || !termsForSelectedYear.length}>Set current period</button>
-        </form>
+          <div className="academic-calendar-section">
+            <div className="academic-calendar-section-heading">
+              <div><h3>Academic Terms</h3><p>Terms must fall within their academic year and cannot overlap.</p></div>
+            </div>
+            <form className="academic-form-grid" onSubmit={(event) => {
+              event.preventDefault();
+              void (async () => {
+                const saved = await submit('/api/school-admin/academic-terms', 'POST', { term: { ...termForm, order: Number(termForm.order) } }, 'Academic term created.');
+                if (saved) setTermForm((previous) => ({ ...previous, name: '', startDate: '', endDate: '' }));
+              })();
+            }}>
+              <label>Academic year<select required value={termForm.academicYearId} onChange={(event) => setTermForm({ ...termForm, academicYearId: event.target.value })}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+              <label>Term name<select required value={customTerm ? "__custom__" : termForm.name} onChange={(event) => { const value = event.target.value; if (value === "__custom__") { setCustomTerm(true); setTermForm({ ...termForm, name: "" }); } else { setCustomTerm(false); setTermForm({ ...termForm, name: value, order: String(standardTerms.indexOf(value) + 1) }); } }}>{standardTerms.map((term) => <option key={term} value={term}>{term}</option>)}<option value="__custom__">Other / custom term</option></select>{customTerm && <input required maxLength={40} placeholder="Enter custom term" value={termForm.name} onChange={(event) => setTermForm({ ...termForm, name: event.target.value })} />}</label>
+              <label>Term order<input required type="number" min="1" max="20" value={termForm.order} onChange={(event) => setTermForm({ ...termForm, order: event.target.value })} /></label>
+              <label>Start date<input required type="date" value={termForm.startDate} onChange={(event) => setTermForm({ ...termForm, startDate: event.target.value })} /></label>
+              <label>End date<input required type="date" min={termForm.startDate || undefined} value={termForm.endDate} onChange={(event) => setTermForm({ ...termForm, endDate: event.target.value })} /></label>
+              <button className="button button--primary" type="submit" disabled={saving || !data.academicYears.length}>Add academic term</button>
+            </form>
+            <div className="school-module-table-wrap"><table className="school-module-table">
+              <thead><tr><th>Term</th><th>Academic year</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
+              <tbody>{data.academicTerms.length ? data.academicTerms.map((item) => <tr key={item.Term_ID}><td>{item.Term_Name}</td><td>{data.academicYears.find((year) => year.Academic_Year_ID === item.Academic_Year_ID)?.Academic_Year_Name || '—'}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Term_Status}</td></tr>) : <tr><td colSpan={5}>No terms configured yet.</td></tr>}</tbody>
+            </table></div>
+          </div>
+        </div>
+
+        <div className="academic-current-period">
+          <div className="academic-calendar-section-heading">
+            <div><h3>Current Academic Period</h3><p>Select the one academic year and term that the school is currently operating.</p></div>
+          </div>
+          <form className="academic-current-period-form" onSubmit={(event) => {
+            event.preventDefault();
+            void submit('/api/school-admin/academic-current', 'PATCH', currentForm, 'Current academic period updated.');
+          }}>
+            <label>Academic year<select required value={currentForm.academicYearId} onChange={(event) => {
+              const nextYear = event.target.value;
+              const firstTerm = data.academicTerms.find((item) =>
+                item.Academic_Year_ID === nextYear && item.Term_Status === 'ACTIVE'
+              );
+              setCurrentForm({ academicYearId: nextYear, termId: firstTerm?.Term_ID || '' });
+            }}><option value="">Select year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+            <label>Current term<select required value={currentForm.termId} onChange={(event) => setCurrentForm({ ...currentForm, termId: event.target.value })}><option value="">Select term</option>{termsForSelectedYear.filter((item) => item.Term_Status === 'ACTIVE').map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
+            <button className="button button--primary" type="submit" disabled={saving || !selectedYear || !termsForSelectedYear.length}>Set current academic period</button>
+          </form>
+        </div>
       </section>
 
       <section className="school-panel">
