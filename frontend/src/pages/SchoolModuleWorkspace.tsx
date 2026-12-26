@@ -183,19 +183,11 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     return () => window.clearTimeout(timeout);
   }, [feedback]);
   const [customTerm, setCustomTerm] = useState(false);
-  const [customClass, setCustomClass] = useState(false);
   const [customYear, setCustomYear] = useState(false);
-  const [customSection, setCustomSection] = useState(false);
   const [selectedClassGroups, setSelectedClassGroups] = useState<string[]>([]);
-  const [changingClassStatusId, setChangingClassStatusId] = useState('');
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
-  const [classForm, setClassForm] = useState({
-    code: 'BASIC-1', name: 'Basic 1', educationLevel: 'PRIMARY', gradeOrder: '1', section: '', capacity: ''
-  });
-  const [subjectForm, setSubjectForm] = useState({code:'',name:'',educationLevels:['PRIMARY'] as string[],category:'CORE',displayOrder:'1'});
-  const [editingSubjectId, setEditingSubjectId] = useState('');
   const [classOfferingForm, setClassOfferingForm] = useState({classId:'',academicYearId:'',subjectIds:[] as string[],isCompulsory:true});
   const levels = [
     { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
@@ -206,7 +198,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     { value: 'SHS', label: 'Senior High School (SHS)', classes: ['SHS 1', 'SHS 2', 'SHS 3'] },
     { value: 'OTHER', label: 'Other / Custom', classes: [] }
   ];
-  const selectedLevel = levels.find((level) => level.value === classForm.educationLevel) || levels[3];
   const standardTerms = ['First Term', 'Second Term', 'Third Term'];
   const yearChoices = Array.from({length: 5}, (_, index) => { const y = new Date().getFullYear() - 1 + index; return y + '/' + (y + 1); });
   const classCode = (name: string) => name.trim().toUpperCase().replace(/[^A-Z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 30);
@@ -367,29 +358,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     }
   }
 
-  async function changeClassStatus(classId: string, className: string, currentStatus: string) {
-    const nextStatus = currentStatus.toUpperCase() === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE';
-    const action = nextStatus === 'INACTIVE' ? 'archive' : 'reactivate';
-    if (!window.confirm((nextStatus === 'INACTIVE' ? 'Archive ' : 'Reactivate ') + className + '? Historical class, learner, assessment and allocation references will be retained.')) return;
-    setSaving(true);
-    setChangingClassStatusId(classId);
-    setOperation((nextStatus === 'INACTIVE' ? 'Archiving ' : 'Reactivating ') + className);
-    setFeedback({ status: 'processing', title: (nextStatus === 'INACTIVE' ? 'Archiving ' : 'Reactivating ') + className, message: 'Validating dependent records and updating class status…' });
-    try {
-      await academicRequest('/api/school-admin/class-status', 'PATCH', { classId, status: nextStatus });
-      const verified = await refresh();
-      if (!verified) throw new Error('The class status was updated, but the workspace refresh failed. Refresh and verify the class list.');
-      setFeedback({ status: 'success', title: 'Successfully completed', message: className + ' was ' + action + 'd and the updated class list is confirmed.' });
-    } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'The class status could not be updated.';
-      setFeedback({ status: 'error', title: 'Class status not changed', message });
-    } finally {
-      setSaving(false);
-      setChangingClassStatusId('');
-      setOperation('');
-    }
-  }
-
   async function addSelectedClassGroups() {
     const selected = classGroups.filter((group) => selectedClassGroups.includes(group.id) && !group.inactive);
     const standardByCode = new Map<string, { code: string; name: string; educationLevel: string; gradeOrder: number; section: string; capacity: string }>();
@@ -527,36 +495,46 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </div>
       </section>
 
-      <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Subject catalogue</h2><p>Configure approved subjects and their applicable education levels. Existing subject IDs and class offerings are preserved when a subject is updated.</p></div><span className="school-module-count">{data.subjects.length} records</span></div>
-        <form className="academic-form-grid" onSubmit={(event) => {
-          event.preventDefault();
-          void (async () => {
-            const editing = Boolean(editingSubjectId);
-            const saved = await submit(
-              editing ? '/api/school-admin/subject' : '/api/school-admin/subjects',
-              editing ? 'PATCH' : 'POST',
-              editing
-                ? { subjectId: editingSubjectId, subject: { ...subjectForm, displayOrder: Number(subjectForm.displayOrder || 1) } }
-                : { subject: { ...subjectForm, displayOrder: Number(subjectForm.displayOrder || 1) } },
-              editing ? 'Subject updated.' : 'Subject created.'
-            );
-            if(saved) {
-              setSubjectForm({code:'',name:'',educationLevels:['PRIMARY'],category:'CORE',displayOrder:String(data.subjects.length+2)});
-              setEditingSubjectId('');
-            }
-          })();
-        }}>
-          <label>Subject name<input required maxLength={100} value={subjectForm.name} onChange={event=>setSubjectForm({...subjectForm,name:event.target.value})} placeholder="e.g. Science"/></label>
-          <label>Subject code<input required maxLength={30} value={subjectForm.code} onChange={event=>setSubjectForm({...subjectForm,code:event.target.value.toUpperCase()})} placeholder="e.g. SCI"/></label>
-          <fieldset className="academic-level-options"><legend>Applicable education levels *</legend><div className="academic-level-options__grid">{[{value:'CRECHE',label:'Creche'},{value:'NURSERY',label:'Nursery'},{value:'KINDERGARTEN',label:'Kindergarten (KG)'},{value:'PRIMARY',label:'Primary / Basic'},{value:'JHS',label:'JHS'},{value:'GENERAL',label:'All levels'}].map(level=><label key={level.value}><input type="checkbox" checked={subjectForm.educationLevels.includes(level.value)} onChange={event=>setSubjectForm(previous=>({...previous,educationLevels:event.target.checked?(level.value==='GENERAL'?['GENERAL']:[...previous.educationLevels.filter(value=>value!=='GENERAL'),level.value]):previous.educationLevels.filter(value=>value!==level.value)}))}/>{level.label}</label>)}</div><small>Select every level that follows this subject curriculum. Preschool subjects can be shared across Creche, Nursery and KG.</small></fieldset>
-          <label>Subject category<select required value={subjectForm.category} onChange={event=>setSubjectForm({...subjectForm,category:event.target.value})}><option value="CORE">Core</option><option value="ELECTIVE">Elective</option><option value="CO_CURRICULAR">Co-curricular</option><option value="OTHER">Other</option></select></label>
-          <label>Display order<input type="number" min="1" max="999" value={subjectForm.displayOrder} onChange={event=>setSubjectForm({...subjectForm,displayOrder:event.target.value})}/></label>
-          <div className="academic-allocation-actions"><button className="button button--primary" type="submit" disabled={saving||subjectForm.educationLevels.length===0}>{saving?'Saving…':editingSubjectId?'Save subject changes':'Add subject'}</button>{editingSubjectId&&<button className="button button--outline" type="button" disabled={saving} onClick={()=>{setEditingSubjectId('');setSubjectForm({code:'',name:'',educationLevels:['PRIMARY'],category:'CORE',displayOrder:String(data.subjects.length+2)});}}>Cancel edit</button>}</div>
-        </form>
-        <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Subject</th><th>Code</th><th>Applicable education levels</th><th>Category</th><th>Status</th><th>Action</th></tr></thead><tbody>
-          {data.subjects.length?data.subjects.map(item=><tr key={item.Subject_ID}><td>{item.Subject_Name}</td><td>{item.Subject_Code}</td><td>{String(item.Applicable_Education_Levels||item.Education_Level||'').split(/[;,|]/).map(level=>({CRECHE:'Creche',NURSERY:'Nursery',KINDERGARTEN:'Kindergarten (KG)',PRIMARY:'Primary / Basic',JHS:'JHS',GENERAL:'All levels'} as Record<string,string>)[level.trim().toUpperCase()]||level.trim()).filter(Boolean).join(', ')}</td><td>{item.Subject_Category}</td><td>{item.Subject_Status}</td><td><div className="academic-inline-actions"><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>{setEditingSubjectId(item.Subject_ID);setSubjectForm({code:item.Subject_Code,name:item.Subject_Name,educationLevels:String(item.Applicable_Education_Levels||item.Education_Level||'GENERAL').split(/[;,|]/).map(value=>value.trim().toUpperCase()).filter(Boolean),category:item.Subject_Category,displayOrder:String(item.Display_Order||1)});}}>Edit</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>void submit('/api/school-admin/subject-status','PATCH',{subjectId:item.Subject_ID,status:item.Subject_Status==='ACTIVE'?'INACTIVE':'ACTIVE'},item.Subject_Status==='ACTIVE'?'Subject deactivated.':'Subject reactivated.')}>{item.Subject_Status==='ACTIVE'?'Deactivate':'Reactivate'}</button></div></td></tr>):<tr><td colSpan={6}>No subjects configured yet.</td></tr>}
-        </tbody></table></div>
+      <section className="school-panel academic-school-classes">
+        <div className="school-panel-heading">
+          <div>
+            <h2>School Classes</h2>
+            <p>Select the standard class groups the school operates. Existing classes are retained and overlapping selections never create duplicates.</p>
+          </div>
+          <span className="school-module-count">{data.classes.length} classes</span>
+        </div>
+        <div className="academic-bulk-action academic-group-picker">
+          <div>
+            <strong>Select class groups</strong>
+            <small>Choose one or more groups, then add the missing classes to the school register.</small>
+          </div>
+          <div className="academic-group-options">
+            {classGroups.map((group) => (
+              <label key={group.id} className={'academic-group-option' + (group.inactive ? ' is-inactive' : '')}>
+                <input
+                  type="checkbox"
+                  checked={selectedClassGroups.includes(group.id)}
+                  disabled={saving || Boolean(group.inactive)}
+                  onChange={(event) => setSelectedClassGroups((current) =>
+                    event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id)
+                  )}
+                />
+                <span>
+                  <strong>{group.label}{group.inactive ? ' — Coming later' : ''}</strong>
+                  <small>{group.description}</small>
+                </span>
+              </label>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="button button--primary"
+            disabled={saving || selectedClassGroups.length === 0}
+            onClick={() => void addSelectedClassGroups()}
+          >
+            {saving && bulkProgress !== null ? 'Adding… ' + bulkCompleted + '/' + bulkTotal : 'Add selected groups'}
+          </button>
+        </div>
       </section>
 
       <section className="school-panel">
@@ -587,29 +565,6 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </tbody></table></div>
       </section>
 
-      <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>School classes</h2><p>Create class groups for learner placement and academic operations.</p></div><span className="school-module-count">{data.classes.length} records</span></div>
-        <div className="academic-bulk-action academic-group-picker"><div><strong>Select class groups to add</strong><small>Choose one or more standard groups. Existing classes are retained and duplicates are skipped.</small></div><div className="academic-group-options">{classGroups.map((group) => <label key={group.id} className={'academic-group-option' + (group.inactive ? ' is-inactive' : '')}><input type="checkbox" checked={selectedClassGroups.includes(group.id)} disabled={saving || Boolean(group.inactive)} onChange={(event) => setSelectedClassGroups((current) => event.target.checked ? [...current, group.id] : current.filter((id) => id !== group.id))} /><span><strong>{group.label}{group.inactive ? ' — Coming later' : ''}</strong><small>{group.description}</small></span></label>)}</div><button type="button" className="button button--outline" disabled={saving || selectedClassGroups.length === 0} onClick={() => void addSelectedClassGroups()}>{saving && bulkProgress !== null ? 'Adding… ' + bulkCompleted + '/' + bulkTotal : 'Add selected groups'}</button></div>
-        <form className="academic-form-grid" onSubmit={(event) => {
-          event.preventDefault();
-          void (async () => {
-            const saved = await submit('/api/school-admin/classes', 'POST', { schoolClass: { ...classForm, gradeOrder: classForm.gradeOrder === '' ? '' : Number(classForm.gradeOrder), capacity: classForm.capacity === '' ? '' : Number(classForm.capacity) } }, 'Class created.');
-            if (saved) setClassForm({ code: '', name: '', educationLevel: 'PRIMARY', gradeOrder: '', section: '', capacity: '' });
-          })();
-        }}>
-          <label>Education level<select value={classForm.educationLevel} onChange={(event) => { const level = event.target.value; const option = levels.find((item) => item.value === level)!; setCustomClass(false); setClassForm({ ...classForm, educationLevel: level, name: option.classes[0] || "", code: option.classes[0] ? classCode(option.classes[0]) : "", gradeOrder: option.classes.length ? String((levels.findIndex((item) => item.value === level) * 10) + 1) : "" }); }}>{levels.map((level) => <option key={level.value} value={level.value} disabled={level.value === 'SHS'}>{level.label}{level.value === 'SHS' ? ' — Coming later' : ''}</option>)}</select></label>
-          <label>Class name<select value={customClass ? "__custom__" : classForm.name} onChange={(event) => { if (event.target.value === "__custom__") { setCustomClass(true); setClassForm({ ...classForm, name: "", code: "" }); } else { setCustomClass(false); const name = event.target.value; const index = selectedLevel.classes.indexOf(name); setClassForm({ ...classForm, name, code: classCode(name), gradeOrder: String((levels.findIndex((item) => item.value === classForm.educationLevel) * 10) + index + 1) }); } }}>{selectedLevel.classes.map((name) => <option key={name} value={name}>{name}</option>)}<option value="__custom__">Custom class name…</option></select>{customClass && <input required maxLength={60} placeholder="Enter custom class" value={classForm.name} onChange={(event) => setClassForm({ ...classForm, name: event.target.value, code: classCode(event.target.value) })} />}</label>
-          <label>Class code<input required maxLength={30} value={classForm.code} onChange={(event) => setClassForm({ ...classForm, code: event.target.value.toUpperCase() })} /></label>
-          <label>Grade order<input type="number" min="0" max="100" value={classForm.gradeOrder} onChange={(event) => setClassForm({ ...classForm, gradeOrder: event.target.value })} /></label>
-          <label>Section (optional)<select value={customSection ? "__custom__" : classForm.section} onChange={(event) => { if (event.target.value === "__custom__") { setCustomSection(true); setClassForm({ ...classForm, section: "" }); } else { setCustomSection(false); setClassForm({ ...classForm, section: event.target.value }); } }}><option value="">No section</option>{["A", "B", "C", "D", "E", "F"].map((section) => <option key={section} value={section}>{section}</option>)}<option value="__custom__">Custom section…</option></select>{customSection && <input maxLength={30} placeholder="Enter custom section" value={classForm.section} onChange={(event) => setClassForm({ ...classForm, section: event.target.value })} />}</label>
-          <label>Capacity (optional)<input type="number" min="1" max="10000" value={classForm.capacity} onChange={(event) => setClassForm({ ...classForm, capacity: event.target.value })} /></label>
-          <button className="button button--primary" type="submit" disabled={saving}>Add class</button>
-        </form>
-        <div className="school-module-table-wrap"><table className="school-module-table">
-          <thead><tr><th>Class</th><th>Code</th><th>Education level</th><th>Section</th><th>Capacity</th><th>Status</th></tr></thead>
-          <tbody>{data.classes.length ? data.classes.map((item) => { return <tr key={item.Class_ID}><td>{item.Class_Name}</td><td>{item.Class_Code}</td><td>{item.Education_Level}</td><td>{item.Section || '—'}</td><td>{item.Capacity || '—'}</td><td><span className="academic-class-status">{item.Class_Status}</span><button type="button" className="button button--outline button--small" title={(item.Class_Status==='ACTIVE'?'Archive ':'Reactivate ')+item.Class_Name} disabled={saving} onClick={() => void changeClassStatus(item.Class_ID, item.Class_Name, item.Class_Status)}>{changingClassStatusId === item.Class_ID ? 'Saving…' : item.Class_Status==='ACTIVE'?'Archive':'Reactivate'}</button></td></tr>; }) : <tr><td colSpan={6}>No classes have been configured yet.</td></tr>}</tbody>
-        </table></div>
-      </section>
       {feedback && (
         <div className={'academic-operation-float is-' + feedback.status} role={feedback.status === 'error' ? 'alert' : 'status'} aria-live="polite">
           {feedback.status === 'processing' ? <span className="school-loading-spinner" aria-hidden="true" /> : <span className="academic-operation-icon" aria-hidden="true">{feedback.status === 'success' ? '✓' : '!'}</span>}
