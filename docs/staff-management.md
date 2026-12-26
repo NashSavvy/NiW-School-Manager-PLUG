@@ -22,7 +22,7 @@ Staff Management is the school-scoped staff master, employment register, Class M
 - A staff member may manage one class and independently teach subjects in the same or other classes.
 - Manage/reassign creates a replacement record and retains the previous record with its end date, reason and supersession link.
 - Ending a responsibility retains the row and records End_Reason, Ended_By and Ended_At.
-- Leave and suspension pause active class-management duties. Deactivation ends them. Restoration checks for a new overlapping manager; conflicts remain suspended for administrator resolution.
+- Leave and suspension pause active class-management duties. Inactive and Former Staff statuses end them. Restoration from leave/suspension checks for a new overlapping manager; conflicts remain suspended for administrator resolution.
 - Staff Register shows only current, active class-management responsibilities.
 
 ## Teaching Allocations
@@ -77,7 +77,7 @@ The school must ensure these subject records are present and actively offered to
 - Backend validation checks active staff, class, year, term, school ownership, dates, subject offerings and assignment conflicts.
 - Draft save, confirmation, ending and Class Management mutations run under a script lock and are audited.
 - Legacy migration is additive and idempotent; it does not delete or modify original `Teacher_Assignments` rows.
-- ON_LEAVE and SUSPENDED pause active responsibilities; INACTIVE ends them. Restoration checks period validity and conflicts.
+- ON_LEAVE and SUSPENDED pause active responsibilities; INACTIVE and FORMER end them. Former Staff records receive an employment end date when one is not already recorded. Restoration from leave/suspension checks period validity and conflicts; ended permissions are never automatically revived.
 - Staff records and historical assignments are retained. No destructive staff cleanup is part of this workflow.
 - Staff login provisioning is deferred. This phase does not create teacher accounts, credentials or teacher sessions.
 
