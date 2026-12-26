@@ -738,6 +738,7 @@ function assertTeacherAssignmentAccess_(context, params) {
 function endSchoolStaffAssignment_(params) {
   var id = staffText_(params.assignmentId, 100, 'Select a valid assignment.');
   var endDate = staffDate_(params.endDate || new Date().toISOString().slice(0, 10), 'Enter a valid assignment end date.');
+  var reason = staffText_(params.reason, 300, 'Provide a reason for ending this teaching permission.');
   var context = getSchoolAcademicContext_(params);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -746,11 +747,22 @@ function endSchoolStaffAssignment_(params) {
     if (!found) throw apiError_('STAFF_ASSIGNMENT_NOT_FOUND', 'The assignment could not be found.');
     var before = found.values.slice(), record = staffObject_(found.headers, before);
     if (['ACTIVE','SUSPENDED'].indexOf(String(record.Assignment_Status).toUpperCase()) < 0) throw apiError_('STAFF_ASSIGNMENT_NOT_ACTIVE', 'This assignment is not active or suspended.');
-    if (record.Start_Date && endDate < String(record.Start_Date)) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The assignment end date cannot be before its start date.');
-    record.End_Date = endDate; record.Assignment_Status = 'ENDED';
+    if (!endDate || (record.Start_Date && endDate < String(record.Start_Date))) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The assignment end date cannot be before its start date.');
+    var now = new Date().toISOString();
+    if (!record.Scheduled_End_Date) record.Scheduled_End_Date = staffClassManagementScheduledEnd_(context, record);
+    record.End_Date = endDate;
+    record.Assignment_Status = 'ENDED';
+    record.End_Reason = reason;
+    record.Ended_By = String(context.membership.userId || params.firebaseUid || 'SCHOOL_ADMIN');
+    record.Ended_At = now;
     staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
-    try { writeAcademicAudit_(context, 'END_STAFF_ASSIGNMENT', 'STAFF', 'STAFF_ASSIGNMENT', id, 'Ended teaching assignment ' + id + '.'); }
-    catch (error) { sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]); throw error; }
+    try {
+      writeAcademicAudit_(context, 'END_STAFF_ASSIGNMENT', 'STAFF', 'STAFF_ASSIGNMENT', id,
+        'Ended teaching permission. Reason: ' + reason);
+    } catch (error) {
+      staffWriteRecord_(sheet, found.rowNumber, found.headers, staffObject_(found.headers, before));
+      throw error;
+    }
     return record;
   } finally { lock.releaseLock(); }
 }
