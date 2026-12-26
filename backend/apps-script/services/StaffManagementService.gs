@@ -46,10 +46,16 @@ function getSchoolStaffWorkspace_(params) {
   var currentDate = new Date().toISOString().slice(0, 10);
   staff = staff.map(function (x) {
     x.Class_Manager_Classes = classManagementAssignments.filter(function (a) {
+      var year = yearMap[String(a.Academic_Year_ID)] || {};
+      var term = a.Term_ID ? (termMap[String(a.Term_ID)] || {}) : null;
+      var start = String(a.Start_Date || (term && term.Start_Date) || year.Start_Date || '');
+      var end = String(a.End_Date || (term && term.End_Date) || year.End_Date || '');
       return String(a.Staff_ID) === String(x.Staff_ID) &&
+        String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
         String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
-        (!a.Start_Date || String(a.Start_Date) <= currentDate) &&
-        (!a.End_Date || String(a.End_Date) >= currentDate);
+        String(year.Academic_Year_Status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
+        (!term || String(term.Term_Status || 'ACTIVE').toUpperCase() === 'ACTIVE') &&
+        (!start || start <= currentDate) && (!end || end >= currentDate);
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
 
     x.Assigned_Classes = assignments.filter(function (a) {
