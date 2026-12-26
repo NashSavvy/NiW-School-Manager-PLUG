@@ -1509,3 +1509,23 @@
     grid-template-columns: 1fr;
   }
 }
+
+.academic-overview-inactive-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border, #dbe2da);
+}
+.academic-overview-inactive-list > strong {
+  color: var(--text-secondary, #69736d);
+  font-size: 9px;
+}
+.academic-overview-inactive-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text-primary, #18231c);
+  font-size: 10px;
+}
