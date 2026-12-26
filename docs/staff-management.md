@@ -69,7 +69,7 @@ The school must ensure these subject records are present and actively offered to
 
 ## Workbook schema
 
-Schema v1.4.6 adds `Ended_By`, `Ended_At`, `Supersedes_Assignment_ID` and `Superseded_By` to `Class_Management_Assignments`. The migration appends missing headers without reordering existing fields, deleting tabs or modifying historical rows.
+Schema v1.4.6 adds `Ended_By`, `Ended_At`, `Supersedes_Assignment_ID`, `Superseded_By` and `Scheduled_End_Date` to `Class_Management_Assignments`. The scheduled end date preserves the originally planned period when a responsibility is ended early or replaced. The migration appends missing headers without reordering existing fields, deleting tabs or modifying historical rows.
 
 ## API actions
 
