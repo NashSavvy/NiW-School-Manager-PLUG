@@ -280,7 +280,8 @@ function createSchoolStaffAssignments_(params) {
         }
         var offered = offerings.some(function (x) {
           return String(x.Class_ID) === classId && String(x.Subject_ID) === subjectId &&
-            String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE';
+            String(x.Academic_Year_ID) === yearId && String(x.Status).toUpperCase() === 'ACTIVE' &&
+            (!termId ? !String(x.Term_ID || '') : (!String(x.Term_ID || '') || String(x.Term_ID) === termId));
         });
         if (!offered) throw apiError_('SUBJECT_NOT_OFFERED', 'Allocation ' + rowNumber + ': this subject is not offered to the selected class for this academic year. Configure it in Academics first.');
       }
