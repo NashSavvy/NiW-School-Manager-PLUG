@@ -47,6 +47,7 @@ function doGet() {
       'updateSchoolSubjectStatus',
       'createSchoolClassSubject',
       'updateSchoolClassSubjectStatus',
+      'removeSchoolClassSubject',
       'revokeSchoolAdminInvitation',
       'getSchoolLearnerWorkspace',
       'createSchoolLearner',
@@ -161,6 +162,9 @@ function doPost(event) {
           break;
         case 'updateSchoolClassSubjectStatus':
           data = updateSchoolClassSubjectStatus_(params);
+          break;
+        case 'removeSchoolClassSubject':
+          data = removeSchoolClassSubject_(params);
           break;
         case 'revokeSchoolAdminInvitation':
           data = revokeSchoolAdminInvitation_(params);
