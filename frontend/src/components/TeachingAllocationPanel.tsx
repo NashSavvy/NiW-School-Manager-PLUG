@@ -37,7 +37,7 @@ function itemKey(item:{Class_ID:string;Subject_ID:string;Assignment_Type:string;
   return [item.Class_ID,item.Subject_ID,item.Assignment_Type,item.Academic_Year_ID,item.Term_ID,item.Start_Date,item.End_Date,item.Shared_Group_ID].join('|');
 }
 
-export default function TeachingAllocationPanel({initialStaffId=''}:{initialStaffId?:string}){
+export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{initialStaffId?:string;onRefresh?:()=>void}){
   const [data,setData]=useState<Workspace>({staff:[],classes:[],subjects:[],academicYears:[],academicTerms:[],classSubjects:[],assignments:[],classManagementAssignments:[]});
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
@@ -179,6 +179,7 @@ export default function TeachingAllocationPanel({initialStaffId=''}:{initialStaf
       const result=await teachingApi('/api/school-admin/teaching-draft-confirm','POST',{draftId:draft.Draft_ID,expectedVersion:draft.Draft_Version}) as {createdCount:number};
       setDraft(null);setDraftItems([]);
       await refreshWorkspace();
+      onRefresh?.();
       setFeedback({kind:'success',message:'Confirmed successfully. '+result.createdCount+' teaching allocation(s) are now active.'});
     }catch(error){setFeedback({kind:'error',message:error instanceof Error?error.message:'The teaching allocation batch could not be confirmed. No partial allocation should be activated.'});}
     finally{setSaving(false);}
