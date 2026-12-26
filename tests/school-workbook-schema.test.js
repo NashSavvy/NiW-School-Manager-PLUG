@@ -282,3 +282,21 @@ test('schema 1.4.6 appends class-management audit and scheduled-end fields witho
   assert.deepEqual(appended,['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date']);
   assert.deepEqual(existing,contract.tabs.Class_Management_Assignments.headers.slice(0,existing.length));
 });
+
+
+test('schema 1.4.7 appends teaching lifecycle fields and provisions persistent draft ledgers',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(schemaSource).runInContext(context);
+  const appendedFields=['End_Reason','Ended_By','Ended_At','Scheduled_End_Date'];
+  const existing=contract.tabs.Teacher_Assignments.headers.filter(field=>!appendedFields.includes(field));
+  let appended=[];
+  const sheet={getLastColumn:()=>existing.length,getRange:()=>({getDisplayValues:()=>[existing],setValues:rows=>{appended=rows[0];}}),setFrozenRows:()=>{}};
+  context.ensureWorkbookHeaderRow_(sheet,contract.tabs.Teacher_Assignments.headers);
+  assert.deepEqual(appended,appendedFields);
+  const tabs=vm.runInContext('NIW_SCHOOL_WORKBOOK_TABS_',context);
+  assert.ok(tabs.Teacher_Assignment_Drafts.includes('Draft_Version'));
+  assert.ok(tabs.Teacher_Assignment_Draft_Items.includes('Confirmed_Assignment_ID'));
+  assert.deepEqual(Array.from(tabs.Teacher_Assignment_Drafts),contract.tabs.Teacher_Assignment_Drafts.headers);
+  assert.deepEqual(Array.from(tabs.Teacher_Assignment_Draft_Items),contract.tabs.Teacher_Assignment_Draft_Items.headers);
+});
