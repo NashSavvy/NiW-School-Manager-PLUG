@@ -671,7 +671,8 @@ function staffMigrateLegacyClassManagementAssignments_(context) {
       Created_At: record.Created_At || now,
       Updated_At: now,
       End_Reason: '',
-      Legacy_Assignment_ID: record.Assignment_ID
+      Legacy_Assignment_ID: record.Assignment_ID,
+      Scheduled_End_Date: record.End_Date || ''
     });
     migratedLegacyIds[String(record.Assignment_ID)] = true;
     migrated++;
@@ -828,6 +829,7 @@ function replaceSchoolClassManagementAssignment_(params) {
       return String(record.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, record, context);
     })) throw apiError_('CLASS_MANAGER_CONFLICT', 'The replacement conflicts with another active class manager.');
     var now = new Date().toISOString();
+    if (!original.Scheduled_End_Date) original.Scheduled_End_Date = original.End_Date || '';
     original.End_Date = originalEnd;
     original.Assignment_Status = 'ENDED';
     original.End_Reason = reason;
@@ -866,6 +868,7 @@ function endSchoolClassManagementAssignment_(params) {
     if (['ACTIVE','SUSPENDED'].indexOf(String(record.Assignment_Status).toUpperCase()) < 0) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'This responsibility is no longer active or suspended.');
     if (!endDate || (record.Start_Date && endDate < String(record.Start_Date))) throw apiError_('INVALID_ASSIGNMENT_DATES', 'The end date cannot be before the responsibility start date.');
     var now = new Date().toISOString();
+    if (!record.Scheduled_End_Date) record.Scheduled_End_Date = record.End_Date || '';
     record.End_Date = endDate; record.Assignment_Status = 'ENDED'; record.End_Reason = reason;
     record.Ended_By = String(params.firebaseUid || 'SCHOOL_ADMIN'); record.Ended_At = now; record.Updated_At = now;
     staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
@@ -917,7 +920,7 @@ function staffPrepareClassManagementAssignment_(context, params, original) {
     Management_Assignment_ID: academicId_('CMA'), School_ID: context.schoolId, Staff_ID: staffId,
     Class_ID: classId, Academic_Year_ID: yearId, Term_ID: termId, Start_Date: startDate, End_Date: endDate,
     Assignment_Status: 'ACTIVE', Assigned_By: String(params.firebaseUid || 'SCHOOL_ADMIN'),
-    Created_At: new Date().toISOString(), Updated_At: new Date().toISOString(), End_Reason: '',
+    Created_At: new Date().toISOString(), Updated_At: new Date().toISOString(), End_Reason: '', Scheduled_End_Date: endDate,
     Ended_By: '', Ended_At: '', Legacy_Assignment_ID: '', Supersedes_Assignment_ID: '', Superseded_By: '',
     Staff_Name: staff.Full_Name, Class_Name: schoolClass.Class_Name
   };
@@ -1002,6 +1005,8 @@ function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, 
       if (next === 'ENDED') {
         var reasonIndex = headers.indexOf('End_Reason'), endedByIndex = headers.indexOf('Ended_By');
         var endedAtIndex = headers.indexOf('Ended_At'), updatedAtIndex = headers.indexOf('Updated_At');
+        var scheduledEndIndex = headers.indexOf('Scheduled_End_Date');
+        if (scheduledEndIndex >= 0 && !updated[scheduledEndIndex] && values[i][endIndex]) updated[scheduledEndIndex] = values[i][endIndex];
         if (reasonIndex >= 0) updated[reasonIndex] = reason || ('Staff status changed to ' + nextStatus + '.');
         if (endedByIndex >= 0) updated[endedByIndex] = context.membership && context.membership.userId || '';
         if (endedAtIndex >= 0) updated[endedAtIndex] = now;
