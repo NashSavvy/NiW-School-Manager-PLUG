@@ -88,10 +88,10 @@ test('staff workbook supports permanent staff profiles, status history and teach
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
-  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','class-subject-delete','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
   assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
   assert.doesNotMatch(api, /staff-delete|deleteSchoolStaff|getSchoolStaffAccountLink/, 'Staff Management must not expose destructive staff deletion');
-  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus']) assert.ok(api.includes(action),action+' action must be routed');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus','removeSchoolClassSubject']) assert.ok(api.includes(action),action+' action must be routed');
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
 });
@@ -189,6 +189,21 @@ test('class-subject offering API passes optional term scope to the authenticated
   assert.match(academics,/!viewTermId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === viewTermId\)/);
   assert.match(service,/String\(x\.Term_ID \|\| ''\) === termId/);
   assert.match(service,/overlapping academic period/);
+});
+
+test('class-subject removal route is authenticated and dependency-aware', () => {
+  const api = fs.readFileSync(path.join(root, 'api/school-admin/[action].js'), 'utf8');
+  const code = fs.readFileSync(path.join(root, 'backend/apps-script/Code.gs'), 'utf8');
+  const service = fs.readFileSync(path.join(root, 'backend/apps-script/services/AcademicSetupService.gs'), 'utf8');
+  assert.match(api,/'class-subject-delete':\s*\{\s*method:\s*'DELETE'/);
+  assert.match(api,/scriptAction:\s*'removeSchoolClassSubject'/);
+  assert.match(code,/case 'removeSchoolClassSubject'/);
+  assert.match(service,/function removeSchoolClassSubject_\(params\)/);
+  assert.match(service,/Assessment_Schemes/);
+  assert.match(service,/Assessment_Entries/);
+  assert.match(service,/Grading_Scales/);
+  assert.match(service,/OFFERING_HAS_ASSIGNMENTS/);
+  assert.match(service,/DELETE_CLASS_SUBJECT_OFFERING/);
 });
 
 test('legacy Teacher_ID references resolve to their permanent Staff record for display',()=>{
