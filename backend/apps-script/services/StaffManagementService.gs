@@ -52,15 +52,18 @@ function getSchoolStaffWorkspace_(params) {
       var end = String(a.End_Date || (term && term.End_Date) || year.End_Date || '');
       var validYear = Boolean(year.Academic_Year_ID) && String(year.Academic_Year_Status).toUpperCase() === 'ACTIVE';
       var validTerm = !a.Term_ID || (Boolean(term && term.Term_ID) && String(term.Term_Status).toUpperCase() === 'ACTIVE');
+      var managedClass = classMap[String(a.Class_ID)];
       return String(a.Staff_ID) === String(x.Staff_ID) &&
         String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
         String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
+        Boolean(managedClass) && String(managedClass.Class_Status).toUpperCase() === 'ACTIVE' &&
         validYear && validTerm &&
         (!start || start <= currentDate) && (!end || end >= currentDate);
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
 
     x.Assigned_Classes = assignments.filter(function (a) {
       return String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
+        ['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(String(a.Assignment_Type).toUpperCase()) >= 0 &&
         String(a.Assignment_Status).toUpperCase() === 'ACTIVE';
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
     return x;
