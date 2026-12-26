@@ -152,7 +152,8 @@ test('class-centred subject offerings support bulk activation and safe reactivat
   assert.match(academics,/Save Subjects/);
   assert.match(academics,/Academic term<select/);
   assert.match(academics,/value="ALL">All Terms/);
-  assert.match(academics,/repeat\(4, minmax\(0, 1fr\)\)/);
+  const styles = fs.readFileSync(path.join(root,'frontend/src/styles/school-workspace.css'),'utf8');
+  assert.match(styles,/repeat\(4, minmax\(0, 1fr\)\)/);
   assert.match(academics,/Previously deactivated offerings can be reactivated/);
   assert.match(academics,/class-subject-status/);
   assert.match(service,/REACTIVATE_CLASS_SUBJECT/);
