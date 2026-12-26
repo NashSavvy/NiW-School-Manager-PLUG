@@ -839,7 +839,7 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
         var endedAtIndex = headers.indexOf('Ended_At');
         if (scheduledEndIndex >= 0 && !updated[scheduledEndIndex]) updated[scheduledEndIndex] = staffClassManagementScheduledEnd_(context, recordBeforeEnd);
         if (reasonIndex >= 0) updated[reasonIndex] = reason || 'Staff status changed to INACTIVE.';
-        if (endedByIndex >= 0) updated[endedByIndex] = String(context.membership.userId || 'SCHOOL_ADMIN');
+        if (endedByIndex >= 0) updated[endedByIndex] = String((context.membership && context.membership.userId) || 'SCHOOL_ADMIN');
         if (endedAtIndex >= 0) updated[endedAtIndex] = new Date().toISOString();
       }
       sheet.getRange(i + 1, 1, 1, headers.length).setValues([updated]);
