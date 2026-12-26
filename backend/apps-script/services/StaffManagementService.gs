@@ -553,6 +553,12 @@ function staffAdjustAssignmentsForStatus_(context, staffId, previousStatus, next
   try {
     for (var i = 1; i < values.length; i++) {
       if (String(values[i][schoolIndex] || '') !== context.schoolId || String(values[i][teacherIndex] || '') !== staffId) continue;
+      var typeIndex = headers.indexOf('Assignment_Type'), subjectIndex = headers.indexOf('Subject_ID');
+      var legacyType = String(typeIndex >= 0 ? values[i][typeIndex] || '' : '').toUpperCase();
+      if (!legacyType) legacyType = subjectIndex >= 0 && values[i][subjectIndex] ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER';
+      // Legacy CLASS_TEACHER rows are retained as historical compatibility records.
+      // Their migrated Class_Management_Assignments rows own the current lifecycle.
+      if (legacyType === 'CLASS_TEACHER') continue;
       var current = String(values[i][statusIndex] || '').toUpperCase(), next = current, endDate = values[i][endIndex] || '';
       if ((nextStatus === 'ON_LEAVE' || nextStatus === 'SUSPENDED') && current === 'ACTIVE') next = 'SUSPENDED';
       else if (nextStatus === 'INACTIVE' && (current === 'ACTIVE' || current === 'SUSPENDED')) { next = 'ENDED'; endDate = effectiveDate; }
