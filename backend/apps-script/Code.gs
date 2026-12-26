@@ -60,6 +60,9 @@ function doGet() {
       'updateSchoolStaffStatus',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
+      'getSchoolTeachingAllocationDraft',
+      'saveSchoolTeachingAllocationDraft',
+      'confirmSchoolTeachingAllocationDraft',
       'createSchoolClassManagementAssignment',
       'replaceSchoolClassManagementAssignment',
       'endSchoolClassManagementAssignment',
@@ -205,6 +208,15 @@ function doPost(event) {
           break;
         case 'endSchoolStaffAssignment':
           data = endSchoolStaffAssignment_(params);
+          break;
+        case 'getSchoolTeachingAllocationDraft':
+          data = getSchoolTeachingAllocationDraft_(params);
+          break;
+        case 'saveSchoolTeachingAllocationDraft':
+          data = saveSchoolTeachingAllocationDraft_(params);
+          break;
+        case 'confirmSchoolTeachingAllocationDraft':
+          data = confirmSchoolTeachingAllocationDraft_(params);
           break;
         case 'createSchoolClassManagementAssignment':
           data = createSchoolClassManagementAssignment_(params);
