@@ -2,13 +2,13 @@
 
 **Status:** Approved engineering specification for PR #7 refinement  
 **Scope:** School workspace, teaching allocations and future teacher portal  
-**Target schema:** School workbook v1.4.1 (additive)  
+**Target schema:** School workbook v1.4.7 (additive)  
 **Deployment boundary:** TEST/Preview only; no Apps Script deployment or production change is authorised by this specification.
 
 
-## Current responsibility separation — schema v1.4.6
+## Current responsibility separation — schema v1.4.7
 
-The class-management model has been separated from subject teaching. `Class_Management_Assignments` is the authoritative ledger for class managers and class-level administration. `Teacher_Assignments` is used for `SUBJECT_TEACHER` and `ROTATIONAL_TEACHER` allocations only. New `CLASS_TEACHER` teaching rows are rejected. Existing legacy `CLASS_TEACHER` rows are copied additively and idempotently to the class-management ledger; original rows remain unchanged as historical compatibility records. Any older `CLASS_TEACHER` references below describe legacy records or the future class-management access scope, not a new teaching allocation type. Class-manager create, replacement and end actions are available in Staff Management, with period-overlap validation and audit history. Teacher/staff login remains deferred.
+The class-management model has been separated from subject teaching. `Class_Management_Assignments` is the authoritative ledger for class managers and class-level administration. `Teacher_Assignments` is used for `SUBJECT_TEACHER` and `ROTATIONAL_TEACHER` allocations only. New `CLASS_TEACHER` teaching rows are rejected. Existing legacy `CLASS_TEACHER` rows are copied additively and idempotently to the class-management ledger; original rows remain unchanged as historical compatibility records. Any older `CLASS_TEACHER` references below describe legacy records or the future class-management access scope, not a new teaching allocation type. Class-manager create, replacement and end actions are available in Staff Management, with period-overlap validation and audit history. New teaching allocations now use one persistent draft per teacher, with explicit draft items, optimistic version checks and an atomic review-and-confirm operation. Drafts are stored separately from `Teacher_Assignments`; only successful confirmation writes active permissions. The former direct batch-write action is disabled. Teaching Allocations have moved from Academics into Staff Management. Teacher/staff login remains deferred.
 
 ## 1. Purpose
 
@@ -29,7 +29,7 @@ The school workspace navigation contains six management areas:
 
 The workbook already contains the required identity and relationship tables: `Staff`, `Teachers`, `Teacher_Assignments`, `Classes`, `Subjects`, `Class_Subjects`, `Academic_Years`, `Academic_Terms`, `Learners`, `Learner_Class_History`, `Assessment_Entries`, `Attendance_Records`, `School_Attendance_Days`, fee ledger tables, report publication tables, `School_Users`, `Roles`, `Permissions`, `Role_Permissions`, `User_Role_Assignments`, and audit records.
 
-The current assignment implementation writes explicit rows to `Teacher_Assignments`, validates active class-subject offerings and supports year-wide or term-specific scope. The Staff UI now supports multi-class and per-class subject checkbox allocation. Subject catalogue and offering completeness remain an Academics configuration responsibility.
+The current assignment implementation saves explicit class-subject items to `Teacher_Assignment_Drafts` and `Teacher_Assignment_Draft_Items`. Administrators can add multiple classes and subjects to one teacher draft, review the complete draft, and confirm it as one batch. Server-side confirmation validates all items and active assignment conflicts before the first write; only then are explicit rows appended to `Teacher_Assignments`. Subject catalogue and offering completeness remain an Academics configuration responsibility.
 
 ## 3. Core domain model
 
@@ -76,7 +76,7 @@ Append optional `Term_ID` to the end of `Teacher_Assignments` (do not reorder or
 
 All entity selections must use controlled inputs populated from the authenticated school's current workspace data. Do not ask users to type class names, subject names, academic years or terms.
 
-The allocation editor must provide:
+The Staff Management Teaching Allocations editor must provide:
 
 1. Staff member (when allocating from the central allocation workspace); otherwise the selected staff profile is fixed and displayed.
 2. Academic year dropdown (active years only).
@@ -89,7 +89,7 @@ The allocation editor must provide:
 
 Changing academic year resets the term, class and subject selections. Selecting multiple classes displays a separate subject checkbox group for each selected class/year. Class Teacher can coexist with either subject-teaching mode. Subject Teacher and Rotational Teacher are mutually exclusive modes; both require at least one selected subject for every class receiving that responsibility. Stale/inactive options must not remain selectable.
 
-The allocation builder expands the selected classes, terms, responsibilities and subjects into explicit rows. The server validates the complete batch before writing any row. If any row fails validation or conflicts, no rows in that batch are written; return row-specific diagnostics. The UI limits each submission to 60 allocations.
+The allocation builder expands selected classes and subjects into explicit persistent draft items. Draft saves do not create permissions. The administrator reviews the entire saved draft and confirms once. The server revalidates the complete batch under a script lock before writing any `Teacher_Assignments` row. If any row fails validation, conflicts, or an audit/write step fails, no partial active batch remains; the saved draft remains available for correction or retry. The UI limits each draft to 60 allocations.
 
 Subject options are read from the school's active `Class_Subjects` offerings for the selected class and academic year. The Staff UI does not hard-code a second subject catalogue.
 
