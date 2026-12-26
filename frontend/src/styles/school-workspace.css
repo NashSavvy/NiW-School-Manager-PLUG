@@ -1541,3 +1541,17 @@
 .staff-class-management .school-module-table th,.staff-class-management .school-module-table td{font-size:9px;padding:8px 7px;vertical-align:top}
 .staff-class-management .staff-form-grid{margin-top:14px}
 @media(max-width:760px){.staff-class-management .school-panel-heading{align-items:flex-start;gap:12px;flex-direction:column}.staff-class-management .school-panel-heading>.button{width:100%}}
+
+
+/* Staff Register teaching-allocation entry point */
+.staff-register-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.staff-allocation-trigger{min-height:29px;padding:5px 9px;border:1px solid #ead9a6;border-radius:6px;background:#fff8e4;color:#785b18;font:inherit;font-size:10px;font-weight:700;white-space:nowrap;cursor:pointer}
+.staff-allocation-trigger:hover:not(:disabled){background:#fff1c5;border-color:#d9bd76}
+.staff-allocation-trigger.is-allocated{border-color:transparent;background:transparent;color:#417b4a;padding-left:2px;padding-right:2px}
+.staff-allocation-trigger:disabled{opacity:.48;cursor:not-allowed}
+.teaching-allocation-workspace{scroll-margin-top:24px}
+.teaching-allocation-workspace .academic-level-options{margin-top:12px}
+.teaching-allocation-workspace .academic-level-options__grid label{font-size:11px}
+.teaching-allocation-workspace .school-module-table td{vertical-align:middle}
+.teaching-allocation-workspace .school-module-empty{margin-top:10px}
+@media(max-width:760px){.staff-register-actions{min-width:145px}.teaching-allocation-workspace .academic-form-grid{grid-template-columns:1fr}}
