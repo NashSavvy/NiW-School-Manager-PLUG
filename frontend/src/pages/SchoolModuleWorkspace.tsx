@@ -538,7 +538,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
       </section>
 
       <section className="school-panel">
-        <div className="school-panel-heading"><div><h2>Class subject offerings</h2><p>Choose which subjects are actually taught in each class for each academic year. Teacher allocation depends on these records.</p></div><span className="school-module-count">{data.classSubjects.length} offerings</span></div>
+        <div className="school-panel-heading"><div><h2>Class Subject Offerings</h2><p>Choose which subjects are actually taught in each class for each academic year. Teacher allocation depends on these records.</p></div><span className="school-module-count">{data.classSubjects.length} offerings</span></div>
         <form className="academic-form-grid" onSubmit={(event) => { event.preventDefault(); void activateSelectedSubjects(); }}>
           <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, academicYearId: event.target.value, subjectIds: [] })}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
           <label>Class<select required value={classOfferingForm.classId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, classId: event.target.value, subjectIds: [] })}><option value="">Select class</option>{data.classes.filter((item) => item.Class_Status === 'ACTIVE').map((item) => <option key={item.Class_ID} value={item.Class_ID}>{item.Class_Name}</option>)}</select></label>
