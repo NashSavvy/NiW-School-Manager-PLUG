@@ -130,15 +130,15 @@ export default function StaffManagementPanel(){
     event.preventDefault();if(!selected)return;if(!statusReason.trim()){setFeedback({kind:'error',scope:'status',message:'Provide a reason for the status change.'});return;}setSaving(true);
     setFeedback({kind:'processing',scope:'status',message:'Updating staff status, assignment lifecycle and history…'});
     try{
-      const statusResult=await staffApi('/api/school-admin/staff-status','PATCH',{staffId:selected.Staff_ID,status,effectiveDate,reason:statusReason}) as {assignmentRestorationConflicts?:Array<{Assignment_ID:string}>};
+      const statusResult=await staffApi('/api/school-admin/staff-status','PATCH',{staffId:selected.Staff_ID,status,effectiveDate,reason:statusReason}) as {assignmentRestorationConflicts?:Array<{Assignment_ID:string}>;classManagementRestorationConflicts?:Array<{Management_Assignment_ID:string}>};
       const refreshed=await load(false);const fresh=refreshed?.staff?.find((x:StaffRecord)=>x.Staff_ID===selected.Staff_ID);
       if(!fresh||fresh.Staff_Status!==status)throw new Error('The status update was accepted, but the refreshed staff status did not match.');
       const linkedAssignments=(refreshed?.assignments||[]).filter((x:Assignment)=>x.Teacher_ID===(fresh.Teacher_ID||fresh.Staff_ID));
       if((status==='SUSPENDED'||status==='ON_LEAVE')&&linkedAssignments.some((x:Assignment)=>x.Assignment_Status==='ACTIVE'))throw new Error('Staff status changed, but one or more active teaching assignments remain. Please review the assignment ledger.');
       if(status==='INACTIVE'&&linkedAssignments.some((x:Assignment)=>['ACTIVE','SUSPENDED'].includes(x.Assignment_Status)))throw new Error('Staff status changed, but some teaching assignments were not ended. Please review the assignment ledger.');
       setSelected(fresh);
-      const conflicts=statusResult.assignmentRestorationConflicts||[];
-      setFeedback({kind:'success',scope:'status',message:'✓ Staff status saved and verified.'+(conflicts.length?' '+conflicts.length+' previous assignment(s) remain suspended because a conflicting class-teacher allocation now exists. Review and reassign them if required.':' Related teaching assignments were also updated.')});
+      const conflicts=statusResult.assignmentRestorationConflicts||[];const managementConflicts=statusResult.classManagementRestorationConflicts||[];
+      setFeedback({kind:'success',scope:'status',message:'✓ Staff status saved and verified.'+(conflicts.length?' '+conflicts.length+' teaching assignment(s) remain suspended because a conflicting allocation exists.':' Teaching assignments were updated.')+(managementConflicts.length?' '+managementConflicts.length+' class-management responsibility(ies) remain suspended because another manager has an overlapping assignment. Review and reassign them in Class Management.':' Class-management responsibilities were also updated.')});
     }catch(error){setFeedback({kind:'error',scope:'status',message:error instanceof Error?error.message:'Status update failed.'});}
     finally{setSaving(false);}
   }
