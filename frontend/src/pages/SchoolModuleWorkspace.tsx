@@ -1084,7 +1084,7 @@ function AcademicTeachingAllocationPanel() {
       <section className="school-panel">
         <div className="school-panel-heading">
           <div><h2>Teaching allocations</h2><p>Academics manages subject and rotational teaching assignments. Class management is handled separately in Staff Management.</p></div>
-          <span className="school-module-count">{data.assignments.filter((item) => item.Assignment_Status === 'ACTIVE').length} active assignments</span>
+          <span className="school-module-count">{data.assignments.filter((item) => item.Assignment_Status === 'ACTIVE' && item.Assignment_Type !== 'CLASS_TEACHER').length} active teaching assignments</span>
         </div>
         {loading ? <p className="learner-loading">Loading teaching allocation records…</p> : (
           <>
@@ -1153,7 +1153,7 @@ function AcademicTeachingAllocationPanel() {
               </>
             )}
             <div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Teacher</th><th>Class</th><th>Subject / responsibility</th><th>Academic period</th><th>Dates</th><th>Status</th><th>Action</th></tr></thead><tbody>
-              {activeViewAssignments.map((item) => <tr key={item.Assignment_ID}><td>{item.Staff_Name || item.Teacher_ID}</td><td>{item.Class_Name}</td><td>{item.Assignment_Type === 'CLASS_TEACHER' ? 'Class Teacher' : (item.Assignment_Type === 'ROTATIONAL_TEACHER' ? 'Rotational · ' : '') + (item.Subject_Name || 'Subject')}</td><td>{item.Academic_Year_Name}{item.Term_Name ? ' · ' + item.Term_Name : ' · All Terms'}</td><td>{item.Start_Date || '—'}{item.End_Date ? ' to ' + item.End_Date : ''}</td><td>{item.Assignment_Status}</td><td><button type="button" className="button button--outline button--small" disabled={saving} onClick={() => void endAssignment(item.Assignment_ID)}>End</button></td></tr>)}
+              {activeViewAssignments.map((item) => <tr key={item.Assignment_ID}><td>{item.Staff_Name || item.Teacher_ID}</td><td>{item.Class_Name}</td><td>{(item.Assignment_Type === 'ROTATIONAL_TEACHER' ? 'Rotational · ' : '') + (item.Subject_Name || 'Subject')}</td><td>{item.Academic_Year_Name}{item.Term_Name ? ' · ' + item.Term_Name : ' · All Terms'}</td><td>{item.Start_Date || '—'}{item.End_Date ? ' to ' + item.End_Date : ''}</td><td>{item.Assignment_Status}</td><td><button type="button" className="button button--outline button--small" disabled={saving} onClick={() => void endAssignment(item.Assignment_ID)}>End</button></td></tr>)}
               {!activeViewAssignments.length && <tr><td colSpan={7}>No active assignments exist for this academic period.</td></tr>}
             </tbody></table></div>
           </>
