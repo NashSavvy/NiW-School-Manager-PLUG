@@ -482,8 +482,8 @@ function saveSchoolTeachingAllocationDraft_(params) {
         Created_By: actor, Created_At: now, Updated_By: actor, Updated_At: now,
         Replaced_By: '', Replaced_At: '', Confirmed_Assignment_ID: ''
       };
-      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', record);
       appendedItems.push(record.Draft_Item_ID);
+      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignment_Draft_Items', record);
     });
     header.Draft_Version = Number(header.Draft_Version || 0) + 1;
     header.Updated_By = actor;
@@ -562,8 +562,8 @@ function confirmSchoolTeachingAllocationDraft_(params) {
     // The complete batch is validated before the first workbook write.
     // All staff, class, subject, offering, date and conflict checks complete before the first write.
     assignments.forEach(function (record) {
-      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignments', record);
       createdAssignments.push(record);
+      staffAppendRecord_(context.spreadsheet, 'Teacher_Assignments', record);
     });
     headerSnapshot = foundDraft.values.slice();
     header.Draft_Status = 'CONFIRMED';
