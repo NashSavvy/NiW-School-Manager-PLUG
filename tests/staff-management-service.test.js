@@ -163,6 +163,7 @@ test('legacy CLASS_TEACHER assignments migrate additively and idempotently to cl
   assert.equal(migrated[0].Staff_ID,'STF-1');
   assert.equal(migrated[0].Legacy_Assignment_ID,'LEG-1');
   assert.equal(migrated[0].Assignment_Status,'ACTIVE');
+  assert.equal(migrated[0].Scheduled_End_Date,'');
   assert.deepEqual(JSON.parse(JSON.stringify(context.staffMigrateLegacyClassManagementAssignments_(data))),{migrated:0,unmapped:0});
   assert.equal(migrated.length,1,'re-running migration must not duplicate records');
   assert.equal(JSON.stringify(legacy),original,'legacy Teacher_Assignments rows must remain unchanged');
@@ -262,7 +263,7 @@ test('class management conflicts are based on the same class, academic year and 
 test('class management schema retains end and replacement audit fields',()=>{
   const schema=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   const contract=fs.readFileSync(path.join(__dirname,'..','backend/schemas/school-workbook.contract.json'),'utf8');
-  for(const field of ['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By']){
+  for(const field of ['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date']){
     assert.match(schema,new RegExp('"' + field + '"'));
     assert.match(contract,new RegExp('"' + field + '"'));
   }
@@ -270,10 +271,10 @@ test('class management schema retains end and replacement audit fields',()=>{
 
 
 test('staff leave, suspension and deactivation pause or end independent class-management duties',()=>{
-  const headers=['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Term_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Updated_At','End_Reason','Legacy_Assignment_ID','Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By'];
+  const headers=['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Term_ID','Start_Date','End_Date','Assignment_Status','Assigned_By','Created_At','Updated_At','End_Reason','Legacy_Assignment_ID','Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date'];
   const rows=[headers,
-    ['M1','SCH-1','STF-1','CLS-1','AY-1','','2026-09-01','2027-07-31','ACTIVE','','','','','','','','',''],
-    ['M2','SCH-2','STF-1','CLS-2','AY-1','','2026-09-01','2027-07-31','ACTIVE','','','','','','','','','']];
+    ['M1','SCH-1','STF-1','CLS-1','AY-1','','2026-09-01','2027-07-31','ACTIVE','','','','','','','','','','2027-07-31'],
+    ['M2','SCH-2','STF-1','CLS-2','AY-1','','2026-09-01','2027-07-31','ACTIVE','','','','','','','','','','2027-07-31']];
   const values=rows.map(row=>row.slice());
   const sheet={getLastRow:()=>values.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>values.map(row=>row.slice())}),
     getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(next)=>{values[row-1]=next[0].slice();}})};
@@ -290,6 +291,7 @@ test('staff leave, suspension and deactivation pause or end independent class-ma
   assert.equal(values[1][7],'2026-12-26');
   assert.equal(values[1][12],'Employment ended by the school.');
   assert.equal(values[1][14],'ADMIN-1');
+  assert.equal(values[1][18],'2027-07-31','the planned end date remains available after deactivation');
   assert.equal(snapshots.length,1);
 });
 
@@ -340,6 +342,7 @@ test('class manager creation validates school records, appends independently and
   assert.equal(createdRecord.Assignment_Status,'ACTIVE');
   assert.equal(created.length,1);
   assert.equal(createdRecord.Assigned_By,'ADMIN-UID');
+  assert.equal(createdRecord.Scheduled_End_Date,'2026-12-20');
   existing.push({...createdRecord,Management_Assignment_ID:'CMA-EXISTING'});
   assert.throws(()=>context.createSchoolClassManagementAssignment_({...params,staffId:'STF-2'}),e=>e.code==='STAFF_NOT_ASSIGNABLE');
   staff.push({Staff_ID:'STF-2',Full_Name:'Class Manager Two',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'});
