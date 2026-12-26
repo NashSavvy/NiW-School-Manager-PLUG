@@ -185,6 +185,8 @@ test('class-subject offering API passes optional term scope to the authenticated
   const service = fs.readFileSync(path.join(root, 'backend/apps-script/services/AcademicSetupService.gs'), 'utf8');
   assert.match(api,/termId: body\.termId \|\| ''/);
   assert.match(academics,/termId: selectedOfferingTermId/);
+  assert.match(academics,/!termId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === termId\)/);
+  assert.match(academics,/!viewTermId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === viewTermId\)/);
   assert.match(service,/String\(x\.Term_ID \|\| ''\) === termId/);
   assert.match(service,/overlapping academic period/);
 });
