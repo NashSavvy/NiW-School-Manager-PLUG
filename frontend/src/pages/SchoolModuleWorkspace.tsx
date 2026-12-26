@@ -417,6 +417,32 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         added + ' added/reactivated, ' + removed + ' permanently removed, ' + deactivated + ' retained as inactive.' });
     }
   }
+  async function removeInactiveOverviewOffering(offering: ClassSubjectRecord) {
+    const subjectName = data.subjects.find((item) => item.Subject_ID === offering.Subject_ID)?.Subject_Name || offering.Subject_ID;
+    if (!window.confirm('Remove the inactive ' + subjectName + ' offering record? It will be permanently removed only if no teaching or assessment history depends on it.')) return;
+    setSaving(true);
+    setOperation('Removing inactive subject record');
+    try {
+      const result = await academicRequest('/api/school-admin/class-subject-delete', 'DELETE', {
+        classSubjectId: offering.Class_Subject_ID
+      }) as { removed?: boolean; dependencyCount?: number };
+      const refreshed = await refresh();
+      if (!refreshed) {
+        setFeedback({ status: 'error', title: 'Refresh required', message: 'The removal request completed, but the overview could not be refreshed. Please refresh the page to verify the record.' });
+      } else if (result.removed) {
+        setFeedback({ status: 'success', title: 'Inactive record removed', message: subjectName + ' was permanently removed because no dependent records were found.' });
+      } else {
+        setFeedback({ status: 'success', title: 'Inactive record retained', message: subjectName + ' remains inactive because ' + (result.dependencyCount || 0) + ' historical or assessment record(s) depend on it.' });
+      }
+    } catch (cause) {
+      setFeedback({ status: 'error', title: 'Record not removed', message: cause instanceof Error ? cause.message : 'The inactive offering could not be removed.' });
+    } finally {
+      setSaving(false);
+      setOperation('');
+      setEditingOverviewClassId('');
+    }
+  }
+
   const availableOfferingSubjects = selectedOfferingClass
     ? data.subjects.filter((subject) => subject.Subject_Status === 'ACTIVE' &&
       subjectAppliesToClass(subject, selectedOfferingClass) && !activeOfferingIds.has(subject.Subject_ID))
@@ -786,6 +812,18 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
               {!overviewSubjectOptions.length && <small>No active curriculum subjects apply to this class level.</small>}
             </fieldset>
             <small className="academic-overview-editor-note">Unchecking a subject removes it when no records depend on it. Historical teaching or assessment records retain the offering as inactive. Active or suspended teaching assignments must be resolved first.</small>
+            {editingOverviewOfferings.some((item) => String(item.Status).toUpperCase() === 'INACTIVE') && (
+              <div className="academic-overview-inactive-list">
+                <strong>Inactive offering records</strong>
+                {editingOverviewOfferings.filter((item) => String(item.Status).toUpperCase() === 'INACTIVE').map((item) => (
+                  <div key={item.Class_Subject_ID}>
+                    <span>{data.subjects.find((subject) => subject.Subject_ID === item.Subject_ID)?.Subject_Name || item.Subject_ID}</span>
+                    <button type="button" className="button button--outline button--small" disabled={saving}
+                      onClick={() => void removeInactiveOverviewOffering(item)}>Remove record</button>
+                  </div>
+                ))}
+              </div>
+            )}
             <div className="academic-allocation-actions">
               <button type="button" className="button button--primary" disabled={saving} onClick={() => void saveOverviewSubjects()}>
                 {saving && operation === 'Updating class subject overview' ? 'Saving…' : 'Save changes'}
