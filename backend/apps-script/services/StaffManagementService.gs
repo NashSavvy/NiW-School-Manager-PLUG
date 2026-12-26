@@ -969,7 +969,7 @@ function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, 
     throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The class-management worksheet has an incompatible structure.');
   }
   var all = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
-  var snapshots = [], conflicts = [], now = new Date().toISOString();
+  var snapshots = [], conflicts = [], restored = [], now = new Date().toISOString();
   try {
     for (var i = 1; i < values.length; i++) {
       if (String(values[i][schoolIndex] || '') !== String(context.schoolId) ||
@@ -997,11 +997,16 @@ function staffAdjustClassManagementForStatus_(context, staffId, previousStatus, 
           var conflict = all.some(function (other) {
             return String(other.Management_Assignment_ID) !== String(candidate.Management_Assignment_ID) &&
               staffClassManagementConflicts_(candidate, other, context);
+          }) || restored.some(function (other) {
+            return staffClassManagementConflicts_(candidate, other, context);
           });
           if (conflict) {
             next = 'SUSPENDED';
             conflicts.push({Management_Assignment_ID:candidate.Management_Assignment_ID,Class_ID:candidate.Class_ID});
-          } else next = 'ACTIVE';
+          } else {
+            next = 'ACTIVE';
+            restored.push(candidate);
+          }
         }
       }
       if (next === current && endDate === updated[endIndex]) continue;
