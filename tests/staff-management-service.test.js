@@ -227,3 +227,41 @@ test('staff assignment and teacher access share multi-level subject applicabilit
   assert.equal(context.staffSubjectAppliesToClass_('GENERAL','JHS'),true);
   assert.equal(context.staffSubjectAppliesToClass_('PRIMARY','JHS'),false);
 });
+
+
+test('class management is implemented as a separate, audited responsibility lifecycle',()=>{
+  assert.match(source,/function createSchoolClassManagementAssignment_/);
+  assert.match(source,/function replaceSchoolClassManagementAssignment_/);
+  assert.match(source,/function endSchoolClassManagementAssignment_/);
+  assert.match(source,/staffAppendRecord_\(context\.spreadsheet, 'Class_Management_Assignments', record\)/);
+  assert.match(source,/writeAcademicAudit_\(context, 'ASSIGN_CLASS_MANAGER'/);
+  assert.match(source,/writeAcademicAudit_\(context, 'REPLACE_CLASS_MANAGER'/);
+  assert.match(source,/writeAcademicAudit_\(context, 'END_CLASS_MANAGER'/);
+  assert.match(source,/Only active teaching staff can be assigned as a class manager/);
+  assert.match(source,/Class_Manager_Classes = classManagementAssignments\.filter/);
+});
+
+test('class management conflicts are based on the same class, academic year and overlapping dates',()=>{
+  const years=[{Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
+  const terms=[
+    {Term_ID:'T1',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2026-12-20'},
+    {Term_ID:'T2',Academic_Year_ID:'AY-1',Start_Date:'2027-01-05',End_Date:'2027-04-15'}
+  ];
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Academic_Years'?years:name==='Academic_Terms'?terms:[];
+  const base={School_ID:'SCH-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE',Term_ID:'T1'};
+  const data={schoolId:'SCH-1',spreadsheet:{}};
+  assert.equal(context.staffClassManagementConflicts_({...base,Staff_ID:'STF-2'}, {...base,Staff_ID:'STF-1'},data),true);
+  assert.equal(context.staffClassManagementConflicts_({...base,Staff_ID:'STF-2',Start_Date:'2027-01-05',End_Date:'2027-04-15',Term_ID:'T2'}, {...base,Staff_ID:'STF-1'},data),false);
+  assert.equal(context.staffClassManagementConflicts_({...base,Staff_ID:'STF-2',Term_ID:'',Start_Date:'2026-09-01',End_Date:'2027-07-31'}, {...base,Staff_ID:'STF-1'},data),true);
+  assert.equal(context.staffClassManagementConflicts_({...base,Class_ID:'CLS-2',Staff_ID:'STF-2'}, {...base,Staff_ID:'STF-1'},data),false);
+  assert.equal(context.staffClassManagementConflicts_({...base,Academic_Year_ID:'AY-2',Staff_ID:'STF-2'}, {...base,Staff_ID:'STF-1'},data),false);
+});
+
+test('class management schema retains end and replacement audit fields',()=>{
+  const schema=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const contract=fs.readFileSync(path.join(__dirname,'..','backend/schemas/school-workbook.contract.json'),'utf8');
+  for(const field of ['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By']){
+    assert.match(schema,new RegExp('"' + field + '"'));
+    assert.match(contract,new RegExp('"' + field + '"'));
+  }
+});
