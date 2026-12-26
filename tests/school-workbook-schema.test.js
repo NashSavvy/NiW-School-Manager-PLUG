@@ -4,7 +4,7 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 51 tabs',()=>{
-  assert.equal(contract.version,'1.4.4'); assert.equal(contract.tabCount,51); assert.equal(Object.keys(contract.tabs).length,51);
+  assert.equal(contract.version,'1.4.5'); assert.equal(contract.tabCount,51); assert.equal(Object.keys(contract.tabs).length,51);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -85,16 +85,16 @@ test('staff workbook supports permanent staff profiles, status history and teach
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Shared_Group_ID'),'shared subject teaching must require an explicit group identifier');
   const management=contract.tabs.Class_Management_Assignments.headers;
-  for(const field of ['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Assignment_Status','Legacy_Assignment_ID']) assert.ok(management.includes(field));
+  for(const field of ['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Assignment_Status','Legacy_Assignment_ID','Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By']) assert.ok(management.includes(field));
   assert.ok(!management.includes('Teacher_ID'),'class management is keyed to the permanent Staff ID, not the teaching assignment identity');
 });
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
-  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','class-subject-delete','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  for(const route of ['staff-register','staff-profile','staff-status','class-management-assign','class-management-replace','class-management-end','subjects','subject','subject-status','class-subjects','class-subject-status','class-subject-delete','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
   assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
   assert.doesNotMatch(api, /staff-delete|deleteSchoolStaff|getSchoolStaffAccountLink/, 'Staff Management must not expose destructive staff deletion');
-  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus','removeSchoolClassSubject']) assert.ok(api.includes(action),action+' action must be routed');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','createSchoolClassManagementAssignment','replaceSchoolClassManagementAssignment','endSchoolClassManagementAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus','removeSchoolClassSubject']) assert.ok(api.includes(action),action+' action must be routed');
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
 });
