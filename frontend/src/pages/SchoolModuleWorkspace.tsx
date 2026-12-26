@@ -189,6 +189,10 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
   const [classOfferingForm, setClassOfferingForm] = useState({classId:'',academicYearId:'',termId:'ALL',subjectIds:[] as string[],isCompulsory:true});
+  const [overviewYearId, setOverviewYearId] = useState('');
+  const [overviewTermId, setOverviewTermId] = useState('ALL');
+  const [editingOverviewClassId, setEditingOverviewClassId] = useState('');
+  const [overviewSubjectIds, setOverviewSubjectIds] = useState<string[]>([]);
   const levels = [
     { value: 'CRECHE', label: 'Creche', classes: ['Creche'] },
     { value: 'NURSERY', label: 'Nursery', classes: ['Nursery 1', 'Nursery 2'] },
@@ -226,6 +230,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         ...previous,
         academicYearId: previous.academicYearId || currentYear?.Academic_Year_ID || result.academicYears[0]?.Academic_Year_ID || ''
       }));
+      setOverviewYearId((previous) => previous || currentYear?.Academic_Year_ID || result.academicYears[0]?.Academic_Year_ID || '');
       return true;
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Unable to load academic records.';
@@ -297,6 +302,121 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
     (!selectedOfferingTermId || !item.Term_ID || item.Term_ID === selectedOfferingTermId)
   );
   const activeOfferingIds = new Set(offeringsForSelection.filter((item) => String(item.Status).toUpperCase() === 'ACTIVE').map((item) => item.Subject_ID));
+
+  const selectedOverviewTermId = overviewTermId === 'ALL' ? '' : overviewTermId;
+  const overviewTermsForYear = data.academicTerms.filter((item) =>
+    item.Academic_Year_ID === overviewYearId && item.Term_Status === 'ACTIVE'
+  );
+  const overviewOfferings = data.classSubjects.filter((item) =>
+    item.Academic_Year_ID === overviewYearId &&
+    (!selectedOverviewTermId ? !item.Term_ID : (!item.Term_ID || item.Term_ID === selectedOverviewTermId))
+  );
+  const overviewRows = data.classes
+    .filter((schoolClass) => String(schoolClass.Class_Status).toUpperCase() === 'ACTIVE' ||
+      overviewOfferings.some((item) => item.Class_ID === schoolClass.Class_ID))
+    .map((schoolClass) => ({
+      schoolClass,
+      offerings: overviewOfferings.filter((item) => item.Class_ID === schoolClass.Class_ID)
+    }));
+  const editingOverviewClass = data.classes.find((item) => item.Class_ID === editingOverviewClassId);
+  const editingOverviewOfferings = overviewOfferings.filter((item) => item.Class_ID === editingOverviewClassId);
+  const lockedAllTermsSubjectIds = new Set(selectedOverviewTermId
+    ? data.classSubjects.filter((item) =>
+      item.Class_ID === editingOverviewClassId && item.Academic_Year_ID === overviewYearId &&
+      !item.Term_ID && String(item.Status).toUpperCase() === 'ACTIVE'
+    ).map((item) => item.Subject_ID)
+    : []);
+  const overviewSubjectOptions = editingOverviewClass
+    ? data.subjects.filter((subject) => subject.Subject_Status === 'ACTIVE' &&
+      subjectAppliesToClass(subject, editingOverviewClass))
+    : [];
+
+  function educationLevelLabel(value: string) {
+    const labels: Record<string, string> = {
+      CRECHE: 'Preschool', NURSERY: 'Preschool', KINDERGARTEN: 'Kindergarten',
+      PRIMARY: 'Primary', JHS: 'Junior High School', SHS: 'Senior High School'
+    };
+    return labels[String(value || '').toUpperCase()] || String(value || '—').replace(/_/g, ' ');
+  }
+
+  function openOverviewManage(classId: string) {
+    const records = overviewOfferings.filter((item) => item.Class_ID === classId);
+    setOverviewSubjectIds([...new Set(records
+      .filter((item) => String(item.Status).toUpperCase() === 'ACTIVE')
+      .map((item) => item.Subject_ID))]);
+    setEditingOverviewClassId(classId);
+  }
+
+  async function saveOverviewSubjects() {
+    if (!editingOverviewClass || !overviewYearId) return;
+    const selectedIds = new Set(overviewSubjectIds);
+    const activeRecords = editingOverviewOfferings.filter((item) => String(item.Status).toUpperCase() === 'ACTIVE');
+    const toRemove = activeRecords.filter((item) =>
+      !selectedIds.has(item.Subject_ID) && !(selectedOverviewTermId && !item.Term_ID)
+    );
+    const toAdd = [...selectedIds].filter((subjectId) =>
+      !activeRecords.some((item) => item.Subject_ID === subjectId)
+    );
+    if (!toRemove.length && !toAdd.length) {
+      setEditingOverviewClassId('');
+      setNotice('');
+      return;
+    }
+    const yearName = data.academicYears.find((item) => item.Academic_Year_ID === overviewYearId)?.Academic_Year_Name || '';
+    const termName = data.academicTerms.find((item) => item.Term_ID === selectedOverviewTermId)?.Term_Name || 'All Terms';
+    if (!window.confirm('Save subject changes for ' + editingOverviewClass.Class_Name + ' in ' + yearName + ' · ' + termName +
+      '? Subjects without dependencies will be removed. Subjects with historical or assessment dependencies will be retained as inactive.')) return;
+
+    setSaving(true);
+    setOperation('Updating class subject overview');
+    setFeedback({ status: 'processing', title: 'Updating class subjects', message: 'Applying the selected subject changes safely…' });
+    let removed = 0;
+    let deactivated = 0;
+    let added = 0;
+    let failure = '';
+    try {
+      for (const offering of toRemove) {
+        const result = await academicRequest('/api/school-admin/class-subject-delete', 'DELETE', {
+          classSubjectId: offering.Class_Subject_ID
+        }) as { removed?: boolean; deactivated?: boolean };
+        if (result.removed) removed += 1;
+        else if (result.deactivated) deactivated += 1;
+      }
+      for (const subjectId of toAdd) {
+        const inactive = data.classSubjects.find((item) =>
+          item.Class_ID === editingOverviewClassId && item.Subject_ID === subjectId &&
+          item.Academic_Year_ID === overviewYearId && String(item.Term_ID || '') === selectedOverviewTermId &&
+          String(item.Status).toUpperCase() === 'INACTIVE'
+        );
+        if (inactive) {
+          await academicRequest('/api/school-admin/class-subject-status', 'PATCH', {
+            classSubjectId: inactive.Class_Subject_ID, status: 'ACTIVE'
+          });
+        } else {
+          await academicRequest('/api/school-admin/class-subjects', 'POST', {
+            classId: editingOverviewClassId,
+            subjectId,
+            academicYearId: overviewYearId,
+            termId: selectedOverviewTermId,
+            isCompulsory: true
+          });
+        }
+        added += 1;
+      }
+    } catch (cause) {
+      failure = cause instanceof Error ? cause.message : 'The subject changes could not be completed.';
+    }
+    await refresh();
+    setSaving(false);
+    setOperation('');
+    setEditingOverviewClassId('');
+    if (failure) {
+      setFeedback({ status: 'error', title: 'Some subject changes were not completed', message: failure + ' Successfully completed changes have been retained and the overview has been refreshed.' });
+    } else {
+      setFeedback({ status: 'success', title: 'Class subjects updated', message:
+        added + ' added/reactivated, ' + removed + ' permanently removed, ' + deactivated + ' retained as inactive.' });
+    }
+  }
   const availableOfferingSubjects = selectedOfferingClass
     ? data.subjects.filter((subject) => subject.Subject_Status === 'ACTIVE' &&
       subjectAppliesToClass(subject, selectedOfferingClass) && !activeOfferingIds.has(subject.Subject_ID))
@@ -571,6 +691,112 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           </div>
         </form>
 
+      </section>
+
+      <section className="school-panel academic-class-subject-overview">
+        <div className="school-panel-heading">
+          <div>
+            <h2>General Class and Subjects Overview</h2>
+            <p>Review saved subjects by individual class. Manage lets you update offerings while protecting teaching and assessment history.</p>
+          </div>
+          <span className="school-module-count">{overviewRows.length} classes</span>
+        </div>
+        <div className="academic-overview-filters">
+          <label>Academic year
+            <select value={overviewYearId} onChange={(event) => {
+              setOverviewYearId(event.target.value);
+              setOverviewTermId('ALL');
+              setEditingOverviewClassId('');
+            }}>
+              <option value="">Select academic year</option>
+              {data.academicYears.map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}
+            </select>
+          </label>
+          <label>Academic term
+            <select value={overviewTermId} disabled={!overviewYearId} onChange={(event) => {
+              setOverviewTermId(event.target.value);
+              setEditingOverviewClassId('');
+            }}>
+              <option value="ALL">All Terms</option>
+              {overviewTermsForYear.map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="school-module-table-wrap">
+          <table className="school-module-table academic-overview-table">
+            <thead><tr><th>Class</th><th>Code</th><th>Education Level</th><th>Subjects</th><th>Status</th><th>Action</th></tr></thead>
+            <tbody>
+              {!overviewYearId ? (
+                <tr><td colSpan={6}>Select an academic year to view the class subject overview.</td></tr>
+              ) : overviewRows.length ? overviewRows.map(({ schoolClass, offerings }) => {
+                const activeCount = offerings.filter((item) => String(item.Status).toUpperCase() === 'ACTIVE').length;
+                const statusLabel = activeCount ? 'Active' : offerings.length ? 'Inactive' : 'Not configured';
+                return (
+                  <tr key={schoolClass.Class_ID}>
+                    <td>{schoolClass.Class_Name}</td>
+                    <td>{schoolClass.Class_Code}</td>
+                    <td>{educationLevelLabel(schoolClass.Education_Level)}</td>
+                    <td>
+                      {offerings.length ? (
+                        <div className="academic-overview-subjects">
+                          {offerings.map((offering) => {
+                            const subject = data.subjects.find((item) => item.Subject_ID === offering.Subject_ID);
+                            return <span key={offering.Class_Subject_ID} className={String(offering.Status).toUpperCase() === 'ACTIVE' ? '' : 'is-inactive'}>
+                              {subject?.Subject_Name || offering.Subject_ID}{String(offering.Status).toUpperCase() === 'ACTIVE' ? '' : ' · Inactive'}
+                            </span>;
+                          })}
+                        </div>
+                      ) : <span className="academic-overview-empty">No subject recorded yet</span>}
+                    </td>
+                    <td><span className={'academic-overview-status is-' + statusLabel.toLowerCase().replace(/\s+/g, '-')}>{statusLabel}</span></td>
+                    <td>
+                      <button type="button" className="button button--outline button--small" disabled={saving}
+                        onClick={() => openOverviewManage(schoolClass.Class_ID)}>
+                        Manage
+                      </button>
+                    </td>
+                  </tr>
+                );
+              }) : (
+                <tr><td colSpan={6}>No saved classes are available for this overview.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        {editingOverviewClass && (
+          <div className="academic-overview-editor">
+            <div className="academic-overview-editor-heading">
+              <div><strong>Manage subjects · {editingOverviewClass.Class_Name}</strong><small>{data.academicYears.find((item) => item.Academic_Year_ID === overviewYearId)?.Academic_Year_Name} · {data.academicTerms.find((item) => item.Term_ID === selectedOverviewTermId)?.Term_Name || 'All Terms'}</small></div>
+              <button type="button" className="button button--outline button--small" disabled={saving} onClick={() => setEditingOverviewClassId('')}>Close</button>
+            </div>
+            <fieldset className="academic-level-options">
+              <legend>Subjects for {educationLevelLabel(editingOverviewClass.Education_Level)}</legend>
+              <div className="academic-level-options__grid">
+                {overviewSubjectOptions.map((subject) => {
+                  const locked = lockedAllTermsSubjectIds.has(subject.Subject_ID);
+                  return <label key={subject.Subject_ID}>
+                    <input type="checkbox" checked={overviewSubjectIds.includes(subject.Subject_ID)} disabled={saving || locked}
+                      onChange={(event) => setOverviewSubjectIds((current) =>
+                        event.target.checked ? [...current, subject.Subject_ID] : current.filter((id) => id !== subject.Subject_ID)
+                      )}/>
+                    {subject.Subject_Name}{locked ? ' · All Terms' : ''}
+                  </label>;
+                })}
+              </div>
+              {!overviewSubjectOptions.length && <small>No active curriculum subjects apply to this class level.</small>}
+            </fieldset>
+            <small className="academic-overview-editor-note">Unchecking a subject removes it when no records depend on it. Historical teaching or assessment records retain the offering as inactive. Active or suspended teaching assignments must be resolved first.</small>
+            <div className="academic-allocation-actions">
+              <button type="button" className="button button--primary" disabled={saving} onClick={() => void saveOverviewSubjects()}>
+                {saving && operation === 'Updating class subject overview' ? 'Saving…' : 'Save changes'}
+              </button>
+              <button type="button" className="button button--outline" disabled={saving}
+                onClick={() => setOverviewSubjectIds([...lockedAllTermsSubjectIds])}>
+                Remove all editable subjects
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {feedback && (
