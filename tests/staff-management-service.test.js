@@ -274,7 +274,7 @@ test('staff leave, suspension and deactivation pause or end independent class-ma
     ['M2','SCH-2','STF-1','CLS-2','AY-1','','2026-09-01','2027-07-31','ACTIVE','','','','','','','','','']];
   const values=rows.map(row=>row.slice());
   const sheet={getLastRow:()=>values.length,getLastColumn:()=>headers.length,getDataRange:()=>({getValues:()=>values.map(row=>row.slice())}),
-    getRange:(row)=>({setValues:(next)=>{values[row-1]=next[0].slice();}})};
+    getRange:(row)=>({getDisplayValues:()=>[headers],setValues:(next)=>{values[row-1]=next[0].slice();}})};
   const data={schoolId:'SCH-1',spreadsheet:{getSheetByName:()=>sheet},membership:{userId:'ADMIN-1'}};
   context.readAcademicRows_=(spreadsheet,name)=>name==='Class_Management_Assignments'?
     [{Management_Assignment_ID:'M1',School_ID:'SCH-1',Staff_ID:'STF-1',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31',Assignment_Status:'ACTIVE'}]:[];
