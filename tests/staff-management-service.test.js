@@ -57,6 +57,16 @@ test('Add Member exposes the approved six roles and class management can be save
   assert.doesNotMatch(classManagement,/subjectId|Subject_ID/);
 });
 
+test('legacy staff designations display only approved role values',()=>{
+  assert.equal(context.staffRoleForDisplay_('Class Teacher','TEACHING'),'Teacher');
+  assert.equal(context.staffRoleForDisplay_('Subject Teacher','TEACHING'),'Teacher');
+  assert.equal(context.staffRoleForDisplay_('School Administrator','NON_TEACHING'),'Non-teaching Staff');
+  assert.equal(context.staffRoleForDisplay_('Unrecognised legacy title','TEACHING'),'Other');
+  ['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'].forEach(role=>{
+    assert.equal(context.staffRoleForDisplay_(role,'TEACHING'),role);
+  });
+});
+
 test('staff status mapping preserves active, inactive and leave states',()=>{
   assert.equal(context.staffStatus_('ACTIVE'),'ACTIVE');
   assert.equal(context.staffStatus_('INACTIVE'),'INACTIVE');
