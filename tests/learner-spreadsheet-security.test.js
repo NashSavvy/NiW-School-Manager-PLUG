@@ -47,7 +47,7 @@ test('legacy XLS workbooks are rejected with a safe conversion instruction', () 
 
 test('XLSX read/write packages round-trip a guardian phone as text and retain the two-sheet template structure', async () => {
   const writeExcelFile = (await import('write-excel-file/node')).default;
-  const { readSheet, readSheetNames } = await import('read-excel-file/node');
+  const { readSheet } = await import('read-excel-file/node');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'niw-xlsx-test-'));
   const filePath = path.join(directory, 'learner-template.xlsx');
   try {
@@ -69,11 +69,11 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
       }
     ];
     await writeExcelFile(workbook, { worker: false }).toFile(filePath);
-    const sheetNames = await readSheetNames(filePath);
-    assert.deepEqual(sheetNames, ['Learner Import', 'Instructions']);
     const rows = await readSheet(filePath, { sheet: 'Learner Import', worker: false });
     assert.equal(rows[1][0], '0249040730');
     assert.equal(rows[1][1], 'Ama');
+    const instructions = await readSheet(filePath, { sheet: 'Instructions', worker: false });
+    assert.match(String(instructions[0][0]), /NIW SCHOOL MANAGER/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
