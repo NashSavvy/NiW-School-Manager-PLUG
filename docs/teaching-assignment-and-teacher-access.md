@@ -49,7 +49,7 @@ Class-level administration and subject teaching are independent responsibilities
 - `Teacher_Assignments` is authoritative only for subject and rotational teaching permissions.
 - `SUBJECT_TEACHER` requires one explicit subject in one class and academic period.
 - `ROTATIONAL_TEACHER` also requires an explicit subject and exact class/period scope; several rows express a rotation.
-- A class manager may also teach subjects in the same or other classes. Those subject permissions are separate rows in `Teacher_Assignments`.
+- A staff member may hold one class-management responsibility at a time and may also teach subjects in the managed class or other classes. Those subject permissions are separate rows in `Teacher_Assignments`.
 - A subject-teaching assignment never creates class-manager responsibilities. Class management never creates subject-teaching permissions.
 - Legacy `Teacher_Assignments.Assignment_Type='CLASS_TEACHER'` rows are copied additively and idempotently into `Class_Management_Assignments`; the original rows remain unchanged as historical compatibility records. New `CLASS_TEACHER` rows are rejected.
 - Shared subject teaching remains opt-in: multiple teachers may share the same class-subject only when each confirmed allocation carries the same explicit `Shared_Group_ID`.
