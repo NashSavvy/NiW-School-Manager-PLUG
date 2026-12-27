@@ -19,6 +19,12 @@ test('staff email validation normalises valid addresses and rejects malformed va
   assert.equal(context.staffEmail_(''),'');
   assert.throws(()=>context.staffEmail_('not-an-email'),/valid email address/i);
 });
+test('staff role is restricted to the six approved values',()=>{
+  const allowed=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'];
+  allowed.forEach(role=>assert.equal(context.staffRole_(role),role));
+  assert.throws(()=>context.staffRole_('Class Teacher'),e=>e.code==='INVALID_STAFF_ROLE');
+  assert.throws(()=>context.staffRole_('School Administrator'),e=>e.code==='INVALID_STAFF_ROLE');
+});
 test('staff status mapping preserves active, inactive and leave states',()=>{
   assert.equal(context.staffStatus_('ACTIVE'),'ACTIVE');
   assert.equal(context.staffStatus_('INACTIVE'),'INACTIVE');
@@ -142,6 +148,16 @@ test('teacher access separates class management from subject teaching and enforc
   assert.throws(()=>context.assertTeacherAssignmentAccess_(contextData,params),e=>e.code==='TEACHER_ASSIGNMENT_ACCESS_DENIED');
 });
 
+test('class manager conflict rules allow only one overlapping managed class per staff member',()=>{
+  const years=[{Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
+  const terms=[];
+  context.readAcademicRows_=(spreadsheet,name)=>name==='Academic_Years'?years:name==='Academic_Terms'?terms:[];
+  const base={School_ID:'SCH-1',Staff_ID:'STAFF-1',Class_ID:'CLASS-1',Academic_Year_ID:'AY-1',Start_Date:'2026-09-01',End_Date:'2027-07-31',Assignment_Status:'ACTIVE',Term_ID:''};
+  assert.equal(context.staffClassManagementConflicts_(base,{...base,Class_ID:'CLASS-2'}, {schoolId:'SCH-1',spreadsheet:{}}),true,'one staff member cannot manage two classes in overlapping periods');
+  assert.equal(context.staffClassManagementConflicts_(base,{...base,Staff_ID:'STAFF-2'}, {schoolId:'SCH-1',spreadsheet:{}}),true,'one class cannot have two overlapping managers');
+  assert.equal(context.staffClassManagementConflicts_(base,{...base,Staff_ID:'STAFF-2',Class_ID:'CLASS-2'}, {schoolId:'SCH-1',spreadsheet:{}}),false,'different staff and classes do not conflict');
+  assert.equal(context.staffClassManagementConflicts_(base,{...base,Class_ID:'CLASS-2',Start_Date:'2027-08-01'}, {schoolId:'SCH-1',spreadsheet:{}}),false,'a later non-overlapping responsibility is allowed');
+});
 test('legacy CLASS_TEACHER assignments migrate additively and idempotently to class management',()=>{
   // Re-evaluate the original service because the preceding access test stubs migration.
   new vm.Script(source).runInContext(context);
