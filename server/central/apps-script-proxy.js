@@ -55,23 +55,43 @@ async function callCentralAppsScript(action, params, actor) {
   if (!response.ok || !payload || payload.ok !== true) {
     const error = new Error(payload?.error || 'The central registry could not complete the request.');
     const errorCode = String(payload?.code || '');
+    error.code = errorCode || 'CENTRAL_API_ERROR';
+    const notFoundCodes = [
+      'NOT_FOUND', 'CLASS_NOT_FOUND', 'SUBJECT_NOT_FOUND', 'TERM_NOT_FOUND',
+      'CLASS_SUBJECT_NOT_FOUND'
+    ];
+    const forbiddenCodes = ['FORBIDDEN', 'WORKBOOK_TENANT_MISMATCH'];
     const invalidInputCodes = [
       'INVALID_REQUEST', 'INVALID_ACADEMIC_INPUT', 'INVALID_ACADEMIC_DATE',
       'INVALID_ACADEMIC_DATES', 'INVALID_TERM_ORDER', 'INVALID_TERM_DATES',
-      'INVALID_GRADE_ORDER', 'INVALID_CLASS_CAPACITY', 'INVALID_EDUCATION_LEVEL'
+      'INVALID_GRADE_ORDER', 'INVALID_CLASS_CAPACITY', 'INVALID_EDUCATION_LEVEL',
+      'INVALID_CLASS_STATUS', 'INVALID_SUBJECT_STATUS', 'INVALID_CLASS_SUBJECT_STATUS',
+      'INVALID_ACADEMIC_TERM', 'SUBJECT_LEVEL_MISMATCH'
     ];
     const conflictCodes = [
       'INVALID_STATE', 'PROVISIONING_ALREADY_RUNNING', 'APPLICATION_NOT_APPROVED',
       'DUPLICATE_ACADEMIC_YEAR', 'ACADEMIC_YEAR_OVERLAP', 'ACADEMIC_YEAR_NOT_FOUND',
       'TERM_OUTSIDE_ACADEMIC_YEAR', 'DUPLICATE_ACADEMIC_TERM', 'ACADEMIC_TERM_OVERLAP',
-      'ACADEMIC_TERM_NOT_FOUND', 'ACADEMIC_PERIOD_NOT_FOUND', 'DUPLICATE_CLASS'
+      'ACADEMIC_TERM_NOT_FOUND', 'ACADEMIC_PERIOD_NOT_FOUND', 'DUPLICATE_CLASS',
+      'CLASS_STATUS_UNCHANGED', 'CLASS_HAS_ACTIVE_OFFERINGS', 'CLASS_HAS_ACTIVE_ASSIGNMENTS',
+      'CLASS_HAS_CURRENT_LEARNERS', 'SUBJECT_HAS_INCOMPATIBLE_OFFERINGS',
+      'SUBJECT_HAS_INCOMPATIBLE_ASSIGNMENTS', 'SUBJECT_STATUS_UNCHANGED',
+      'SUBJECT_HAS_ACTIVE_OFFERINGS', 'SUBJECT_HAS_ACTIVE_ASSIGNMENTS',
+      'DUPLICATE_SUBJECT_CODE', 'DUPLICATE_SUBJECT', 'DUPLICATE_CLASS_SUBJECT',
+      'CLASS_SUBJECT_STATUS_UNCHANGED', 'OFFERING_HAS_ASSIGNMENTS',
+      'DUPLICATE_WORKBOOK_IDENTIFIER'
     ];
-    error.statusCode = errorCode === 'NOT_FOUND' ? 404 :
-      errorCode === 'FORBIDDEN' ? 403 :
+    const unavailableCodes = [
+      'REGISTRY_NOT_CONFIGURED', 'SCHOOL_WORKSPACE_UNAVAILABLE',
+      'SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE', 'SCHOOL_WORKBOOK_SCHEMA_MISMATCH'
+    ];
+    error.statusCode = notFoundCodes.includes(errorCode) ? 404 :
+      forbiddenCodes.includes(errorCode) ? 403 :
       invalidInputCodes.includes(errorCode) ? 400 :
       conflictCodes.includes(errorCode) ? 409 :
       errorCode === 'RATE_LIMITED' ? 429 :
-      errorCode === 'REGISTRY_NOT_CONFIGURED' || errorCode === 'SCHOOL_WORKSPACE_UNAVAILABLE' ? 503 : 502;
+      unavailableCodes.includes(errorCode) ? 503 :
+      errorCode === 'ACTION_NOT_IMPLEMENTED' ? 501 : 502;
     throw error;
   }
   return payload.data;
