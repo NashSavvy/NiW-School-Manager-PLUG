@@ -117,6 +117,16 @@ The backend obtains the school identity from the verified school membership/sess
 | Staff status change fails | Staff status history, active teaching allocations and Class Management dependencies. | Resolve the underlying conflict and retain audit history; do not delete staff or assignment rows. |
 | Preview shows an old interface | Match Preview metadata to the exact branch and commit. | Test the current commit's deployment, not an earlier deployment URL. |
 
+## 9. Dependency and Preview baseline
+
+- The vulnerable SheetJS xlsx dependency has been removed.
+- Learner Excel import uses read-excel-file; template generation uses write-excel-file. CSV/TSV import remains available. Legacy binary .xls files must be resaved as .xlsx or CSV.
+- The workbook template is tested for both worksheets, filter range and text preservation of telephone numbers.
+- Firebase client SDK and Firebase Admin SDK are updated to patched versions compatible with the project's Node 24 runtime.
+- A package-lock.json is committed and CI uses npm ci.
+- CI enforces npm audit at moderate severity and above; the latest completed audit reports zero vulnerabilities.
+- The feature branch has a branch-specific TEST-only NIW_APPS_SCRIPT_URL in Vercel Preview. Shared secrets were not regenerated, and Production environment variables were not changed.
+
 ## 8. Release gates and known pending work
 
 The code branch has automated coverage for schema migration, profile validation, registration backfill, logo ownership checks, API authentication/CSRF, academic ownership boundaries and Staff Archive behaviour.
@@ -133,7 +143,7 @@ Before calling this production-ready:
 6. Verify Current Academic Period, terms, subjects, offerings and overview remain functional in Academics.
 7. Verify Staff Archive actor attribution, status transitions and assignment/class-management rollback.
 8. Run a cross-tenant regression test with at least two test schools.
-9. Audit dependency vulnerabilities and resolve applicable production risks.
+9. **Completed:** npm audit at moderate severity returns zero advisories. CI uses npm ci against the committed package-lock.json.
 10. Connect future Terminal Reports and Fees Update Reports to School_Profile as their single school-identity source.
 
 Report-generation services were not found in the inspected branch/API surface. Therefore, school identity is now available through the authenticated School Profile service, but the actual insertion of logo, motto and Head of School details into generated documents remains pending until the report-generation workflow is implemented or located.
