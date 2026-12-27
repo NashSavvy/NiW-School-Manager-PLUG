@@ -135,7 +135,6 @@ export default function LearnerManagementPanel(){
         ['Enter one learner per row under the headings on the Learner Import sheet. Do not rename, remove, merge or rearrange the headings.'],
         ['Names: enter First Name, optional Middle Name and Last Name in their own columns.'],
         ['Class: use the class name exactly as it appears in the school system.'],
-        ['Class: use the class name exactly as it appears in the school system.'],
         ['Dates: enter dates as DD/MM/YYYY (for example, 09/07/2024).'],
         ['Guardian Phone: keep this column as text and preserve the leading zero (for example, 0249040730). Do not convert telephone numbers to numbers.'],
         ['Existing Learner ID: enter only when you know the learner’s permanent ID. Otherwise leave blank.'],
