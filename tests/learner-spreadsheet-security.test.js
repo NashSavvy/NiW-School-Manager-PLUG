@@ -54,18 +54,18 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
     const workbook = [
       {
         sheet: 'Learner Import',
-        data: [{ phone: '0249040730', firstName: 'Ama' }],
-        columns: [
-          { header: 'Guardian Phone', width: 20, value: (row) => row.phone, type: String, format: '@' },
-          { header: 'First Name', width: 20, value: (row) => row.firstName, type: String }
+        data: [
+          ['Guardian Phone', 'First Name'],
+          [{ value: '0249040730', type: String, format: '@' }, { value: 'Ama', type: String }]
         ],
+        columns: [{ width: 20 }, { width: 20 }],
         autoFilter: true,
         stickyRowsCount: 1
       },
       {
         sheet: 'Instructions',
-        data: [{ line: 'NIW SCHOOL MANAGER — LEARNER IMPORT INSTRUCTIONS' }],
-        columns: [{ width: 120, value: (row) => row.line }]
+        data: [[{ value: 'NIW SCHOOL MANAGER — LEARNER IMPORT INSTRUCTIONS', type: String }]],
+        columns: [{ width: 120 }]
       }
     ];
     await writeExcelFile(workbook, { worker: false }).toFile(filePath);
