@@ -661,7 +661,9 @@ function createStaffRegistrationFixture(existingManagers=[]){
   const staff=[],teachers=[],managers=existingManagers.slice(),auditEvents=[];
   const data={schoolId:'SCH-1',spreadsheet:{},membership:{userId:'ADMIN-1'}};
   const fixture={context:null,staff,teachers,managers,auditEvents,failAudit:false};
-  const vmContext=vm.createContext({
+  const vmContext=vm.createContext({});
+  new vm.Script(source).runInContext(vmContext);
+  Object.assign(vmContext,{
     apiError_:(code,message)=>Object.assign(new Error(message),{code}),
     getSchoolAcademicContext_:()=>data,
     LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
@@ -678,7 +680,6 @@ function createStaffRegistrationFixture(existingManagers=[]){
     staffDeleteRow_:(book,name,idHeader,id)=>{const list=name==='Staff'?staff:name==='Teachers'?teachers:name==='Class_Management_Assignments'?managers:[];const index=list.findIndex(item=>item[idHeader]===id);if(index>=0)list.splice(index,1);},
     writeAcademicAudit_:(ctx,action)=>{auditEvents.push({action});if(fixture.failAudit)throw new Error('Audit write failed');}
   });
-  new vm.Script(source).runInContext(vmContext);
   fixture.context=vmContext;
   return fixture;
 }
