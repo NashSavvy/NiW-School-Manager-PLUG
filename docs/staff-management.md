@@ -8,14 +8,16 @@ Staff Management is the school-scoped staff master, employment register, Class M
 - Teaching staff retain the same value as `Teacher_ID` for compatibility with existing academic references.
 - Legacy `Teachers` records migrate idempotently into `Staff`; original identifiers and rows are retained.
 - Profile updates never change permanent identifiers.
+- Role is restricted to exactly: Administrator, Headteacher, Assistant Headteacher, Teacher, Non-teaching Staff or Other. Staff Category remains a separate Teaching / Non-teaching classification.
 - Status changes are retained in `Staff_Status_History`.
-- Staff Register derives Class Manager classes only from `Class_Management_Assignments` and teaching classes only from confirmed `Teacher_Assignments` rows.
+- Staff Register derives Class Manager classes only from currently effective `Class_Management_Assignments` records and teaching classes only from currently effective, confirmed `Teacher_Assignments` rows. The Class Manager field represents one managed class; Teaching Classes lists every class with an active subject or rotational teaching allocation.
 
 ## Class Management
 
 `Class_Management_Assignments` is the authoritative ledger for class administration, including class attendance responsibilities, learner remarks and class reports.
 
 - One assignment links a permanent Staff_ID to one saved active Class_ID and an academic year.
+- A staff member may hold only one overlapping active class-management responsibility at a time. A staff member may manage a different class in a later, non-overlapping period.
 - A blank Term_ID means the whole academic year; a populated Term_ID must belong to that year.
 - Only active registered teaching staff can be assigned as class managers.
 - One primary class manager may hold a class for a given overlapping period. All-Term and term-specific scopes conflict when their effective dates overlap.
