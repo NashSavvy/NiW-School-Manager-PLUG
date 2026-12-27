@@ -286,9 +286,11 @@ function logNiWApiDiagnostic_(action, error) {
     const redact = function (value, limit) {
       return String(value || '')
         .replace(/Bearer\s+[A-Za-z0-9._~+\/-]+=*/gi, 'Bearer [REDACTED]')
+        .replace(/\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, '[REDACTED_TOKEN]')
         .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
         .replace(/https?:\/\/\S+/gi, '[REDACTED_URL]')
         .replace(/\b[A-Fa-f0-9]{32,}\b/g, '[REDACTED_ID]')
+        .replace(/\b[A-Za-z0-9_-]{25,}\b/g, '[REDACTED_ID]')
         .slice(0, limit);
     };
 
