@@ -46,6 +46,8 @@ async function staffApi(url:string,method='GET',body?:Record<string,unknown>){
 }
 function dateToday(){return new Date().toISOString().slice(0,10);}
 function csvCell(value:unknown){return '"'+String(value??'').replace(/"/g,'""')+'"';}
+function staffClassManager(record:StaffRecord){return String(record.Class_Manager_Class||record.Class_Manager_Classes||'').trim();}
+function staffTeachingClasses(record:StaffRecord){return String(record.Teaching_Classes||record.Assigned_Classes||'').trim();}
 
 export default function StaffManagementPanel(){
   const [staff,setStaff]=useState<StaffRecord[]>([]);
@@ -88,9 +90,9 @@ export default function StaffManagementPanel(){
 
   const filtered=useMemo(()=>staff.filter(x=>{
     const q=search.trim().toLowerCase();
-    const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,x.Teaching_Classes,x.Class_Manager_Class].some(v=>String(v||'').toLowerCase().includes(q));
+    const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,staffTeachingClasses(x),staffClassManager(x)].some(v=>String(v||'').toLowerCase().includes(q));
     const selectedClassName=classes.find(c=>c.Class_ID===classFilter)?.Class_Name||'';
-    const inClass=classFilter==='ALL'||x.Class_Manager_Class===selectedClassName||String(x.Teaching_Classes||'').split(', ').includes(selectedClassName);
+    const inClass=classFilter==='ALL'||staffClassManager(x)===selectedClassName||staffTeachingClasses(x).split(', ').includes(selectedClassName);
     return matches&&inClass&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
   }),[staff,search,categoryFilter,statusFilter,classFilter,assignments,classManagementAssignments]);
 
@@ -147,7 +149,7 @@ export default function StaffManagementPanel(){
   }
 
   function exportCsv(){
-    const rows=[['Staff ID','Staff name','Category','Role','Class manager','Teaching classes','Department','Phone','Email','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,x.Class_Manager_Class,x.Teaching_Classes,x.Department,x.Phone_Number,x.Email_Address,x.Staff_Status])];
+    const rows=[['Staff ID','Staff name','Category','Role','Class manager','Teaching classes','Department','Phone','Email','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,staffClassManager(x),staffTeachingClasses(x),x.Department,x.Phone_Number,x.Email_Address,x.Staff_Status])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='niw-staff-register.csv';document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -190,7 +192,7 @@ export default function StaffManagementPanel(){
       <div className="school-panel-heading"><div><h2>Staff register</h2><p>Permanent staff records for this school. Class management and subject teaching are managed as separate responsibilities.</p></div><button type="button" className="button button--outline button--small" onClick={exportCsv}>Export CSV</button></div>
       <div className="staff-toolbar"><input type="search" placeholder="Search name, Staff ID, role, phone or email" value={search} onChange={e=>setSearch(e.target.value)}/><select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">All classes</option>{classes.map(c=><option key={c.Class_ID} value={c.Class_ID}>{c.Class_Name}</option>)}</select><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="ALL">All categories</option><option value="TEACHING">Teaching</option><option value="NON_TEACHING">Non-teaching</option></select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option><option value="FORMER">Former staff</option></select></div>
       {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Class manager</th><th>Teaching classes</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Class_Manager_Class||'—'}</td><td>{x.Teaching_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status==='FORMER'?'Former staff':x.Staff_Status==='INACTIVE'?'Inactive':'Active'}</span></td><td><div className="staff-register-actions"><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button>{x.Staff_Category==='TEACHING'&&<button type="button" className={'staff-allocation-trigger'+(x.Teaching_Classes?' is-allocated':'')} disabled={x.Staff_Status!=='ACTIVE'} onClick={()=>{setAllocationStaffId(x.Staff_ID);document.getElementById('staff-teaching-allocations')?.scrollIntoView({behavior:'smooth',block:'start'});}}>{x.Teaching_Classes?'Teacher allocated':'Allocate Teacher'}</button>}</div></td></tr>)}
+        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td className="staff-register-class-cell">{staffClassManager(x)||'—'}</td><td className="staff-register-class-cell">{staffTeachingClasses(x)||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status==='FORMER'?'Former staff':x.Staff_Status==='INACTIVE'?'Inactive':'Active'}</span></td><td><div className="staff-register-actions"><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button>{x.Staff_Category==='TEACHING'&&<button type="button" className={'staff-allocation-trigger'+(staffTeachingClasses(x)?' is-allocated':'')} disabled={x.Staff_Status!=='ACTIVE'} onClick={()=>{setAllocationStaffId(x.Staff_ID);document.getElementById('staff-teaching-allocations')?.scrollIntoView({behavior:'smooth',block:'start'});}}>{staffTeachingClasses(x)?'Teacher allocated':'Allocate Teacher'}</button>}</div></td></tr>)}
         {!filtered.length&&<tr><td colSpan={8}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
       </tbody></table></div>}
     </section>
