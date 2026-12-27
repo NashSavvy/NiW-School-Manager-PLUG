@@ -223,7 +223,8 @@ test('class-subject removal route is authenticated and dependency-aware', () => 
 test('General Class and Subjects Overview groups offerings into one compact row per saved class', () => {
   const academics = fs.readFileSync(path.join(root, 'frontend/src/pages/SchoolModuleWorkspace.tsx'), 'utf8');
   const styles = fs.readFileSync(path.join(root, 'frontend/src/styles/school-workspace.css'), 'utf8');
-  for (const heading of ['Academic Calendar', 'School Classes', 'Class Subject Offerings', 'General Class and Subjects Overview']) {
+  assert.match(academics, /<h2>\{view === 'school-management' \? 'Academic Years' : 'Academic Calendar'\}<\/h2>/, 'the calendar heading must reflect the owning workspace');
+  for (const heading of ['School Classes', 'Class Subject Offerings', 'General Class and Subjects Overview']) {
     assert.equal(academics.split('<h2>' + heading + '</h2>').length - 1, 1, heading + ' heading should appear once');
   }
   for (const column of ['Class', 'Code', 'Education Level', 'Subjects', 'Status', 'Action']) assert.ok(academics.includes('<th>' + column + '</th>'));
