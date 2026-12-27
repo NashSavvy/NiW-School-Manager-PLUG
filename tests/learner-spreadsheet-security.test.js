@@ -21,9 +21,10 @@ test('vulnerable SheetJS dependency is removed and maintained browser XLSX libra
 
 test('learner import uses browser-safe XLSX reader and writer without changing CSV parsing', () => {
   const panel = read('frontend/src/pages/LearnerManagementPanel.tsx');
-  assert.match(panel, /import readXlsxFile from 'read-excel-file\/browser'/);
+  assert.match(panel, /import \{ readSheet \} from 'read-excel-file\/browser'/);
   assert.match(panel, /import writeExcelFile from 'write-excel-file\/browser'/);
-  assert.match(panel, /readXlsxFile\(file,\{worker:false\}\)/);
+  assert.match(panel, /readSheet\(file,\{worker:false\}\)/);
+  assert.match(panel, /matrix=workbookSheet\.cells/);
   assert.match(panel, /parseCsvMatrix\(new TextDecoder\('utf-8'\)\.decode\(buffer\)\)/);
   assert.match(panel, /downloadCsvTemplate/);
   assert.doesNotMatch(panel, /from 'xlsx'|XLSX\./);
@@ -47,7 +48,7 @@ test('legacy XLS workbooks are rejected with a safe conversion instruction', () 
 
 test('XLSX read/write packages round-trip a guardian phone as text and retain the two-sheet template structure', async () => {
   const writeExcelFile = (await import('write-excel-file/node')).default;
-  const readXlsxFile = (await import('read-excel-file/node')).default;
+  const { readSheet } = await import('read-excel-file/node');
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'niw-xlsx-test-'));
   const filePath = path.join(directory, 'learner-template.xlsx');
   try {
@@ -69,15 +70,13 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
       }
     ];
     await writeExcelFile(workbook, { worker: false }).toFile(filePath);
-    const workbookBytes = fs.readFileSync(filePath);
-    const rows = await readXlsxFile(workbookBytes, { worker: false });
-    console.log('NIW_XLSX_ROUNDTRIP_ROWS', JSON.stringify(rows));
-    console.log('NIW_XLSX_ROUNDTRIP_BYTES', workbookBytes.length);
-    assert.equal(rows[1][0], '0249040730');
-    assert.equal(rows[1][1], 'Ama');
-    const instructions = await readXlsxFile(workbookBytes, { sheet: 2, worker: false });
-    console.log('NIW_XLSX_INSTRUCTIONS', JSON.stringify(instructions));
-    assert.match(String(instructions[0][0]), /NIW SCHOOL MANAGER/);
+    const learnerSheet = await readSheet(filePath, { worker: false });
+    assert.equal(learnerSheet.sheet, 'Learner Import');
+    assert.equal(learnerSheet.cells[1][0], '0249040730');
+    assert.equal(learnerSheet.cells[1][1], 'Ama');
+    const instructions = await readSheet(filePath, 2, { worker: false });
+    assert.equal(instructions.sheet, 'Instructions');
+    assert.match(String(instructions.cells[0][0]), /NIW SCHOOL MANAGER/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
