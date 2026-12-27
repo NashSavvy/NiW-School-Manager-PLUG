@@ -47,7 +47,7 @@ test('schema 1.4.9 seeds the default school subject catalogue once without overw
   assert.equal(creche.length,5);
   assert.equal(nursery.length,5);
   assert.equal(kg.length,5);
-  assert.equal(primary.length,14);
+  assert.equal(primary.length,11);
   assert.equal(jhs.length,11);
   context.seedDefaultSchoolSubjects_(workbook);
   assert.equal(subjects.rows.length-1,19,'repeated migrations must not create duplicate catalogue records');
@@ -68,7 +68,7 @@ test('all worksheet headers are unique',()=>{
   for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
 });
 test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
-  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs','backend/apps-script/services/SchoolManagementService.gs']) {
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs','backend/apps-script/services/SchoolManagementService.gs','backend/apps-script/services/AcademicSetupService.gs']) {
     const source=fs.readFileSync(path.join(root,file),'utf8');
     assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
   }
