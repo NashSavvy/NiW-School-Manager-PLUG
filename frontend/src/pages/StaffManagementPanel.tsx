@@ -21,10 +21,7 @@ type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:s
 type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string};
 type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
 const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:''};
-const STAFF_ROLE_OPTIONS={
-  TEACHING:['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'],
-  NON_TEACHING:['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other']
-};
+const STAFF_ROLE_OPTIONS=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'];
 const DEPARTMENT_OPTIONS=['Academic','School Administration','Admissions and Records','Finance and Accounts','Human Resources','Information and Communication Technology','Library and Learning Resources','Guidance and Counselling','Student Affairs','Health and Safety','Transport','Catering','Operations and Facilities','Security','Other'];
 const HIGHEST_QUALIFICATION_OPTIONS=['WASSCE / SSCE','Certificate','Diploma','Diploma in Basic Education','Higher National Diploma (HND)','Bachelor’s Degree','Postgraduate Diploma','Master’s Degree','Master of Philosophy (MPhil)','Doctor of Philosophy (PhD)','Other'];
 const PROFESSIONAL_QUALIFICATION_OPTIONS=['Teachers’ Certificate A','Diploma in Basic Education (DBE)','Bachelor of Education (B.Ed.)','Postgraduate Diploma in Education (PGDE)','Master of Education (M.Ed.)','National Teaching Council Professional Teacher Licence','Chartered Accountant','Human Resource Certification','ICT Professional Certification','Other'];
@@ -172,7 +169,7 @@ export default function StaffManagementPanel(){
           <label>Middle name<input maxLength={80} value={form.middleName} onChange={e=>setFormValue('middleName',e.target.value)}/></label>
           <label>Last name *<input required maxLength={80} value={form.lastName} onChange={e=>setFormValue('lastName',e.target.value)}/></label>
           <label>Staff category *<select required value={form.category} onChange={e=>setFormValue('category',e.target.value)}><option value="TEACHING">Teaching staff</option><option value="NON_TEACHING">Non-teaching staff</option></select></label>
-          <StaffChoiceField label="Role / designation *" value={form.role} options={STAFF_ROLE_OPTIONS[form.category as keyof typeof STAFF_ROLE_OPTIONS]} required onChange={value=>setFormValue('role',value)}/>
+          <label>Role *<select required value={form.role} onChange={e=>setFormValue('role',e.target.value)}><option value="">Select role</option>{STAFF_ROLE_OPTIONS.map(option=><option key={option} value={option}>{option}</option>)}</select></label>
           <StaffChoiceField label="Department" value={form.department} options={DEPARTMENT_OPTIONS} onChange={value=>setFormValue('department',value)}/>
           <label>Phone number<input type="tel" maxLength={40} value={form.phone} onChange={e=>setFormValue('phone',e.target.value)}/></label>
           <label>Email address<input type="email" maxLength={160} value={form.email} onChange={e=>setFormValue('email',e.target.value)}/></label>
@@ -234,7 +231,7 @@ export default function StaffManagementPanel(){
           <label>First name *<input required value={draft.firstName} onChange={e=>setDraft(v=>({...v,firstName:e.target.value}))}/></label>
           <label>Middle name<input value={draft.middleName} onChange={e=>setDraft(v=>({...v,middleName:e.target.value}))}/></label>
           <label>Last name *<input required value={draft.lastName} onChange={e=>setDraft(v=>({...v,lastName:e.target.value}))}/></label>
-          <StaffChoiceField label="Role / designation *" value={draft.role} options={STAFF_ROLE_OPTIONS[draft.category as keyof typeof STAFF_ROLE_OPTIONS]} required onChange={value=>setDraft(v=>({...v,role:value}))}/>
+          <label>Role *<select required value={draft.role} onChange={e=>setDraft(v=>({...v,role:e.target.value}))}><option value="">Select role</option>{STAFF_ROLE_OPTIONS.map(option=><option key={option} value={option}>{option}</option>)}</select></label>
           <StaffChoiceField label="Department" value={draft.department} options={DEPARTMENT_OPTIONS} onChange={value=>setDraft(v=>({...v,department:value}))}/>
           <label>Phone number<input type="tel" value={draft.phone} onChange={e=>setDraft(v=>({...v,phone:e.target.value}))}/></label>
           <label>Email address<input type="email" value={draft.email} onChange={e=>setDraft(v=>({...v,email:e.target.value}))}/></label>
