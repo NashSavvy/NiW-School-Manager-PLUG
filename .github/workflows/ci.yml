@@ -25,7 +25,7 @@ jobs:
           node-version: '24.12.0'
 
       - name: Install dependencies
-        run: npm install
+        run: npm ci
 
       - name: Report dependency security advisories
         run: |
@@ -33,21 +33,7 @@ jobs:
           node -e "const audit=require('./npm-audit.json'); console.log('Dependency vulnerability totals:', JSON.stringify((audit.metadata && audit.metadata.vulnerabilities) || {})); for (const [name, item] of Object.entries(audit.vulnerabilities || {})) { console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, via:(item.via || []).map(entry => typeof entry === 'string' ? entry : entry.title), fixAvailable:item.fixAvailable})); }"
 
       - name: Enforce high-severity dependency audit
-        run: npm audit --audit-level=high
-
-      - name: Upload generated package lock
-        uses: actions/upload-artifact@v4
-        with:
-          name: npm-lockfile-${{ github.sha }}
-          path: package-lock.json
-          retention-days: 1
-
-      - name: Emit package lock for repository bootstrap
-        run: |
-          node -e "const fs=require('node:fs'); console.log('NIW_PACKAGE_LOCK_JSON_BEGIN'); process.stdout.write(fs.readFileSync('package-lock.json','utf8')); console.log('NIW_PACKAGE_LOCK_JSON_END');"
-
-      - name: Inspect spreadsheet writer auto-filter implementation
-        run: sed -n '1,180p' node_modules/write-excel-file/modules/xlsx/features/autoFilter.js
+        run: npm audit --audit-level=moderate
 
       - name: Run API and security tests
         run: npm test
