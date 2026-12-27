@@ -1613,3 +1613,130 @@
   .staff-archive-meta { grid-column: 1 / -1; grid-row: 2; }
   .staff-archive-item .button { grid-column: 2; grid-row: 1; }
 }
+
+
+/* Class Subject Offerings: full-width, compact circular subject selection. */
+.academic-class-offering-form {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    "year term class"
+    "subjects subjects subjects"
+    "requirement actions actions";
+  align-items: start;
+  column-gap: 14px;
+  row-gap: 16px;
+}
+.academic-class-offering-form > label:nth-child(1) { grid-area: year; }
+.academic-class-offering-form > label:nth-child(2) { grid-area: term; }
+.academic-class-offering-form > label:nth-child(3) { grid-area: class; }
+.academic-class-offering-form > label:nth-child(4) { grid-area: requirement; }
+.academic-class-offering-form > .academic-class-offering-subjects {
+  grid-area: subjects;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 13px 15px 12px;
+  border-color: #dfe7dc;
+  background: #fcfdfb;
+}
+.academic-class-offering-subjects legend {
+  padding: 0 7px;
+  color: #34483a;
+  font-size: 11px;
+  font-weight: 700;
+}
+.academic-class-offering-subjects .academic-level-options__grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px 18px;
+  padding: 5px 1px 2px;
+}
+.academic-class-offering-subjects .academic-level-options__grid label {
+  min-height: 28px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #58685c;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.academic-class-offering-subjects .academic-level-options__grid input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  min-height: 16px;
+  flex: 0 0 16px;
+  margin: 0;
+  border: 1.5px solid #aebcaf;
+  border-radius: 50%;
+  background: #fff;
+  accent-color: #477d4d;
+  cursor: pointer;
+  transition: background .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+.academic-class-offering-subjects .academic-level-options__grid input[type="checkbox"]:checked {
+  border-color: #477d4d;
+  background: #477d4d;
+}
+.academic-class-offering-subjects .academic-level-options__grid input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid #fff;
+  border-width: 0 1.6px 1.6px 0;
+  transform: rotate(45deg);
+}
+.academic-class-offering-subjects .academic-level-options__grid input[type="checkbox"]:focus-visible {
+  outline: 2px solid #8bb68d;
+  outline-offset: 2px;
+}
+.academic-class-offering-subjects > small {
+  margin-top: 10px;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.academic-class-offering-form > .academic-allocation-actions {
+  grid-area: actions;
+  align-self: end;
+  justify-content: flex-start;
+  padding-bottom: 1px;
+}
+@media (max-width: 900px) {
+  .academic-class-offering-form {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "year term"
+      "class requirement"
+      "subjects subjects"
+      "actions actions";
+  }
+  .academic-class-offering-subjects .academic-level-options__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .academic-class-offering-form {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "year"
+      "term"
+      "class"
+      "requirement"
+      "subjects"
+      "actions";
+  }
+  .academic-class-offering-subjects .academic-level-options__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px 12px;
+  }
+  .academic-class-offering-form > .academic-allocation-actions > button {
+    flex: 1 1 auto;
+  }
+}
