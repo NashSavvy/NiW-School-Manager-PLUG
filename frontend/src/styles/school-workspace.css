@@ -1779,3 +1779,7 @@
 .staff-initial-manager small{font-size:9px;color:#738075;font-weight:500}
 .staff-register-period-cell{min-width:190px;max-width:270px;color:#5d6b60;font-size:9px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:620px){.staff-initial-manager{grid-template-columns:1fr}.staff-initial-manager>.staff-section-divider,.staff-initial-manager>.staff-manager-toggle{grid-column:1}}
+
+/* Give the expanded staff register enough room for its new responsibility-period column. */
+.staff-workspace .school-module-records .school-module-table{min-width:1320px}
+.staff-workspace .school-module-records .school-module-table th:nth-child(7){min-width:190px}
