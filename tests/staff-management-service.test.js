@@ -648,13 +648,13 @@ test('failed staff registration audit rolls back staff, teacher and initial mana
 test('Staff Register shows responsibility period and places Staff Archive after class-centred allocation overview',()=>{
   const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
   const allocation=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/TeachingAllocationPanel.tsx'),'utf8');
-  assert.match(panel,/<th>Responsibility period<\\/th>/);
+  assert.match(panel,/<th>Responsibility period<\/th>/);
   assert.match(panel,/Class_Manager_Responsibility_Period/);
   assert.match(panel,/staffManagerPeriod/);
   assert.ok(panel.indexOf('<TeachingAllocationPanel')<panel.indexOf('staff-archive-panel'));
   assert.match(allocation,/Class-centred allocation overview/);
   assert.match(allocation,/existingTeachingClassIds/);
-  assert.match(allocation,/disabled=\\{locked\\}/);
+  assert.match(allocation,/disabled=\{locked\}/);
   assert.match(allocation,/Already assigned/);
 });
 
