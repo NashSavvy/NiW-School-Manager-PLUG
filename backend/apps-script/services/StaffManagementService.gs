@@ -100,15 +100,24 @@ function getSchoolStaffWorkspace_(params) {
   var currentDate = new Date().toISOString().slice(0, 10);
   staff = staff.map(function (x) {
     x.Role = staffRoleForDisplay_(x.Role, x.Staff_Category);
-    var managerClasses = classManagementAssignments.filter(function (a) {
+    var managerRecords = classManagementAssignments.filter(function (a) {
       return String(a.Staff_ID) === String(x.Staff_ID) &&
         String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
         staffClassManagementAssignmentIsEffective_(a, classMap, yearMap, termMap, currentDate);
-    }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    });
+    var managerClasses = managerRecords.map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
     // The class-management rules allow one current class per staff member.
     // Flag legacy/inconsistent data rather than displaying a misleading list.
     x.Class_Manager_Class = managerClasses.length > 1 ? 'Review conflicting assignments' : (managerClasses[0] || '');
     x.Class_Manager_Classes = x.Class_Manager_Class;
+    var currentManager = managerRecords.length === 1 ? managerRecords[0] : null;
+    x.Class_Manager_Academic_Year = currentManager ? (currentManager.Academic_Year_Name || '') : '';
+    x.Class_Manager_Term = currentManager ? (currentManager.Term_Name || 'All Terms') : '';
+    x.Class_Manager_Start_Date = currentManager ? String(currentManager.Start_Date || '') : '';
+    x.Class_Manager_End_Date = currentManager ? String(currentManager.End_Date || '') : '';
+    x.Class_Manager_Responsibility_Period = currentManager ?
+      [x.Class_Manager_Academic_Year, x.Class_Manager_Term, x.Class_Manager_Start_Date && x.Class_Manager_End_Date ?
+        (x.Class_Manager_Start_Date + ' to ' + x.Class_Manager_End_Date) : ''].filter(Boolean).join(' · ') : '';
 
     var teachingClasses = assignments.filter(function (a) {
       return String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
@@ -188,14 +197,40 @@ function createSchoolStaff_(params) {
     if (record.Employment_Start_Date && record.Employment_End_Date && record.Employment_End_Date < record.Employment_Start_Date) {
       throw apiError_('INVALID_EMPLOYMENT_DATES', 'The employment end date must be on or after the start date.');
     }
-    var staffRow = staffAppendRecord_(context.spreadsheet, 'Staff', record);
-    var teacherRow = 0;
+
+    // Validate the optional initial class-management responsibility before the
+    // first workbook write. It remains a separate ledger record linked by Staff_ID.
+    var managerInput = params.classManagement || null;
+    var managerCandidate = null;
+    if (managerInput && managerInput.enabled) {
+      if (category !== 'TEACHING') throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only teaching staff can be assigned as a class manager.');
+      managerCandidate = staffPrepareClassManagementAssignment_(context, {
+        staffId: id, classId: managerInput.classId, academicYearId: managerInput.academicYearId,
+        termId: managerInput.termId, startDate: managerInput.startDate, endDate: managerInput.endDate,
+        firebaseUid: params.firebaseUid
+      }, null, record);
+      var existingManagers = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
+      if (existingManagers.some(function (item) { return staffClassManagementConflicts_(managerCandidate, item, context); })) {
+        throw apiError_('CLASS_MANAGER_CONFLICT', 'This staff member already manages another class, or this class already has a manager, during an overlapping period.');
+      }
+    }
+
+    var staffRow = 0, teacherRow = 0, managerRow = 0;
     try {
+      staffRow = staffAppendRecord_(context.spreadsheet, 'Staff', record);
       if (category === 'TEACHING') teacherRow = staffSyncTeacher_(context.spreadsheet, record);
-      writeAcademicAudit_(context, 'CREATE_STAFF', 'STAFF', 'STAFF', id, 'Registered ' + record.Full_Name + ' as ' + category.toLowerCase() + ' staff.');
+      if (managerCandidate) {
+        staffAppendClassManagementRecord_(context, managerCandidate);
+        managerRow = 1;
+      }
+      writeAcademicAudit_(context, managerCandidate ? 'CREATE_STAFF_WITH_CLASS_MANAGER' : 'CREATE_STAFF',
+        'STAFF', 'STAFF', id, 'Registered ' + record.Full_Name + ' as ' + category.toLowerCase() +
+        ' staff.' + (managerCandidate ? ' Initial class-management responsibility assigned to class ' + managerCandidate.Class_ID +
+        ' for ' + managerCandidate.Academic_Year_ID + (managerCandidate.Term_ID ? ' / ' + managerCandidate.Term_ID : ' / All Terms') + '.' : ''));
     } catch (error) {
+      if (managerRow) staffDeleteRow_(context.spreadsheet, 'Class_Management_Assignments', 'Management_Assignment_ID', managerCandidate.Management_Assignment_ID, context.schoolId);
       if (teacherRow) staffDeleteRow_(context.spreadsheet, 'Teachers', 'Teacher_ID', id, context.schoolId);
-      staffDeleteRow_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId);
+      if (staffRow) staffDeleteRow_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId);
       throw error;
     }
     return record;
@@ -1221,12 +1256,12 @@ function endSchoolClassManagementAssignment_(params) {
   } finally { lock.releaseLock(); }
 }
 
-function staffPrepareClassManagementAssignment_(context, params, original) {
+function staffPrepareClassManagementAssignment_(context, params, original, staffOverride) {
   var staffId = staffText_(params.staffId, 100, 'Select a staff member.');
   var classId = staffText_(params.classId, 100, 'Select a class.');
   var yearId = staffText_(params.academicYearId, 100, 'Select an academic year.');
   var termId = String(params.termId || '').trim();
-  var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID').find(function (x) {
+  var staff = staffOverride || staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID').find(function (x) {
     return String(x.Staff_ID) === staffId;
   });
   if (!staff || String(staff.Staff_Category).toUpperCase() !== 'TEACHING' || String(staff.Staff_Status).toUpperCase() !== 'ACTIVE') {
