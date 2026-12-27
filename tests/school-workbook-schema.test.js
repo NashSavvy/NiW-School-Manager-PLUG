@@ -4,11 +4,60 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 53 tabs',()=>{
-  assert.equal(contract.version,'1.4.8'); assert.equal(contract.tabCount,53); assert.equal(Object.keys(contract.tabs).length,53);
+  assert.equal(contract.version,'1.4.9'); assert.equal(contract.tabCount,53); assert.equal(Object.keys(contract.tabs).length,53);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
   assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
   assert.ok(contract.tabs.School_Profile.headers.includes('Headteacher_Position'));
 });
+
+test('schema 1.4.9 seeds the default school subject catalogue once without overwriting existing catalogues',()=>{
+  const source=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  let id=0;
+  const context=vm.createContext({
+    apiError_:(code,message)=>Object.assign(new Error(message),{code}),
+    Utilities:{getUuid:()=>String(++id).padStart(32,'0')}
+  });
+  new vm.Script(source).runInContext(context);
+  function makeSheet(rows){
+    return {
+      rows,
+      getLastRow(){return this.rows.length;},
+      getLastColumn(){return this.rows[0].length;},
+      getRange(row,col,rowCount,colCount){
+        const sheet=this;
+        return {
+          getDisplayValues(){return Array.from({length:rowCount},(_,r)=>sheet.rows[row-1+r].slice(col-1,col-1+colCount).map(v=>String(v??'')));},
+          getValue(){return sheet.rows[row-1][col-1];}
+        };
+      },
+      appendRow(row){this.rows.push(row.slice());}
+    };
+  }
+  const profile=makeSheet([['School_ID'],['SCH-TEST-001']]);
+  const subjectHeaders=['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At','Applicable_Education_Levels'];
+  const subjects=makeSheet([subjectHeaders]);
+  const workbook={getSheetByName(name){return name==='School_Profile'?profile:name==='Subjects'?subjects:null;}};
+  context.seedDefaultSchoolSubjects_(workbook);
+  assert.equal(subjects.rows.length-1,19);
+  const creche=subjects.rows.slice(1).filter(row=>row[10].split(',').includes('CRECHE'));
+  const nursery=subjects.rows.slice(1).filter(row=>row[10].split(',').includes('NURSERY'));
+  const kg=subjects.rows.slice(1).filter(row=>row[10].split(',').includes('KINDERGARTEN'));
+  const primary=subjects.rows.slice(1).filter(row=>row[10].split(',').includes('PRIMARY'));
+  const jhs=subjects.rows.slice(1).filter(row=>row[10].split(',').includes('JHS'));
+  assert.equal(creche.length,5);
+  assert.equal(nursery.length,5);
+  assert.equal(kg.length,5);
+  assert.equal(primary.length,14);
+  assert.equal(jhs.length,11);
+  context.seedDefaultSchoolSubjects_(workbook);
+  assert.equal(subjects.rows.length-1,19,'repeated migrations must not create duplicate catalogue records');
+  const existingWorkbook={getSheetByName(name){return name==='School_Profile'?profile:name==='Subjects'?makeSheet([subjectHeaders,['SUB-EXISTING','SCH-TEST-001','CUSTOM-1','Custom subject','PRIMARY','OTHER',1,'ACTIVE','','','PRIMARY']]):null;}};
+  const existingSheet=existingWorkbook.getSheetByName('Subjects');
+  existingWorkbook.getSheetByName=(name)=>name==='School_Profile'?profile:name==='Subjects'?existingSheet:null;
+  context.seedDefaultSchoolSubjects_(existingWorkbook);
+  assert.equal(existingSheet.rows.length,2,'a school-managed catalogue must not be overwritten or supplemented');
+});
+
 test('school-day register supplies terminal report attendance denominator',()=>{
   const fields=contract.tabs.School_Attendance_Days.headers;
   for(const f of ['School_ID','Academic_Year_ID','Term_ID','Attendance_Date','Day_Status','Is_Countable_Day']) assert.ok(fields.includes(f));
@@ -245,7 +294,8 @@ test('subject catalogue records remain the source for offerings without a separa
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   const service=fs.readFileSync(path.join(root,'backend/apps-script/services/AcademicSetupService.gs'),'utf8');
   assert.equal(academics.includes('<h2>Subject catalogue</h2>'),false);
-  assert.match(academics,/data\.subjects\.filter\(\(subject\) => subject\.Subject_Status === 'ACTIVE'/);
+  assert.match(academics,/const subjectCatalogue = data\.subjects\.length \? data\.subjects : \(data\.activeSubjects \|\| \[\]\)/);
+  assert.match(academics,/subjectCatalogue\.filter\(\(subject\) =>/);
   assert.match(api,/'subject':\s*\{\s*method:\s*'PATCH'/);
   assert.match(api,/scriptAction:\s*'updateSchoolSubject'/);
   assert.match(service,/function updateSchoolSubject_\(params\)/);
