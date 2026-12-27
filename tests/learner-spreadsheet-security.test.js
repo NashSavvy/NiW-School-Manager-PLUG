@@ -21,9 +21,9 @@ test('vulnerable SheetJS dependency is removed and maintained browser XLSX libra
 
 test('learner import uses browser-safe XLSX reader and writer without changing CSV parsing', () => {
   const panel = read('frontend/src/pages/LearnerManagementPanel.tsx');
-  assert.match(panel, /import \{ readSheet \} from 'read-excel-file\/browser'/);
+  assert.match(panel, /import readXlsxFile from 'read-excel-file\/browser'/);
   assert.match(panel, /import writeExcelFile from 'write-excel-file\/browser'/);
-  assert.match(panel, /readSheet\(file,\{worker:false\}\)/);
+  assert.match(panel, /readXlsxFile\(file,\{worker:false\}\)/);
   assert.match(panel, /parseCsvMatrix\(new TextDecoder\('utf-8'\)\.decode\(buffer\)\)/);
   assert.match(panel, /downloadCsvTemplate/);
   assert.doesNotMatch(panel, /from 'xlsx'|XLSX\./);
@@ -47,7 +47,7 @@ test('legacy XLS workbooks are rejected with a safe conversion instruction', () 
 
 test('XLSX read/write packages round-trip a guardian phone as text and retain the two-sheet template structure', async () => {
   const writeExcelFile = (await import('write-excel-file/node')).default;
-  const { readSheet } = await import('read-excel-file/node');
+  const readXlsxFile = (await import('read-excel-file/node')).default;
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'niw-xlsx-test-'));
   const filePath = path.join(directory, 'learner-template.xlsx');
   try {
@@ -69,10 +69,10 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
       }
     ];
     await writeExcelFile(workbook, { worker: false }).toFile(filePath);
-    const rows = await readSheet(filePath, { worker: false });
+    const rows = await readXlsxFile(filePath, { worker: false });
     assert.equal(rows[1][0], '0249040730');
     assert.equal(rows[1][1], 'Ama');
-    const instructions = await readSheet(filePath, { sheet: 2, worker: false });
+    const instructions = await readXlsxFile(filePath, { sheet: 2, worker: false });
     assert.match(String(instructions[0][0]), /NIW SCHOOL MANAGER/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
