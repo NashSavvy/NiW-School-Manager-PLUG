@@ -107,8 +107,13 @@ export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{i
   const activeAssignments=data.assignments.filter(x=>(x.Teacher_ID===((eligibleTeachers.find(s=>s.Staff_ID===staffId)?.Teacher_ID)||staffId))&&['ACTIVE','SUSPENDED'].includes(String(x.Assignment_Status).toUpperCase())&&['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].includes(x.Assignment_Type));
   const selectedTeacher=eligibleTeachers.find(x=>x.Staff_ID===staffId);
   const period=periodFor(data.academicYears,data.academicTerms,academicYearId,termId);
+  const periodTeachingAssignments=data.assignments.filter(x=>x.Teacher_ID===(selectedTeacher?.Teacher_ID||staffId)&&x.Assignment_Status==='ACTIVE'&&['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].includes(x.Assignment_Type)&&x.Academic_Year_ID===academicYearId&&(!termId||!x.Term_ID||x.Term_ID===termId)&&(!period.end||!x.Start_Date||x.Start_Date<=period.end)&&(!period.start||!x.End_Date||x.End_Date>=period.start));
+  const existingTeachingClassIds=Array.from(new Set(periodTeachingAssignments.map(x=>x.Class_ID)));
+  const allSelectedClassIds=Array.from(new Set([...existingTeachingClassIds,...selectedClassIds]));
+  useEffect(()=>{setSelectedClassIds([]);setSubjectIdsByClass({});},[staffId,academicYearId,termId]);
 
   function toggleClass(classId:string){
+    if(existingTeachingClassIds.includes(classId))return;
     setSelectedClassIds(current=>current.includes(classId)?current.filter(x=>x!==classId):[...current,classId]);
     setSubjectIdsByClass(current=>({...current,[classId]:current[classId]||[]}));
   }
@@ -131,9 +136,9 @@ export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{i
   }
   async function addSelectedToDraft(){
     if(!staffId||!selectedTeacher){setFeedback({kind:'error',message:'Select an active teaching staff member before adding allocations.'});return;}
-    if(!selectedClassIds.length){setFeedback({kind:'error',message:'Select at least one class.'});return;}
+    if(!allSelectedClassIds.length){setFeedback({kind:'error',message:'Select at least one class.'});return;}
     const additions:DraftItem[]=[];
-    selectedClassIds.forEach(classId=>{
+    allSelectedClassIds.forEach(classId=>{
       (subjectIdsByClass[classId]||[]).forEach(subjectId=>{
         const cls=data.classes.find(x=>x.Class_ID===classId);
         const subject=data.subjects.find(x=>x.Subject_ID===subjectId);
@@ -223,21 +228,23 @@ export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{i
         </div>
         <fieldset className="academic-level-options">
           <legend>Class selection</legend>
-          <div className="academic-level-options__grid">{classesForYear.map(x=><label key={x.Class_ID}><input type="checkbox" checked={selectedClassIds.includes(x.Class_ID)} onChange={()=>toggleClass(x.Class_ID)}/>{x.Class_Name}</label>)}</div>
+          <p className="staff-overview-muted">Classes with confirmed teaching allocations for this teacher and period are automatically selected and locked. Select additional classes where new teaching responsibilities are required.</p>
+          <div className="academic-level-options__grid">{classesForYear.map(x=>{const locked=existingTeachingClassIds.includes(x.Class_ID);return <label key={x.Class_ID}><input type="checkbox" checked={allSelectedClassIds.includes(x.Class_ID)} disabled={locked} onChange={()=>toggleClass(x.Class_ID)}/>{x.Class_Name}{locked&&<small>Already assigned · locked</small>}</label>;})}</div>
         </fieldset>
-        {selectedClassIds.map(classId=>{
+        {allSelectedClassIds.map(classId=>{
           const cls=data.classes.find(x=>x.Class_ID===classId);
           const offerings=offeringsFor(classId);
           return <fieldset className="academic-level-options" key={classId}>
             <legend>Applicable offered subjects · {cls?.Class_Name||classId}</legend>
             <div className="academic-level-options__grid">{offerings.map(offering=>{
               const subject=data.subjects.find(x=>x.Subject_ID===offering.Subject_ID);
-              return subject?<label key={subject.Subject_ID}><input type="checkbox" checked={(subjectIdsByClass[classId]||[]).includes(subject.Subject_ID)} onChange={()=>toggleSubject(classId,subject.Subject_ID)}/>{subject.Subject_Name}</label>:null;
+              const alreadyAssigned=periodTeachingAssignments.some(x=>x.Class_ID===classId&&x.Subject_ID===offering.Subject_ID);
+              return subject?<label key={subject.Subject_ID}><input type="checkbox" checked={(subjectIdsByClass[classId]||[]).includes(subject.Subject_ID)} disabled={alreadyAssigned} onChange={()=>toggleSubject(classId,subject.Subject_ID)}/>{subject.Subject_Name}{alreadyAssigned&&<small>Already assigned</small>}</label>:null;
             })}</div>
             {!offerings.length&&<small>No active subject offerings exist for this class and period. Configure the class-subject offering in Academics first.</small>}
           </fieldset>;
         })}
-        <div className="academic-allocation-actions"><button type="button" className="button button--primary" disabled={saving||draftLoading||!staffId||!selectedClassIds.length} onClick={()=>void addSelectedToDraft()}>{saving?'Saving…':'Add selected subjects to draft'}</button><button type="button" className="button button--outline" disabled={saving} onClick={()=>{setSelectedClassIds([]);setSubjectIdsByClass({});setSharedGroupId('');}}>Clear selection</button></div>
+        <div className="academic-allocation-actions"><button type="button" className="button button--primary" disabled={saving||draftLoading||!staffId||!allSelectedClassIds.length} onClick={()=>void addSelectedToDraft()}>{saving?'Saving…':'Add selected subjects to draft'}</button><button type="button" className="button button--outline" disabled={saving} onClick={()=>{setSelectedClassIds([]);setSubjectIdsByClass({});setSharedGroupId('');}}>Clear selection</button></div>
         <div className="school-panel-heading"><div><h3>Saved teacher draft</h3><p>{draft?('Draft '+draft.Draft_ID+' · Version '+draft.Draft_Version):'Select a teacher and add class-subject allocations to create a persistent draft.'}</p></div><span className="school-module-count">{draftItems.length} draft item(s)</span></div>
         {draftLoading?<p className="learner-loading">Loading saved draft…</p>:draftItems.length?<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Class</th><th>Subject</th><th>Type</th><th>Academic period</th><th>Effective dates</th><th>Action</th></tr></thead><tbody>{draftItems.map(x=><tr key={x.Draft_Item_ID}><td>{x.Class_Name||x.Class_ID}</td><td>{x.Subject_Name||x.Subject_ID}</td><td>{x.Assignment_Type==='ROTATIONAL_TEACHER'?'Rotational Teacher':'Subject Teacher'}</td><td>{x.Academic_Year_Name||x.Academic_Year_ID} · {x.Term_Name||'All Terms'}</td><td>{x.Start_Date}{x.End_Date?' to '+x.End_Date:''}</td><td><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>void removeDraftItem(x.Draft_Item_ID)}>Remove</button></td></tr>)}</tbody></table></div>:<div className="school-module-empty"><strong>No saved allocations in this draft yet.</strong><p>Add subjects for one or more classes. The draft remains inactive until the complete batch is confirmed.</p></div>}
         <div className="academic-allocation-actions"><span className="staff-overview-muted">Drafts do not activate permissions. Confirmation validates the entire batch before any active assignment is written.</span><button type="button" className="button button--primary" disabled={saving||draftLoading||!draft||!draftItems.length} onClick={()=>void confirmDraft()}>Review and confirm complete batch</button></div>
