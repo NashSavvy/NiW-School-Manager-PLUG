@@ -215,22 +215,20 @@ function createSchoolStaff_(params) {
       }
     }
 
-    var staffRow = 0, teacherRow = 0, managerRow = 0;
     try {
-      staffRow = staffAppendRecord_(context.spreadsheet, 'Staff', record);
-      if (category === 'TEACHING') teacherRow = staffSyncTeacher_(context.spreadsheet, record);
-      if (managerCandidate) {
-        staffAppendClassManagementRecord_(context, managerCandidate);
-        managerRow = 1;
-      }
+      staffAppendRecord_(context.spreadsheet, 'Staff', record);
+      if (category === 'TEACHING') staffSyncTeacher_(context.spreadsheet, record);
+      if (managerCandidate) staffAppendClassManagementRecord_(context, managerCandidate);
       writeAcademicAudit_(context, managerCandidate ? 'CREATE_STAFF_WITH_CLASS_MANAGER' : 'CREATE_STAFF',
         'STAFF', 'STAFF', id, 'Registered ' + record.Full_Name + ' as ' + category.toLowerCase() +
         ' staff.' + (managerCandidate ? ' Initial class-management responsibility assigned to class ' + managerCandidate.Class_ID +
         ' for ' + managerCandidate.Academic_Year_ID + (managerCandidate.Term_ID ? ' / ' + managerCandidate.Term_ID : ' / All Terms') + '.' : ''));
     } catch (error) {
-      if (managerRow) staffDeleteRow_(context.spreadsheet, 'Class_Management_Assignments', 'Management_Assignment_ID', managerCandidate.Management_Assignment_ID, context.schoolId);
-      if (teacherRow) staffDeleteRow_(context.spreadsheet, 'Teachers', 'Teacher_ID', id, context.schoolId);
-      if (staffRow) staffDeleteRow_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId);
+      // Delete by the newly generated IDs even if a sheet write failed before
+      // returning its row number. This makes partial writes recoverable too.
+      if (managerCandidate) staffDeleteRow_(context.spreadsheet, 'Class_Management_Assignments', 'Management_Assignment_ID', managerCandidate.Management_Assignment_ID, context.schoolId);
+      if (category === 'TEACHING') staffDeleteRow_(context.spreadsheet, 'Teachers', 'Teacher_ID', id, context.schoolId);
+      staffDeleteRow_(context.spreadsheet, 'Staff', 'Staff_ID', id, context.schoolId);
       throw error;
     }
     return record;
