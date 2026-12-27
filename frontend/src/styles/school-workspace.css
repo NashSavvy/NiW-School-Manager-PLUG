@@ -1556,3 +1556,31 @@
 .teaching-allocation-workspace .school-module-table td{vertical-align:middle}
 .teaching-allocation-workspace .school-module-empty{margin-top:10px}
 @media(max-width:760px){.staff-register-actions{min-width:145px}.teaching-allocation-workspace .academic-form-grid{grid-template-columns:1fr}}
+
+
+/* School Management profile */
+.school-profile-panel { display: grid; gap: 18px; }
+.school-profile-form { display: grid; gap: 18px; }
+.school-profile-section-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.school-profile-section { display: grid; gap: 12px; min-width: 0; padding: 16px; border: 1px solid var(--school-border, #dfe5e1); border-radius: 12px; background: var(--school-surface, #fff); }
+.school-profile-section > label { display: grid; gap: 6px; color: var(--school-text, #26332c); font-size: 12px; font-weight: 600; }
+.school-profile-section input:not([type="file"]), .school-profile-section textarea { width: 100%; min-width: 0; border: 1px solid var(--school-border, #d6ddd8); border-radius: 8px; padding: 9px 10px; color: var(--school-text, #26332c); background: #fff; font: inherit; font-size: 13px; }
+.school-profile-section input[readonly] { background: #f4f6f4; color: #66736b; }
+.school-profile-logo-row { display: flex; align-items: center; gap: 14px; padding: 12px; border: 1px dashed var(--school-border, #d6ddd8); border-radius: 10px; }
+.school-profile-crest-frame { display: flex; flex: 0 0 104px; width: 104px; height: 104px; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--school-border, #d6ddd8); border-radius: 10px; background: #f7f8f7; color: #78837c; text-align: center; font-size: 11px; }
+.school-profile-crest-frame img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; }
+.school-profile-logo-copy { display: grid; gap: 6px; min-width: 0; }
+.school-profile-logo-copy strong { font-size: 13px; }
+.school-profile-logo-copy small, .school-profile-readonly-note, .school-profile-registration-details { color: #68746d; font-size: 11px; line-height: 1.5; }
+.school-profile-logo-copy input[type="file"] { max-width: 100%; font-size: 11px; }
+.school-profile-registration-details { display: grid; gap: 4px; padding-top: 6px; border-top: 1px solid var(--school-border, #e2e7e3); }
+.school-profile-registration-details strong { color: #344239; }
+.school-profile-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.school-profile-form-actions p { margin: 0; }
+.school-management-setup .academic-calendar-panel .academic-calendar-management-grid { grid-template-columns: minmax(0, 1fr); }
+.school-management-setup .academic-school-classes { margin-top: 16px; }
+
+@media (max-width: 820px) {
+  .school-profile-section-grid { grid-template-columns: minmax(0, 1fr); }
+  .school-profile-logo-row { align-items: flex-start; }
+}
