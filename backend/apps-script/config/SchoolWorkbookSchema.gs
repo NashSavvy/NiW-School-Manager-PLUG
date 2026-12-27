@@ -2,8 +2,8 @@
  * NiW School Manager PLUG — school workbook schema and template seeding.
  * Schema upgrades are additive; this code never deletes tabs, rows or columns.
  */
-const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.4.8';
-const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.4.8';
+const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.4.9';
+const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.4.9';
 const NIW_SCHOOL_WORKBOOK_TABS_ = {
   "School_Profile": [
     "School_ID",
@@ -1261,6 +1261,7 @@ function writeInitialSchoolProfile_(spreadsheet,profile) {
 }
 
 function seedSchoolDefaults_(spreadsheet) {
+  seedDefaultSchoolSubjects_(spreadsheet);
   var sheet=spreadsheet.getSheetByName('School_Settings');
   var last=sheet.getLastRow();
   var existing=last>1?sheet.getRange(2,1,last-1,1).getDisplayValues().map(function (row) { return row[0]; }):[];
@@ -1276,6 +1277,76 @@ function seedSchoolDefaults_(spreadsheet) {
     ['ATTENDANCE_MISSING_ENTRY_POLICY','UNRECORDED_NOT_ABSENT','TEXT']
   ].forEach(function (item) {
     if (existing.indexOf(item[0])===-1) sheet.appendRow([item[0],item[1],item[2],now,'NIW_SYSTEM']);
+  });
+}
+
+/**
+ * Seed the standard NiW Ghana basic-school subject catalogue once per school.
+ * Existing school-managed catalogues are never overwritten or supplemented.
+ * This is deliberately additive and idempotent for schema upgrades.
+ */
+function seedDefaultSchoolSubjects_(spreadsheet) {
+  var sheet = spreadsheet.getSheetByName('Subjects');
+  var profile = spreadsheet.getSheetByName('School_Profile');
+  if (!sheet || !profile || profile.getLastRow() < 2) return;
+  var profileHeaders = profile.getRange(1, 1, 1, profile.getLastColumn()).getDisplayValues()[0]
+    .map(function (value) { return String(value || '').trim(); });
+  var schoolIdIndex = profileHeaders.indexOf('School_ID');
+  if (schoolIdIndex < 0) return;
+  var schoolId = String(profile.getRange(2, schoolIdIndex + 1).getValue() || '').trim();
+  if (!schoolId) return;
+
+  var headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getDisplayValues()[0]
+    .map(function (value) { return String(value || '').trim(); });
+  var subjectSchoolIndex = headers.indexOf('School_ID');
+  if (subjectSchoolIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The Subjects worksheet is missing its School_ID column.');
+  if (sheet.getLastRow() > 1) {
+    var existingRows = sheet.getRange(2, 1, sheet.getLastRow() - 1, sheet.getLastColumn()).getDisplayValues();
+    if (existingRows.some(function (row) { return String(row[subjectSchoolIndex] || '').trim() === schoolId; })) return;
+  }
+
+  var earlyYears = 'CRECHE,NURSERY,KINDERGARTEN';
+  var sharedBasic = 'PRIMARY,JHS';
+  var definitions = [
+    ['PRESCHOOL-PENMANSHIP', 'Penmanship', earlyYears],
+    ['PRESCHOOL-NUMERACY', 'Numeracy', earlyYears],
+    ['PRESCHOOL-LANGUAGE-LITERACY', 'Language and Literacy', earlyYears],
+    ['PRESCHOOL-OUR-WORLD-PEOPLE', 'Our World & Our People', earlyYears],
+    ['PRESCHOOL-CREATIVE-ARTS', 'Creative Arts', earlyYears],
+    ['BASIC-MATHEMATICS', 'Mathematics', sharedBasic],
+    ['BASIC-ENGLISH-LANGUAGE', 'English Language', sharedBasic],
+    ['BASIC-SCIENCE', 'Science', sharedBasic],
+    ['BASIC-RELIGIOUS-MORAL-EDUCATION', 'Religious & Moral Education', sharedBasic],
+    ['BASIC-COMPUTING', 'Computing', sharedBasic],
+    ['BASIC-GHANAIAN-LANGUAGE', 'Ghanaian Language', sharedBasic],
+    ['BASIC-FRENCH', 'French', sharedBasic],
+    ['BASIC-PHYSICAL-EDUCATION', 'Physical Education', sharedBasic],
+    ['PRIMARY-HISTORY', 'History', 'PRIMARY'],
+    ['PRIMARY-OUR-WORLD-PEOPLE', 'Our World & Our People', 'PRIMARY'],
+    ['PRIMARY-CREATIVE-ARTS', 'Creative Arts', 'PRIMARY'],
+    ['JHS-SOCIAL-STUDIES', 'Social Studies', 'JHS'],
+    ['JHS-CREATIVE-ARTS-DESIGN', 'Creative Arts & Design', 'JHS'],
+    ['JHS-CAREER-TECHNOLOGY', 'Career Technology', 'JHS']
+  ];
+  var now = new Date().toISOString();
+  definitions.forEach(function (item, index) {
+    var levels = item[2].split(',');
+    var record = {
+      Subject_ID: 'SUB-' + Utilities.getUuid().replace(/-/g, '').substring(0, 16).toUpperCase(),
+      School_ID: schoolId,
+      Subject_Code: item[0],
+      Subject_Name: item[1],
+      Education_Level: levels[0],
+      Applicable_Education_Levels: item[2],
+      Subject_Category: 'OTHER',
+      Display_Order: index + 1,
+      Subject_Status: 'ACTIVE',
+      Created_At: now,
+      Updated_At: now
+    };
+    sheet.appendRow(headers.map(function (header) {
+      return Object.prototype.hasOwnProperty.call(record, header) ? record[header] : '';
+    }));
   });
 }
 
