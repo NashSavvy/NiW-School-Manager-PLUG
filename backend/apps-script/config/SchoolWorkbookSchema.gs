@@ -2,8 +2,8 @@
  * NiW School Manager PLUG — school workbook schema and template seeding.
  * Schema upgrades are additive; this code never deletes tabs, rows or columns.
  */
-const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.4.3';
-const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.4.3';
+const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.4.7';
+const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.4.7';
 const NIW_SCHOOL_WORKBOOK_TABS_ = {
   "School_Profile": [
     "School_ID",
@@ -111,6 +111,27 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Changed_By",
     "Created_At"
   ],
+  "Class_Management_Assignments": [
+    "Management_Assignment_ID",
+    "School_ID",
+    "Staff_ID",
+    "Class_ID",
+    "Academic_Year_ID",
+    "Term_ID",
+    "Start_Date",
+    "End_Date",
+    "Assignment_Status",
+    "Assigned_By",
+    "Created_At",
+    "Updated_At",
+    "End_Reason",
+    "Legacy_Assignment_ID",
+    "Ended_By",
+    "Ended_At",
+    "Supersedes_Assignment_ID",
+    "Superseded_By",
+    "Scheduled_End_Date"
+  ],
   "Learner_Class_History": [
     "History_ID",
     "School_ID",
@@ -174,7 +195,47 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Assigned_By",
     "Created_At",
     "Term_ID",
-    "Shared_Group_ID"
+    "Shared_Group_ID",
+    "End_Reason",
+    "Ended_By",
+    "Ended_At",
+    "Scheduled_End_Date"
+  ],
+  "Teacher_Assignment_Drafts": [
+    "Draft_ID",
+    "School_ID",
+    "Staff_ID",
+    "Draft_Status",
+    "Draft_Version",
+    "Created_By",
+    "Created_At",
+    "Updated_By",
+    "Updated_At",
+    "Confirmed_By",
+    "Confirmed_At",
+    "Confirmed_Batch_ID",
+    "Confirmed_Count"
+  ],
+  "Teacher_Assignment_Draft_Items": [
+    "Draft_Item_ID",
+    "School_ID",
+    "Draft_ID",
+    "Class_ID",
+    "Subject_ID",
+    "Assignment_Type",
+    "Academic_Year_ID",
+    "Term_ID",
+    "Start_Date",
+    "End_Date",
+    "Shared_Group_ID",
+    "Item_Status",
+    "Created_By",
+    "Created_At",
+    "Updated_By",
+    "Updated_At",
+    "Replaced_By",
+    "Replaced_At",
+    "Confirmed_Assignment_ID"
   ],
   "Academic_Years": [
     "Academic_Year_ID",

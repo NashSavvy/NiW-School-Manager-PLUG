@@ -1146,6 +1146,7 @@
 .staff-status{display:inline-block;border-radius:20px;padding:4px 8px;font-size:9px;font-weight:700;white-space:nowrap;background:#eaf5e8;color:#356d3b}
 .staff-status--on_leave{background:#fff5df;color:#8b6425}
 .staff-status--inactive{background:#f0f2ef;color:#667268}
+.staff-status--former{background:#e8edf4;color:#40556f}
 .staff-profile-modal{display:grid;gap:12px}
 .staff-section-divider{border-top:1px solid #e5ebe3;padding-top:14px;margin-top:8px}
 .staff-section-divider h3{margin:0 0 4px;color:#354b39;font-size:13px}
@@ -1529,3 +1530,29 @@
   color: var(--text-primary, #18231c);
   font-size: 10px;
 }
+
+
+/* Independent class-management workspace */
+.staff-class-management{margin-top:18px}
+.staff-management-note{display:grid;gap:3px;margin:12px 0 14px;padding:10px 12px;border:1px solid #e1e9df;border-radius:8px;background:#f8faf6;color:#59685d;font-size:10px;line-height:1.45}
+.staff-management-note strong{color:#355b3b;font-size:10px}
+.staff-management-actions{display:flex;flex-wrap:wrap;gap:5px}
+.staff-management-end{color:#8d5148!important;border-color:#e8d2cd!important;background:#fff8f6!important}
+.staff-class-management .school-module-table{min-width:820px;font-size:10px}
+.staff-class-management .school-module-table th,.staff-class-management .school-module-table td{font-size:9px;padding:8px 7px;vertical-align:top}
+.staff-class-management .staff-form-grid{margin-top:14px}
+@media(max-width:760px){.staff-class-management .school-panel-heading{align-items:flex-start;gap:12px;flex-direction:column}.staff-class-management .school-panel-heading>.button{width:100%}}
+
+
+/* Staff Register teaching-allocation entry point */
+.staff-register-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.staff-allocation-trigger{min-height:29px;padding:5px 9px;border:1px solid #ead9a6;border-radius:6px;background:#fff8e4;color:#785b18;font:inherit;font-size:10px;font-weight:700;white-space:nowrap;cursor:pointer}
+.staff-allocation-trigger:hover:not(:disabled){background:#fff1c5;border-color:#d9bd76}
+.staff-allocation-trigger.is-allocated{border-color:transparent;background:transparent;color:#417b4a;padding-left:2px;padding-right:2px}
+.staff-allocation-trigger:disabled{opacity:.48;cursor:not-allowed}
+.teaching-allocation-workspace{scroll-margin-top:24px}
+.teaching-allocation-workspace .academic-level-options{margin-top:12px}
+.teaching-allocation-workspace .academic-level-options__grid label{font-size:11px}
+.teaching-allocation-workspace .school-module-table td{vertical-align:middle}
+.teaching-allocation-workspace .school-module-empty{margin-top:10px}
+@media(max-width:760px){.staff-register-actions{min-width:145px}.teaching-allocation-workspace .academic-form-grid{grid-template-columns:1fr}}

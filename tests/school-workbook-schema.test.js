@@ -3,8 +3,8 @@ const test=require('node:test'); const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
-test('school workbook schema contains the approved 50 tabs',()=>{
-  assert.equal(contract.version,'1.4.3'); assert.equal(contract.tabCount,50); assert.equal(Object.keys(contract.tabs).length,50);
+test('school workbook schema contains the approved 53 tabs',()=>{
+  assert.equal(contract.version,'1.4.7'); assert.equal(contract.tabCount,53); assert.equal(Object.keys(contract.tabs).length,53);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
@@ -54,7 +54,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.3';
+  let version='1.4.7';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -84,34 +84,45 @@ test('staff workbook supports permanent staff profiles, status history and teach
   for(const field of ['Teacher_ID','Class_ID','Subject_ID','Academic_Year_ID','Assignment_Status']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Term_ID'),'teaching allocations must support optional term scope');
   assert.ok(contract.tabs.Teacher_Assignments.headers.includes('Shared_Group_ID'),'shared subject teaching must require an explicit group identifier');
+  for(const field of ['End_Reason','Ended_By','Ended_At','Scheduled_End_Date']) assert.ok(contract.tabs.Teacher_Assignments.headers.includes(field));
+  for(const field of ['Draft_ID','School_ID','Staff_ID','Draft_Status','Draft_Version','Confirmed_By','Confirmed_At','Confirmed_Batch_ID']) assert.ok(contract.tabs.Teacher_Assignment_Drafts.headers.includes(field));
+  for(const field of ['Draft_Item_ID','Draft_ID','Class_ID','Subject_ID','Academic_Year_ID','Term_ID','Item_Status','Confirmed_Assignment_ID']) assert.ok(contract.tabs.Teacher_Assignment_Draft_Items.headers.includes(field));
+  const management=contract.tabs.Class_Management_Assignments.headers;
+  for(const field of ['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Assignment_Status','Legacy_Assignment_ID','Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By']) assert.ok(management.includes(field));
+  assert.ok(!management.includes('Teacher_ID'),'class management is keyed to the permanent Staff ID, not the teaching assignment identity');
 });
 test('staff API routes require authenticated backend actions and do not expose workbook identifiers',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   assert.match(api,/\bstaff:\s*\{\s*method:\s*'GET'/,'staff route must exist');
-  for(const route of ['staff-register','staff-profile','staff-status','subjects','subject','subject-status','class-subjects','class-subject-status','class-subject-delete','academic-teaching','academic-assignments','academic-assignment-status']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
+  for(const route of ['staff-register','staff-profile','staff-status','class-management-assign','class-management-replace','class-management-end','teaching-draft','teaching-draft-save','teaching-draft-confirm','teaching-assignment-end','subjects','subject','subject-status','class-subjects','class-subject-status','class-subject-delete']) assert.ok(api.includes("'"+route+"'"),route+' route must exist');
   assert.doesNotMatch(api, /'staff-assignment(?:s|-status)?'\s*:/, 'Staff Management must not expose teaching allocation write routes');
   assert.doesNotMatch(api, /staff-delete|deleteSchoolStaff|getSchoolStaffAccountLink/, 'Staff Management must not expose destructive staff deletion');
-  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','createSchoolStaffAssignments','endSchoolStaffAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus','removeSchoolClassSubject']) assert.ok(api.includes(action),action+' action must be routed');
+  for(const action of ['getSchoolStaffWorkspace','createSchoolStaff','updateSchoolStaff','updateSchoolStaffStatus','endSchoolStaffAssignment','getSchoolTeachingAllocationDraft','saveSchoolTeachingAllocationDraft','confirmSchoolTeachingAllocationDraft','createSchoolClassManagementAssignment','replaceSchoolClassManagementAssignment','endSchoolClassManagementAssignment','getSchoolStaffWorkspace','createSchoolSubject','updateSchoolSubject','createSchoolClassSubject','updateSchoolClassSubjectStatus','removeSchoolClassSubject']) assert.ok(api.includes(action),action+' action must be routed');
+  assert.doesNotMatch(api,/'academic-(?:teaching|assignments|assignment-status)'\s*:/,'Academics must not expose teaching allocation routes');
   assert.match(api,/verifySchoolSession\(req\)/);
   assert.match(api,/assertSchoolCsrf\(req\)/);
 });
 
-test('Academics owns teaching allocation controls and Staff exposes read-only assignment history',()=>{
+test('Staff Management owns persistent teaching drafts and Academics no longer renders teaching allocation controls',()=>{
   const academics=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolModuleWorkspace.tsx'),'utf8');
   const staff=fs.readFileSync(path.join(root,'frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const teaching=fs.readFileSync(path.join(root,'frontend/src/components/TeachingAllocationPanel.tsx'),'utf8');
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
   const code=fs.readFileSync(path.join(root,'backend/apps-script/Code.gs'),'utf8');
-  assert.match(academics,/AcademicTeachingAllocationPanel/);
-  assert.match(academics,/academic-assignments/);
-  assert.match(academics,/Class-centred allocation overview/);
-  assert.match(staff,/Teaching allocations · read only/);
-  assert.doesNotMatch(staff,/staff-assignments|staff-assignment-status|createSchoolStaffAssignments/);
-  assert.match(api,/'academic-assignments':\s*\{\s*method:\s*'POST'/);
-  assert.match(api,/'academic-assignment-status':\s*\{\s*method:\s*'PATCH'/);
-  assert.match(code,/'createSchoolStaffAssignments'/);
-  assert.match(code,/'endSchoolStaffAssignment'/);
-  assert.doesNotMatch(code,/'createSchoolStaffAssignment',/);
+  assert.doesNotMatch(academics,/AcademicTeachingAllocationPanel|academic-assignments|Class-centred allocation overview/);
+  assert.match(staff,/TeachingAllocationPanel/);
+  assert.match(staff,/Teacher allocated|Allocate Teacher/);
+  assert.match(teaching,/Saved teacher draft/);
+  assert.match(teaching,/Add selected subjects to draft/);
+  assert.match(teaching,/Review and confirm complete batch/);
+  assert.match(teaching,/teaching-draft-save/);
+  assert.match(teaching,/teaching-draft-confirm/);
+  for(const route of ['teaching-draft','teaching-draft-save','teaching-draft-confirm','teaching-assignment-end']) assert.ok(api.includes("'"+route+"'"));
+  for(const action of ['getSchoolTeachingAllocationDraft','saveSchoolTeachingAllocationDraft','confirmSchoolTeachingAllocationDraft']) assert.ok(code.includes(action));
+  assert.match(teaching,/Class-centred allocation overview/);
+  assert.match(teaching,/Confirmed teaching allocation register/);
 });
+
 
 test('class removal is an audited status transition rather than a destructive API operation',()=>{
   const api=fs.readFileSync(path.join(root,'api/school-admin/[action].js'),'utf8');
@@ -179,14 +190,15 @@ test('schema 1.4.3 appends Term_ID to existing class-subject headers without reo
   assert.deepEqual(existing, ['Class_Subject_ID', 'School_ID', 'Class_ID', 'Subject_ID', 'Academic_Year_ID', 'Is_Compulsory', 'Status']);
 });
 
-test('class-subject offering API passes optional term scope to the authenticated backend', () => {
+test('class-subject offering API and Staff teaching allocations preserve optional term scope', () => {
   const api = fs.readFileSync(path.join(root, 'api/school-admin/[action].js'), 'utf8');
   const academics = fs.readFileSync(path.join(root, 'frontend/src/pages/SchoolModuleWorkspace.tsx'), 'utf8');
+  const teaching = fs.readFileSync(path.join(root, 'frontend/src/components/TeachingAllocationPanel.tsx'), 'utf8');
   const service = fs.readFileSync(path.join(root, 'backend/apps-script/services/AcademicSetupService.gs'), 'utf8');
   assert.match(api,/termId: body\.termId \|\| ''/);
   assert.match(academics,/termId: selectedOfferingTermId/);
-  assert.match(academics,/!termId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === termId\)/);
-  assert.match(academics,/!viewTermId \? !item\.Term_ID : \(!item\.Term_ID \|\| item\.Term_ID === viewTermId\)/);
+  assert.match(teaching,/!termId\?!x\.Term_ID:\(!x\.Term_ID\|\|x\.Term_ID===termId\)/);
+  assert.match(teaching,/!viewTermId\|\|!x\.Term_ID\|\|x\.Term_ID===viewTermId/);
   assert.match(service,/String\(x\.Term_ID \|\| ''\) === termId/);
   assert.match(service,/overlapping academic period/);
 });
@@ -257,5 +269,35 @@ test('workspace navigation places Academics before Staff and Staff no longer own
   const staff=fs.readFileSync(path.join(root,'frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
   assert.ok(navigation.indexOf("label: 'Academics'") < navigation.indexOf("label: 'Staff'"));
   assert.doesNotMatch(staff,/PRESCHOOL_SUBJECTS|PRIMARY_SUBJECTS|JHS_SUBJECTS|curriculumSubjectAllowed/);
-  assert.match(staff,/Teaching allocations · read only/);
+  assert.match(staff,/Teaching allocation history/);
+});
+
+test('schema 1.4.6 appends class-management audit and scheduled-end fields without reordering legacy data',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(schemaSource).runInContext(context);
+  const existing=contract.tabs.Class_Management_Assignments.headers.filter(field=>!['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date'].includes(field));
+  let appended=[];
+  const sheet={getLastColumn:()=>existing.length,getRange:()=>({getDisplayValues:()=>[existing],setValues:rows=>{appended=rows[0];}}),setFrozenRows:()=>{}};
+  context.ensureWorkbookHeaderRow_(sheet,contract.tabs.Class_Management_Assignments.headers);
+  assert.deepEqual(appended,['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date']);
+  assert.deepEqual(existing,contract.tabs.Class_Management_Assignments.headers.slice(0,existing.length));
+});
+
+
+test('schema 1.4.7 appends teaching lifecycle fields and provisions persistent draft ledgers',()=>{
+  const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
+  new vm.Script(schemaSource).runInContext(context);
+  const appendedFields=['End_Reason','Ended_By','Ended_At','Scheduled_End_Date'];
+  const existing=contract.tabs.Teacher_Assignments.headers.filter(field=>!appendedFields.includes(field));
+  let appended=[];
+  const sheet={getLastColumn:()=>existing.length,getRange:()=>({getDisplayValues:()=>[existing],setValues:rows=>{appended=rows[0];}}),setFrozenRows:()=>{}};
+  context.ensureWorkbookHeaderRow_(sheet,contract.tabs.Teacher_Assignments.headers);
+  assert.deepEqual(appended,appendedFields);
+  const tabs=vm.runInContext('NIW_SCHOOL_WORKBOOK_TABS_',context);
+  assert.ok(tabs.Teacher_Assignment_Drafts.includes('Draft_Version'));
+  assert.ok(tabs.Teacher_Assignment_Draft_Items.includes('Confirmed_Assignment_ID'));
+  assert.deepEqual(Array.from(tabs.Teacher_Assignment_Drafts),contract.tabs.Teacher_Assignment_Drafts.headers);
+  assert.deepEqual(Array.from(tabs.Teacher_Assignment_Draft_Items),contract.tabs.Teacher_Assignment_Draft_Items.headers);
 });

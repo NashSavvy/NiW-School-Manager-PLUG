@@ -1,17 +1,60 @@
 # Staff Management
 
-Staff Management is the school-scoped staff master and employment register. It is the source of permanent staff identity; teaching allocations are maintained in the existing academic assignment ledger.
+Staff Management is the school-scoped staff master, employment register, Class Management workspace and Teaching Allocations workspace. It owns permanent staff identity and staff lifecycle. Class Management and subject teaching remain separate responsibility domains.
 
-## Staff master and compatibility
+## Permanent staff identity
 
 - Every staff member receives one permanent `Staff_ID`.
-- Teaching staff use the same value as `Teacher_ID` to preserve existing references.
-- Legacy `Teachers` rows are migrated idempotently into `Staff`; legacy IDs and rows are retained.
+- Teaching staff retain the same value as `Teacher_ID` for compatibility with existing academic references.
+- Legacy `Teachers` records migrate idempotently into `Staff`; original identifiers and rows are retained.
 - Profile updates never change permanent identifiers.
-- Staff status changes are retained in `Staff_Status_History`.
-- Going on leave or an explicit `SUSPENDED` status suspends active teaching allocations. Returning restores only allocations still inside their effective academic period and only when restoration does not create a conflicting primary class-teacher allocation. Conflicting rows remain suspended and are surfaced to the administrator. Becoming inactive ends active or suspended allocations. Reactivating an inactive staff member does not revive ended allocations.
+- Status changes are retained in `Staff_Status_History`.
+- Staff Register derives Class Manager classes only from `Class_Management_Assignments` and teaching classes only from confirmed `Teacher_Assignments` rows.
 
-## Academic catalogues and allocations
+## Class Management
+
+`Class_Management_Assignments` is the authoritative ledger for class administration, including class attendance responsibilities, learner remarks and class reports.
+
+- One assignment links a permanent Staff_ID to one saved active Class_ID and an academic year.
+- A blank Term_ID means the whole academic year; a populated Term_ID must belong to that year.
+- Only active registered teaching staff can be assigned as class managers.
+- One primary class manager may hold a class for a given overlapping period. All-Term and term-specific scopes conflict when their effective dates overlap.
+- A staff member may manage one class and independently teach subjects in the same or other classes.
+- Manage/reassign creates a replacement record and retains the previous record with its end date, reason and supersession link.
+- Ending a responsibility retains the row and records End_Reason, Ended_By and Ended_At.
+- Leave and suspension pause active class-management duties. Inactive and Former Staff statuses end them. Restoration from leave/suspension checks for a new overlapping manager; conflicts remain suspended for administrator resolution.
+- Staff Register shows only current, active class-management responsibilities.
+
+## Teaching Allocations
+
+`Teacher_Assignments` is the authoritative ledger for confirmed subject and rotational teaching permissions. New `CLASS_TEACHER` rows are rejected. Legacy `CLASS_TEACHER` rows are copied additively and idempotently into `Class_Management_Assignments`; original rows remain unchanged as historical compatibility records.
+
+### Persistent draft-and-confirm workflow
+
+- There is one open persistent teaching allocation draft per teacher in each school.
+- An administrator selects one active teaching staff member, an academic year and term scope, then adds multiple active classes and the applicable offered subjects to that teacher's draft.
+- Each selected class-subject pair is stored as its own draft item. Draft items retain their own academic year, term, dates, assignment type and optional shared teaching group.
+- Draft changes are saved in `Teacher_Assignment_Drafts` and `Teacher_Assignment_Draft_Items`; version checks prevent one administrator from silently overwriting a newer draft.
+- Draft records are not teaching permissions. They do not appear as active assignments and cannot grant access.
+- The administrator reviews the complete draft and explicitly confirms it once.
+- Confirmation revalidates the staff member, classes, academic periods, subject applicability, active Class_Subject offerings, dates, duplicate/conflict rules and shared-group rules under one script lock.
+- The complete batch is validated before the first `Teacher_Assignments` write. A write or audit failure rolls back the whole batch and leaves the saved draft available for retry.
+- Only successful confirmation creates active `Teacher_Assignments` rows and marks the draft and its items CONFIRMED.
+- A confirmed draft is immutable. A later change requires a new draft.
+- Direct teaching-assignment writes are disabled; new allocations must use the draft-and-confirm workflow.
+
+### Teaching rules
+
+- `SUBJECT_TEACHER` requires one active subject offering for the selected class/year.
+- `ROTATIONAL_TEACHER` also requires one active subject offering and grants only that exact class-subject scope; multiple rows express the rotation.
+- Each selected subject is stored as one explicit class-subject allocation; no wildcard subject permission is created.
+- Shared teaching requires the same explicit shared-group identifier on each overlapping assignment.
+- Optional `Term_ID` scopes an allocation to one term; blank means the whole academic year.
+- Start and end dates must fall inside the selected year/term.
+- Ending a confirmed permission requires an effective end date and reason; End_Reason, Ended_By, Ended_At and Scheduled_End_Date preserve the audit history.
+- Class management never creates subject-teaching permissions; teaching allocations never create class-manager responsibilities.
+
+## Academic catalogue prerequisites
 
 The Academics module maintains:
 - `Academic_Years` and `Academic_Terms` as the authoritative period definitions.
@@ -21,46 +64,31 @@ The Academics module maintains:
 
 A subject must be actively offered to a class in `Class_Subjects` before a teacher can be allocated to teach it. Subject education level must match the class level unless the subject is explicitly general.
 
-The Staff allocation controls recognise the school's prescribed subject set by class phase and intersect it with active `Subjects` and `Class_Subjects`. This keeps the requested curriculum visible without creating duplicate subject records or bypassing the Academics catalogue. The prescribed subject set is:
+The prescribed subject set remains:
 - Preschool (Creche, Nursery and KG): Penmanship; Numeracy; Language and Literacy; Our World & Our People; Creative Arts.
 - Primary (Basic 1–6): Mathematics; English Language; Science; Religious & Moral Education; History; Computing; Our World & Our People; Creative Arts; Ghanaian Language; French; Physical Education.
 - JHS (JHS 1–3): Mathematics; English Language; Science; Social Studies; Religious & Moral Education; Computing; Creative Arts & Design; Career Technology; Ghanaian Language; French; Physical Education.
 
-The school must ensure these subject records are present and actively offered to the relevant classes in Academics. Staff Management only allows allocation against the matching active class/year offerings. Creche and Nursery remain within the school's Preschool phase for this allocation experience.
+The school must ensure these subject records are present and actively offered to the relevant classes in Academics. Staff Management only allows subject allocation against matching active class/year offerings.
 
-The existing `Teacher_Assignments` table remains the canonical teaching allocation ledger:
-- `CLASS_TEACHER` has a blank Subject_ID and grants class responsibility only.
-- `SUBJECT_TEACHER` requires one active subject offering for the selected class/year.
-- `ROTATIONAL_TEACHER` also requires one active subject offering and grants only that exact class-subject scope; multiple rows express the rotation.
-- A class teacher may also receive independent subject-teacher or rotational allocations.
-- Each selected subject is stored as one explicit class-subject allocation; the Staff UI does not create wildcard subject permissions.
-- Multiple teachers may share a class-subject allocation; overlapping duplicate allocation for the same teacher is blocked.
-- One active primary class teacher is allowed for an overlapping class period.
-- Optional `Term_ID` scopes an allocation to one term; blank means the whole academic year.
-- Start and end dates must fall inside the selected year/term.
+## Security, history and lifecycle
 
-Schema v1.4.1 appends `Term_ID` and `Shared_Group_ID` to the existing assignment header. Existing columns, tabs, rows and Teacher_ID values are retained. Legacy assignments with blank Term_ID remain year-wide.
+- Every operation is resolved through the authenticated school session; the browser cannot select School_ID or workbook identifiers.
+- Backend validation checks active staff, class, year, term, school ownership, dates, subject offerings and assignment conflicts.
+- Draft save, confirmation, ending and Class Management mutations run under a script lock and are audited.
+- Legacy migration is additive and idempotent; it does not delete or modify original `Teacher_Assignments` rows.
+- ON_LEAVE and SUSPENDED pause active responsibilities; INACTIVE and FORMER end them. Former Staff records receive an employment end date when one is not already recorded. Restoration from leave/suspension checks period validity and conflicts; ended permissions are never automatically revived.
+- Staff records and historical assignments are retained. No destructive staff cleanup is part of this workflow.
+- Staff login provisioning is deferred. This phase does not create teacher accounts, credentials or teacher sessions.
 
-## UI and reliability
+## Workbook schema
 
-Add Staff and Manage Staff open substantial overlays over the register. Role/designation, department, highest qualification, professional qualification and specialisation use controlled dropdowns with an optional Other text entry. Teaching allocations use academic-year selection, a single All Term / First Term / Second Term / Third Term scope dropdown, responsibility checkboxes, multi-class checkboxes and subject checkboxes filtered by both the prescribed class-phase subject set and active class/year offerings. The class-centred overview provides Academic Year (defaulting to the current year), Term Scope and Class dropdowns. It lists assigned subjects and teachers separately from unassigned subjects; each unassigned subject has an Allocate Teacher action, while assigned items show a non-interactive green Allocated state. The register provides search, All Classes, All Categories and All Status filters. Action feedback is shown beside the control that initiated the operation.
+Schema v1.4.7 adds:
+- `End_Reason`, `Ended_By`, `Ended_At` and `Scheduled_End_Date` to `Teacher_Assignments`.
+- `Teacher_Assignment_Drafts` for one open draft header per teacher.
+- `Teacher_Assignment_Draft_Items` for the explicit class-subject items in each draft.
 
-Every mutation displays processing feedback at its initiating action. Staff can be marked Active, On Leave, Suspended or Inactive; suspension and leave suspend active assignments, while inactive ends them. Batch allocations are validated completely before any write. A success check is shown only after the server response succeeds and a fresh workspace read confirms every saved assignment. Failed batches retain their draft rows for correction.
-
-## Staff account lifecycle
-
-Staff login provisioning is not yet part of this workflow. If a `School_Users` row already links a staff member using `Linked_Person_Type=STAFF` or `TEACHER` and `Linked_Person_ID=Staff_ID`, permanent deletion disables and then deletes that Firebase Auth user through the trusted Vercel server route. Deletion is blocked while the linked account has an active school-administrator role, and the currently signed-in administrator cannot delete their own linked staff record. The workbook cascade removes the Staff row, Teachers compatibility row, Teacher_Assignments, Staff_Status_History, School_Users row and User_Role_Assignments. The immutable school audit event is retained. If Firebase deletion fails after the account is disabled, the UI reports `DISABLED_PENDING_DELETE` for follow-up. If no linked account exists, no login is available to revoke. Staff_ID is not a password; credentials and sessions remain in Firebase, never in Google Sheets.
-
-Effective teacher access will be the intersection of an active authenticated account, role permission capability, active teaching assignment scope, and the learner's class placement for the requested academic period.
-
-- Score entry requires assessment permission plus a matching active subject/class/year/term allocation.
-- Learner attendance requires attendance permission plus class-teacher scope or a separately authorised attendance-officer scope.
-- Class-teacher status alone does not grant subject score entry.
-- Subject-teacher status alone does not grant class attendance.
-- Teaching assignments never imply fee access.
-- Report visibility and future timetable access must use the same permanent IDs and assignment scope.
-
-See [Teaching Assignment and Teacher Access Architecture](teaching-assignment-and-teacher-access.md) for the complete specification and acceptance criteria.
+The previous v1.4.6 Class Management audit fields remain. Schema upgrades append missing headers and create missing tabs without reordering existing fields, deleting tabs or modifying historical rows.
 
 ## API actions
 
@@ -68,8 +96,14 @@ See [Teaching Assignment and Teacher Access Architecture](teaching-assignment-an
 - `createSchoolStaff`
 - `updateSchoolStaff`
 - `updateSchoolStaffStatus`
-- `createSchoolStaffAssignment` (backward-compatible single-row action)
-- `createSchoolStaffAssignments` (atomic batch action)
+- `getSchoolTeachingAllocationDraft`
+- `saveSchoolTeachingAllocationDraft`
+- `confirmSchoolTeachingAllocationDraft`
 - `endSchoolStaffAssignment`
-- `getSchoolStaffAccountLink` (trusted server-side deletion preflight)
-- `deleteSchoolStaff` (audited cascade deletion; linked Firebase account revocation is orchestrated by Vercel)
+- `createSchoolClassManagementAssignment`
+- `replaceSchoolClassManagementAssignment`
+- `endSchoolClassManagementAssignment`
+
+The legacy `createSchoolStaffAssignments` action is retained only as a compatibility guard and returns `TEACHING_DRAFT_REQUIRED`; it cannot create active teaching assignments.
+
+School staff login remains deferred until Staff Management is complete and the user explicitly starts that phase.
