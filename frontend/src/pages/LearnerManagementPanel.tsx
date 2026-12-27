@@ -144,7 +144,7 @@ export default function LearnerManagementPanel(){
       ];
       const instructions=instructionText.map((row,index)=>row.map(value=>({value,type:String,wrap:true,...(index===0?{fontWeight:'bold' as const}: {})})));
       const blob=await writeExcelFile([
-        {sheet:'Learner Import',data:rows,columns,autoFilter:true,stickyRowsCount:1},
+        {sheet:'Learner Import',data:rows,columns,autoFilter:{from:{row:1,column:1},to:{row:101,column:16}},stickyRowsCount:1},
         {sheet:'Instructions',data:instructions,columns:[{width:120}],stickyRowsCount:1}
       ],{worker:false}).toBlob();
       const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='niw-learner-import-template.xlsx';document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
