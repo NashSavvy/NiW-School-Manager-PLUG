@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import '../styles/school-workspace.css';
 
 type SchoolProfile = {
@@ -123,7 +123,7 @@ export default function SchoolProfilePanel() {
     setForm((current) => ({ ...current, [key]: value }));
   }
 
-  async function saveProfile(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setFeedback({ kind: 'processing', message: 'Saving and verifying school profile changes…' });
