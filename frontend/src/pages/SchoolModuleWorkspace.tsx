@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import SchoolWorkspaceNavigation from '../components/SchoolWorkspaceNavigation';
 import LearnerManagementPanel from './LearnerManagementPanel';
 import StaffManagementPanel from './StaffManagementPanel';
+import SchoolProfilePanel from '../components/SchoolProfilePanel';
 import '../styles/school-workspace.css';
 
-type ModuleKey = 'learners' | 'staff' | 'academics' | 'attendance' | 'finance' | 'reports';
+type ModuleKey = 'school-management' | 'learners' | 'staff' | 'academics' | 'attendance' | 'finance' | 'reports';
 
 type ModuleDefinition = {
   title: string;
@@ -18,6 +19,16 @@ type ModuleDefinition = {
 };
 
 const MODULES: Record<ModuleKey, ModuleDefinition> = {
+  'school-management': {
+    title: 'School Management',
+    eyebrow: 'SCHOOL MANAGEMENT',
+    description: 'Maintain the school identity, contact details, administration, academic years and school classes.',
+    singular: 'school profile',
+    primaryAction: 'Save school profile',
+    stats: ['School identity', 'Contact details', 'Academic years', 'School classes'],
+    columns: ['School detail', 'Current value', 'Status'],
+    guidance: ['Review registration details already transferred into the school workspace.', 'Complete missing details such as the school motto and logo.', 'Maintain school-wide academic years and classes.', 'Keep the school profile consistent across official reports.']
+  },
   learners: {
     title: 'Learner Management',
     eyebrow: 'SCHOOL MANAGEMENT / LEARNERS',
@@ -166,7 +177,7 @@ async function academicRequest(url: string, method = 'GET', body?: Record<string
   return payload.data;
 }
 
-function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
+function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: string; view?: 'school-management' | 'academics' }) {
   const [data, setData] = useState<AcademicWorkspaceData>({ academicYears: [], academicTerms: [], classes: [], subjects: [], classSubjects: [] });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -554,33 +565,32 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
   const selectedYear = data.academicYears.find((item) => item.Academic_Year_ID === currentForm.academicYearId);
   const termsForSelectedYear = data.academicTerms.filter((item) => item.Academic_Year_ID === currentForm.academicYearId);
 
-  if (loading) return <div className="school-loading"><p>Loading academic records…</p></div>;
+  if (loading) return <div className="school-loading"><p>{view === 'school-management' ? 'Loading school profile and structure…' : 'Loading academic records…'}</p></div>;
 
   return (
-    <div className="academic-setup">
-      <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Academics and Assessments</span></div>
+    <div className={view === 'school-management' ? 'academic-setup school-management-setup' : 'academic-setup'}>
+      <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>{view === 'school-management' ? 'School Management' : 'Academics and Assessments'}</span></div>
       <section className="school-module-heading">
         <div>
-          <span className="school-eyebrow">SCHOOL MANAGEMENT / ACADEMIC CONFIGURATION</span>
-          <h1>Academic Setup and Classes</h1>
-          <p>Configure the school calendar and class structure. These records will be used by learner placement, attendance, assessments and fees.</p>
+          <span className="school-eyebrow">{view === 'school-management' ? 'SCHOOL MANAGEMENT' : 'ACADEMIC MANAGEMENT / CURRENT PERIOD AND ACADEMIC OPERATIONS'}</span>
+          <h1>{view === 'school-management' ? 'School Management' : 'Academic Management'}</h1>
+          <p>{view === 'school-management' ? 'Maintain the school identity, contact details, administration, academic years and school classes.' : 'Manage the current academic period, terms, subjects, class-subject offerings and academic operations. Academic years and school classes are maintained in School Management.'}</p>
         </div>
         <button type="button" className="button button--outline" onClick={() => void refreshRecords()} disabled={saving}>Refresh records</button>
       </section>
-
-
+      {view === 'school-management' && <SchoolProfilePanel />}
 
       <section className="school-panel academic-calendar-panel">
         <div className="school-panel-heading">
           <div>
-            <h2>Academic Calendar</h2>
-            <p>Manage academic years, terms and the current academic period together.</p>
+            <h2>{view === 'school-management' ? 'Academic Years' : 'Academic Calendar'}</h2>
+            <p>{view === 'school-management' ? 'Create and maintain the school-wide academic-year structure.' : 'Manage academic terms and the current academic period. Academic years are maintained in School Management.'}</p>
           </div>
-          <span className="school-module-count">{data.academicYears.length} years · {data.academicTerms.length} terms</span>
+          <span className="school-module-count">{view === 'school-management' ? data.academicYears.length + ' years' : data.academicTerms.length + ' terms'}</span>
         </div>
 
         <div className="academic-calendar-management-grid">
-          <div className="academic-calendar-section">
+          <div className="academic-calendar-section" hidden={view !== 'school-management'}>
             <div className="academic-calendar-section-heading">
               <div><h3>Academic Years</h3><p>Create and maintain the school's academic years.</p></div>
             </div>
@@ -602,7 +612,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
             </table></div>
           </div>
 
-          <div className="academic-calendar-section">
+          <div className="academic-calendar-section" hidden={view !== 'academics'}>
             <div className="academic-calendar-section-heading">
               <div><h3>Academic Terms</h3><p>Terms must fall within their academic year and cannot overlap.</p></div>
             </div>
@@ -627,7 +637,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
           </div>
         </div>
 
-        <div className="academic-current-period">
+        <div className="academic-current-period" hidden={view !== 'academics'}>
           <div className="academic-calendar-section-heading">
             <div><h3>Current Academic Period</h3><p>Select the one academic year and term that the school is currently operating.</p></div>
           </div>
@@ -648,7 +658,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </div>
       </section>
 
-      <section className="school-panel academic-school-classes">
+      <section className="school-panel academic-school-classes" hidden={view !== 'school-management'}>
         <div className="school-panel-heading">
           <div>
             <h2>School Classes</h2>
@@ -690,7 +700,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
         </div>
       </section>
 
-      <section className="school-panel">
+      <section className="school-panel" hidden={view !== 'academics'}>
         <div className="school-panel-heading"><div><h2>Class Subject Offerings</h2><p>Select the subjects taught in each active class for an academic year and term. All Terms applies the offering across the full year.</p></div><span className="school-module-count">{data.classSubjects.length} saved offerings</span></div>
         <form className="academic-form-grid" onSubmit={(event) => { event.preventDefault(); void saveSelectedSubjects(); }}>
           <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, academicYearId: event.target.value, termId: 'ALL', subjectIds: [] })}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
@@ -718,7 +728,7 @@ function AcademicSetupPanel({ schoolCode }: { schoolCode: string }) {
 
       </section>
 
-      <section className="school-panel academic-class-subject-overview">
+      <section className="school-panel academic-class-subject-overview" hidden={view !== 'academics'}>
         <div className="school-panel-heading">
           <div>
             <h2>General Class and Subjects Overview</h2>
@@ -925,7 +935,7 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
             <span className="school-topbar-label">SCHOOL WORKSPACE</span>
             <strong>{schoolCode || schoolName}</strong>
           </div>
-          <span className="school-module-preview-label">{moduleKey === 'staff' ? 'STAFF MANAGEMENT' : 'MODULE SETUP / PREVIEW'}</span>
+          <span className="school-module-preview-label">{moduleKey === 'staff' ? 'STAFF MANAGEMENT' : moduleKey === 'school-management' ? 'SCHOOL MANAGEMENT' : moduleKey === 'academics' ? 'ACADEMIC MANAGEMENT' : 'MODULE SETUP / PREVIEW'}</span>
         </header>
 
         <div className="school-content">
@@ -948,8 +958,10 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
                 <LearnerManagementPanel />
               ) : moduleKey === 'staff' ? (
                 <StaffManagementPanel />
+              ) : moduleKey === 'school-management' ? (
+                <AcademicSetupPanel schoolCode={schoolCode} view="school-management" />
               ) : moduleKey === 'academics' ? (
-                <AcademicSetupPanel schoolCode={schoolCode} />
+                <AcademicSetupPanel schoolCode={schoolCode} view="academics" />
               ) : (
                 <>
               <div className="school-module-breadcrumb">
