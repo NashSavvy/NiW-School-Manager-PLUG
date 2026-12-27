@@ -33,7 +33,7 @@ test('learner Excel template preserves text cells, filter, frozen headings and i
   const panel = read('frontend/src/pages/LearnerManagementPanel.tsx');
   assert.match(panel, /format:'@'/);
   assert.match(panel, /type:String/);
-  assert.match(panel, /autoFilter:\{from:\{row:1,column:1\},to:\{row:101,column:16\}\}/);
+  assert.match(panel, /autoFilter:true/);
   assert.match(panel, /stickyRowsCount:1/);
   assert.match(panel, /Guardian Phone: keep this column as text and preserve the leading zero/);
   assert.match(panel, /niw-learner-import-template\.xlsx/);
@@ -54,18 +54,18 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
     const workbook = [
       {
         sheet: 'Learner Import',
-        data: [
-          [{ value: 'Guardian Phone', type: String, fontWeight: 'bold' }, { value: 'First Name', type: String }],
-          [{ value: '0249040730', type: String, format: '@' }, { value: 'Ama', type: String }]
+        data: [{ phone: '0249040730', firstName: 'Ama' }],
+        columns: [
+          { header: 'Guardian Phone', width: 20, value: (row) => row.phone, type: String, format: '@' },
+          { header: 'First Name', width: 20, value: (row) => row.firstName, type: String }
         ],
-        columns: [{ width: 20 }, { width: 20 }],
         autoFilter: true,
         stickyRowsCount: 1
       },
       {
         sheet: 'Instructions',
-        data: [[{ value: 'NIW SCHOOL MANAGER — LEARNER IMPORT INSTRUCTIONS', type: String }]],
-        columns: [{ width: 120 }]
+        data: [{ line: 'NIW SCHOOL MANAGER — LEARNER IMPORT INSTRUCTIONS' }],
+        columns: [{ width: 120, value: (row) => row.line }]
       }
     ];
     await writeExcelFile(workbook, { worker: false }).toFile(filePath);
