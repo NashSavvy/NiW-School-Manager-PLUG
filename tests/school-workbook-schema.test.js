@@ -4,8 +4,10 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 53 tabs',()=>{
-  assert.equal(contract.version,'1.4.7'); assert.equal(contract.tabCount,53); assert.equal(Object.keys(contract.tabs).length,53);
+  assert.equal(contract.version,'1.4.8'); assert.equal(contract.tabCount,53); assert.equal(Object.keys(contract.tabs).length,53);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
+  assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
+  assert.ok(contract.tabs.School_Profile.headers.includes('Headteacher_Position'));
 });
 test('school-day register supplies terminal report attendance denominator',()=>{
   const fields=contract.tabs.School_Attendance_Days.headers;
@@ -17,7 +19,7 @@ test('all worksheet headers are unique',()=>{
   for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
 });
 test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
-  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs']) {
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs','backend/apps-script/services/SchoolManagementService.gs']) {
     const source=fs.readFileSync(path.join(root,file),'utf8');
     assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
   }
@@ -54,7 +56,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.4.7';
+  let version='1.4.8';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
@@ -285,7 +287,7 @@ test('schema 1.4.6 appends class-management audit and scheduled-end fields witho
 });
 
 
-test('schema 1.4.7 appends teaching lifecycle fields and provisions persistent draft ledgers',()=>{
+test('schema 1.4.8 appends teaching lifecycle fields and provisions persistent draft ledgers',()=>{
   const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
   new vm.Script(schemaSource).runInContext(context);
