@@ -78,6 +78,8 @@ function doGet() {
  * Main API dispatcher. All non-health actions require a valid Vercel signature.
  */
 function doPost(event) {
+  let diagnosticAction = 'unknown';
+
   try {
     const rawBody =
       event && event.postData && event.postData.contents
@@ -85,6 +87,7 @@ function doPost(event) {
         : '{}';
     const body = JSON.parse(rawBody);
     const action = String(body.action || '').trim();
+    diagnosticAction = action || 'unknown';
     const params = body.params || {};
     let data;
 
@@ -256,6 +259,11 @@ function doPost(event) {
     return jsonResponse_({ ok: true, data: data });
   } catch (error) {
     const code = error && error.code ? error.code : 'REQUEST_FAILED';
+
+    if (code === 'REQUEST_FAILED') {
+      logNiWApiDiagnostic_(diagnosticAction, error);
+    }
+
     const message =
       error && error.publicMessage
         ? error.publicMessage
@@ -266,6 +274,35 @@ function doPost(event) {
       code: code,
       error: message,
     });
+  }
+}
+
+/**
+ * Writes diagnostic details for otherwise-unclassified API failures.
+ * Request parameters, school records, and credentials are never logged.
+ */
+function logNiWApiDiagnostic_(action, error) {
+  try {
+    const redact = function (value, limit) {
+      return String(value || '')
+        .replace(/Bearer\\s+[A-Za-z0-9._~+\\/-]+=*/gi, 'Bearer [REDACTED]')
+        .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[REDACTED_EMAIL]')
+        .replace(/https?:\\/\\/\\S+/gi, '[REDACTED_URL]')
+        .replace(/\\b[A-Fa-f0-9]{32,}\\b/g, '[REDACTED_ID]')
+        .slice(0, limit);
+    };
+
+    const details = {
+      action: redact(action, 120),
+      errorName: redact(error && error.name ? error.name : 'Error', 120),
+      errorMessage: redact(error && error.message ? error.message : error, 2000),
+      errorStack: redact(error && error.stack ? error.stack : '', 8000),
+    };
+
+    Logger.log('NIW_API_DIAGNOSTIC ' + JSON.stringify(details));
+  } catch (loggingError) {
+    // Diagnostics must never interfere with the API response.
+    Logger.log('NIW_API_DIAGNOSTIC logging_failed');
   }
 }
 
