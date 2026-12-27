@@ -36,6 +36,10 @@ function doGet() {
       'completeSchoolAdminInvitation',
       'getSchoolAdminMembership',
       'getSchoolDashboardSummary',
+      'getSchoolManagementWorkspace',
+      'updateSchoolProfile',
+      'getSchoolCrest',
+      'uploadSchoolCrest',
       'getSchoolAcademicWorkspace',
       'createSchoolAcademicYear',
       'createSchoolAcademicTerm',
@@ -135,6 +139,18 @@ function doPost(event) {
           break;
         case 'getSchoolDashboardSummary':
           data = getSchoolDashboardSummary_(params);
+          break;
+        case 'getSchoolManagementWorkspace':
+          data = getSchoolManagementWorkspace_(params);
+          break;
+        case 'updateSchoolProfile':
+          data = updateSchoolProfile_(params);
+          break;
+        case 'getSchoolCrest':
+          data = getSchoolCrest_(params);
+          break;
+        case 'uploadSchoolCrest':
+          data = uploadSchoolCrest_(params);
           break;
         case 'getSchoolAcademicWorkspace':
           data = getSchoolAcademicWorkspace_(params);
