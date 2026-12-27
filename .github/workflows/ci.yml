@@ -27,6 +27,11 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Report dependency security advisories
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const audit=require('./npm-audit.json'); console.log('Dependency vulnerability totals:', JSON.stringify((audit.metadata && audit.metadata.vulnerabilities) || {})); for (const [name, item] of Object.entries(audit.vulnerabilities || {})) { console.log(JSON.stringify({name, severity:item.severity, direct:item.isDirect, range:item.range, via:(item.via || []).map(entry => typeof entry === 'string' ? entry : entry.title), fixAvailable:item.fixAvailable})); }"
+
       - name: Run API and security tests
         run: npm test
 
