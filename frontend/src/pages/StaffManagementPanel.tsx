@@ -17,7 +17,7 @@ type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subjec
 type ManagementAssignment = {Management_Assignment_ID:string;Staff_ID:string;Class_ID:string;Academic_Year_ID:string;Term_ID:string;Start_Date:string;End_Date:string;Assignment_Status:string;End_Reason?:string;Staff_Name?:string;Class_Name?:string;Academic_Year_Name?:string;Term_Name?:string};
 type AcademicYear = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current?:boolean};
 type AcademicTerm = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
-type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Created_At:string};
+type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Changed_By?:string;Changed_By_Display?:string;Changed_By_Email?:string;Created_At:string};
 type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string};
 type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
 const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:''};
@@ -155,6 +155,7 @@ export default function StaffManagementPanel(){
   }
   const selectedAssignments=selected?assignments.filter(x=>x.Teacher_ID===(selected.Teacher_ID||selected.Staff_ID)&&x.Assignment_Type!=='CLASS_TEACHER'):[];
   const selectedHistory=selected?history.filter(x=>x.Staff_ID===selected.Staff_ID).sort((a,b)=>String(b.Created_At).localeCompare(String(a.Created_At))):[];
+  const archiveGroups=[{status:'SUSPENDED',label:'Suspended'},{status:'ON_LEAVE',label:'On Leave'},{status:'FORMER',label:'Former Staff'},{status:'INACTIVE',label:'Inactive'}];
 
   return <div className="staff-workspace">
     <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Staff Management</span></div>
@@ -194,6 +195,35 @@ export default function StaffManagementPanel(){
         {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td>{x.Class_Manager_Classes||'—'}</td><td>{x.Assigned_Classes||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status==='FORMER'?'Former staff':x.Staff_Status==='INACTIVE'?'Inactive':'Active'}</span></td><td><div className="staff-register-actions"><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button>{x.Staff_Category==='TEACHING'&&<button type="button" className={'staff-allocation-trigger'+(x.Assigned_Classes?' is-allocated':'')} disabled={x.Staff_Status!=='ACTIVE'} onClick={()=>{setAllocationStaffId(x.Staff_ID);document.getElementById('staff-teaching-allocations')?.scrollIntoView({behavior:'smooth',block:'start'});}}>{x.Assigned_Classes?'Teacher allocated':'Allocate Teacher'}</button>}</div></td></tr>)}
         {!filtered.length&&<tr><td colSpan={8}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
       </tbody></table></div>}
+    </section>
+    <section className="school-panel staff-archive-panel">
+      <div className="school-panel-heading">
+        <div><h2>Staff Archive</h2><p>Review staff who are on leave, suspended, inactive or former. Records and status history are retained; nothing is deleted from this archive.</p></div>
+        <span className="school-module-count">{staff.filter((item)=>item.Staff_Status!=='ACTIVE').length} archived records</span>
+      </div>
+      <div className="staff-archive-grid">
+        {archiveGroups.map((group)=>{
+          const members=staff.filter((item)=>item.Staff_Status===group.status);
+          return <section className="staff-archive-group" key={group.status}>
+            <div className="staff-archive-group-heading">
+              <div><h3>{group.label}</h3><small>{members.length} staff member{members.length===1?'':'s'}</small></div>
+              <span className={'staff-status staff-status--'+group.status.toLowerCase()}>{group.label}</span>
+            </div>
+            {members.length?<div className="staff-archive-list">{members.map((member)=>{
+              const latest=history.filter((item)=>item.Staff_ID===member.Staff_ID).sort((a,b)=>String(b.Created_At).localeCompare(String(a.Created_At)))[0];
+              return <article className="staff-archive-item" key={member.Staff_ID}>
+                <div className="staff-archive-identity"><strong>{member.Full_Name}</strong><small>{member.Staff_ID} · {member.Role||'Role not specified'}</small></div>
+                <div className="staff-archive-meta">
+                  <span><b>Effective:</b> {latest?.Effective_Date||'—'}</span>
+                  <span><b>Reason:</b> {latest?.Reason||'No reason recorded'}</span>
+                  <span><b>Administrator:</b> {latest?.Changed_By_Display||latest?.Changed_By||'Not recorded'}</span>
+                </div>
+                <button type="button" className="button button--outline button--small" onClick={()=>openProfile(member)}>Manage</button>
+              </article>;
+            })}</div>:<p className="staff-archive-empty">No staff records in this category.</p>}
+          </section>;
+        })}
+      </div>
     </section>
     <ClassManagementPanel staff={staff} classes={classes} academicYears={academicYears} academicTerms={academicTerms} assignments={classManagementAssignments} onRefresh={()=>load(false)}/>
     <TeachingAllocationPanel initialStaffId={allocationStaffId} onRefresh={()=>load(false)}/>
