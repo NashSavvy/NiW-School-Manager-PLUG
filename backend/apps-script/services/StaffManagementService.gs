@@ -16,6 +16,26 @@ function getSchoolStaffWorkspace_(params) {
   var classSubjects = readAcademicRows_(context.spreadsheet, 'Class_Subjects', context.schoolId);
   var assignments = readAcademicRows_(context.spreadsheet, 'Teacher_Assignments', context.schoolId);
   var history = staffReadRows_(context.spreadsheet, 'Staff_Status_History', context.schoolId, 'Status_History_ID');
+  var schoolUsers = staffReadRows_(context.spreadsheet, 'School_Users', context.schoolId, 'User_ID');
+  var schoolUserMap = {};
+  schoolUsers.forEach(function (user) {
+    var userRecord = {
+      name: [String(user.First_Name || '').trim(), String(user.Last_Name || '').trim()].filter(Boolean).join(' '),
+      email: String(user.Email_Address || '').trim()
+    };
+    [user.User_ID, user.Firebase_UID, user.Email_Address].forEach(function (key) {
+      if (key) schoolUserMap[String(key)] = userRecord;
+    });
+  });
+  history = history.map(function (item) {
+    var changedBy = String(item.Changed_By || '').trim();
+    var actor = schoolUserMap[changedBy] || null;
+    var display = actor ? (actor.name || actor.email || changedBy) : (changedBy || 'Not recorded');
+    return Object.assign({}, item, {
+      Changed_By_Display: display,
+      Changed_By_Email: actor ? actor.email : (/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(changedBy) ? changedBy : '')
+    });
+  });
   var classMap = {}, subjectMap = {}, yearMap = {}, termMap = {}, staffMap = {};
   classes.forEach(function (x) { classMap[String(x.Class_ID)] = x; });
   subjects.forEach(function (x) { subjectMap[String(x.Subject_ID)] = x; });
