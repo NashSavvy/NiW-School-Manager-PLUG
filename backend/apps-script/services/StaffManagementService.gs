@@ -226,6 +226,9 @@ function updateSchoolStaffStatus_(params) {
     if (!found) throw apiError_('STAFF_NOT_FOUND', 'The staff record could not be found in this school.');
     var before = found.values.slice(), record = staffObject_(found.headers, before);
     var previous = String(record.Staff_Status || 'ACTIVE').toUpperCase();
+    if (previous === 'FORMER' && nextStatus === 'ACTIVE') {
+      throw apiError_('STAFF_REHIRE_REQUIRED', 'Former staff cannot be reactivated through a status change. Use a formal rehire process to preserve the previous employment period.');
+    }
     if (previous === nextStatus) throw apiError_('STAFF_STATUS_UNCHANGED', 'The staff member already has this status.');
     record.Staff_Status = nextStatus;
     if (nextStatus === 'FORMER' && !record.Employment_End_Date) record.Employment_End_Date = effectiveDate;
