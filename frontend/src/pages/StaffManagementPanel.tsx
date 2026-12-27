@@ -10,7 +10,7 @@ type StaffRecord = {
   Email_Address:string; Residential_Address:string; Highest_Qualification:string;
   Professional_Qualification:string; Specialisation:string; Employment_Type:string;
   Employment_Start_Date:string; Employment_End_Date:string; Staff_Status:'ACTIVE'|'INACTIVE'|'ON_LEAVE'|'SUSPENDED'|'FORMER';
-  Teacher_ID:string; Assigned_Classes:string; Class_Manager_Classes:string; Class_Manager_Class:string; Teaching_Classes:string;
+  Teacher_ID:string; Assigned_Classes:string; Class_Manager_Classes:string; Class_Manager_Class:string; Teaching_Classes:string; Class_Manager_Academic_Year?:string; Class_Manager_Term?:string; Class_Manager_Start_Date?:string; Class_Manager_End_Date?:string; Class_Manager_Responsibility_Period?:string;
 };
 type ClassRecord = {Class_ID:string;Class_Name:string;Class_Code:string;Education_Level:string};
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
@@ -18,9 +18,9 @@ type ManagementAssignment = {Management_Assignment_ID:string;Staff_ID:string;Cla
 type AcademicYear = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current?:boolean};
 type AcademicTerm = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
 type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Changed_By?:string;Changed_By_Display?:string;Changed_By_Email?:string;Created_At:string};
-type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string};
+type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string;classManagerEnabled:boolean;classManagerClassId:string;classManagerAcademicYearId:string;classManagerTermId:string;classManagerStartDate:string;classManagerEndDate:string};
 type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
-const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:''};
+const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:'',classManagerEnabled:false,classManagerClassId:'',classManagerAcademicYearId:'',classManagerTermId:'',classManagerStartDate:'',classManagerEndDate:''};
 const STAFF_ROLE_OPTIONS=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'];
 const DEPARTMENT_OPTIONS=['Academic','School Administration','Admissions and Records','Finance and Accounts','Human Resources','Information and Communication Technology','Library and Learning Resources','Guidance and Counselling','Student Affairs','Health and Safety','Transport','Catering','Operations and Facilities','Security','Other'];
 const HIGHEST_QUALIFICATION_OPTIONS=['WASSCE / SSCE','Certificate','Diploma','Diploma in Basic Education','Higher National Diploma (HND)','Bachelor’s Degree','Postgraduate Diploma','Master’s Degree','Master of Philosophy (MPhil)','Doctor of Philosophy (PhD)','Other'];
@@ -29,7 +29,7 @@ const SPECIALISATION_OPTIONS=['Early Childhood Education','Primary Education','J
 
 
 
-function serializeStaffForm(form:FormState){return Object.fromEntries(Object.entries(form).map(([key,value])=>[key,String(value).startsWith('__OTHER__:')?String(value).slice(10):value]));}
+function serializeStaffForm(form:FormState){const excluded=new Set(['classManagerEnabled','classManagerClassId','classManagerAcademicYearId','classManagerTermId','classManagerStartDate','classManagerEndDate']);return Object.fromEntries(Object.entries(form).filter(([key])=>!excluded.has(key)).map(([key,value])=>[key,String(value).startsWith('__OTHER__:')?String(value).slice(10):value]));}
 
 
 function StaffChoiceField({label,value,options,onChange,required=false}:{label:string;value:string;options:string[];onChange:(value:string)=>void;required?:boolean}){
@@ -48,6 +48,8 @@ function dateToday(){return new Date().toISOString().slice(0,10);}
 function csvCell(value:unknown){return '"'+String(value??'').replace(/"/g,'""')+'"';}
 function staffClassManager(record:StaffRecord){return String(record.Class_Manager_Class||record.Class_Manager_Classes||'').trim();}
 function staffTeachingClasses(record:StaffRecord){return String(record.Teaching_Classes||record.Assigned_Classes||'').trim();}
+function staffManagerPeriod(record:StaffRecord){return String(record.Class_Manager_Responsibility_Period||'').trim()||'—';}
+function academicPeriod(years:AcademicYear[],terms:AcademicTerm[],yearId:string,termId:string){const year=years.find(item=>item.Academic_Year_ID===yearId);const term=terms.find(item=>item.Term_ID===termId&&item.Academic_Year_ID===yearId);return {start:term?.Start_Date||year?.Start_Date||'',end:term?.End_Date||year?.End_Date||''};}
 
 export default function StaffManagementPanel(){
   const [staff,setStaff]=useState<StaffRecord[]>([]);
@@ -104,14 +106,16 @@ export default function StaffManagementPanel(){
     setStatus(record.Staff_Status);setEffectiveDate(dateToday());setStatusReason('');
 
   }
-  function openAddForm(){setForm(emptyForm);setShowForm(true);setFeedback(null);}
+  function openAddForm(){const year=academicYears.find(item=>item.Is_Current===true||String(item.Is_Current).toUpperCase()==='TRUE')||academicYears[0];setForm({...emptyForm,classManagerAcademicYearId:year?.Academic_Year_ID||'',classManagerStartDate:year?.Start_Date||'',classManagerEndDate:year?.End_Date||''});setShowForm(true);setFeedback(null);}
   function closeAddForm(){if(saving)return;setShowForm(false);setForm(emptyForm);}
   async function register(event:FormEvent){
     event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:'Saving staff profile and generating its permanent Staff ID…'});
     try{
-      const created=await staffApi('/api/school-admin/staff-register','POST',{staff:serializeStaffForm(form)}) as StaffRecord;
+      const classManagement=form.classManagerEnabled?{enabled:true,classId:form.classManagerClassId,academicYearId:form.classManagerAcademicYearId,termId:form.classManagerTermId,startDate:form.classManagerStartDate,endDate:form.classManagerEndDate}:null;
+      const created=await staffApi('/api/school-admin/staff-register','POST',{staff:serializeStaffForm(form),classManagement}) as StaffRecord;
       const refreshed=await load(false);
       if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===created.Staff_ID))throw new Error('The staff record was saved but could not be verified after refresh.');
+      if(classManagement){const savedManager=(refreshed?.classManagementAssignments||[]).some((item:ManagementAssignment)=>item.Staff_ID===created.Staff_ID&&item.Class_ID===classManagement.classId&&item.Academic_Year_ID===classManagement.academicYearId&&String(item.Term_ID||'')===classManagement.termId);if(!savedManager)throw new Error('The staff profile was saved, but its initial class-management responsibility could not be verified. Please review Class Management before retrying.');}
       setForm(emptyForm);setShowForm(false);
       setFeedback({kind:'success',scope:'general',message:'Staff profile saved and verified. Permanent Staff ID: '+created.Staff_ID});
     }catch(error){setFeedback({kind:'error',scope:'register',message:error instanceof Error?error.message:'Staff registration failed.'});}
@@ -149,7 +153,7 @@ export default function StaffManagementPanel(){
   }
 
   function exportCsv(){
-    const rows=[['Staff ID','Staff name','Category','Role','Class manager','Teaching classes','Department','Phone','Email','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,staffClassManager(x),staffTeachingClasses(x),x.Department,x.Phone_Number,x.Email_Address,x.Staff_Status])];
+    const rows=[['Staff ID','Staff name','Category','Role','Class manager','Teaching classes','Responsibility period','Department','Phone','Email','Status'],...filtered.map(x=>[x.Staff_ID,x.Full_Name,x.Staff_Category,x.Role,staffClassManager(x),staffTeachingClasses(x),staffManagerPeriod(x),x.Department,x.Phone_Number,x.Email_Address,x.Staff_Status])];
     const blob=new Blob(['\uFEFF'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'});
     const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='niw-staff-register.csv';document.body.appendChild(a);a.click();a.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
@@ -166,7 +170,7 @@ export default function StaffManagementPanel(){
     </section>
     {showForm&&<div className="learner-modal-backdrop staff-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeAddForm();}}>
       <section className="learner-edit-modal staff-profile-modal staff-add-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-add-title">
-        <div className="school-panel-heading"><div><span className="school-eyebrow">STAFF REGISTER / NEW RECORD</span><h2 id="staff-add-title">Add staff member</h2><p>Register the permanent staff profile first. Assign one class-management responsibility in Class Management; subject teaching can be allocated separately afterwards.</p></div><button type="button" className="button button--outline button--small" onClick={closeAddForm} disabled={saving}>Close</button></div>
+        <div className="school-panel-heading"><div><span className="school-eyebrow">STAFF REGISTER / NEW RECORD</span><h2 id="staff-add-title">Add staff member</h2><p>Register the permanent staff profile and, if applicable, assign the initial class-management responsibility. Subject teaching remains a separate allocation.</p></div><button type="button" className="button button--outline button--small" onClick={closeAddForm} disabled={saving}>Close</button></div>
         <form className="staff-form-grid" onSubmit={register}>
           <label>First name *<input required maxLength={80} value={form.firstName} onChange={e=>setFormValue('firstName',e.target.value)}/></label>
           <label>Middle name<input maxLength={80} value={form.middleName} onChange={e=>setFormValue('middleName',e.target.value)}/></label>
@@ -183,6 +187,18 @@ export default function StaffManagementPanel(){
           <label>Employment start date<input type="date" value={form.employmentStartDate} onChange={e=>setFormValue('employmentStartDate',e.target.value)}/></label>
           <label>Employment end date<input type="date" value={form.employmentEndDate} onChange={e=>setFormValue('employmentEndDate',e.target.value)}/></label>
           <label className="staff-wide">Residential address<textarea rows={2} maxLength={300} value={form.address} onChange={e=>setFormValue('address',e.target.value)}/></label>
+          {form.category==='TEACHING'&&<section className="staff-wide staff-initial-manager">
+            <div className="staff-section-divider"><h3>Class management responsibility <small>(optional)</small></h3><p>Assign one class for this staff member to manage. This responsibility is stored separately from subject-teaching allocations.</p></div>
+            <label className="staff-manager-toggle"><input type="checkbox" checked={form.classManagerEnabled} onChange={event=>setFormValue('classManagerEnabled',event.target.checked)}/> Assign as class manager during registration</label>
+            {form.classManagerEnabled&&<>
+              <label>Class to manage *<select required value={form.classManagerClassId} onChange={event=>setFormValue('classManagerClassId',event.target.value)}><option value="">Select class</option>{classes.map(item=><option key={item.Class_ID} value={item.Class_ID}>{item.Class_Name}</option>)}</select></label>
+              <label>Academic year *<select required value={form.classManagerAcademicYearId} onChange={event=>{const period=academicPeriod(academicYears,academicTerms,event.target.value,'');setForm(current=>({...current,classManagerAcademicYearId:event.target.value,classManagerTermId:'',classManagerStartDate:period.start,classManagerEndDate:period.end}));}}><option value="">Select academic year</option>{academicYears.map(item=><option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+              <label>Term scope *<select value={form.classManagerTermId} onChange={event=>{const period=academicPeriod(academicYears,academicTerms,form.classManagerAcademicYearId,event.target.value);setForm(current=>({...current,classManagerTermId:event.target.value,classManagerStartDate:period.start,classManagerEndDate:period.end}));}}><option value="">All Terms</option>{academicTerms.filter(item=>item.Academic_Year_ID===form.classManagerAcademicYearId).map(item=><option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
+              <label>Responsibility starts *<input type="date" required min={academicPeriod(academicYears,academicTerms,form.classManagerAcademicYearId,form.classManagerTermId).start||undefined} max={academicPeriod(academicYears,academicTerms,form.classManagerAcademicYearId,form.classManagerTermId).end||undefined} value={form.classManagerStartDate} onChange={event=>setFormValue('classManagerStartDate',event.target.value)}/></label>
+              <label>Responsibility ends *<input type="date" required min={form.classManagerStartDate||undefined} max={academicPeriod(academicYears,academicTerms,form.classManagerAcademicYearId,form.classManagerTermId).end||undefined} value={form.classManagerEndDate} onChange={event=>setFormValue('classManagerEndDate',event.target.value)}/></label>
+            </>}
+          </section>}
+
           <div className="staff-form-actions"><button className="button button--primary" type="submit" disabled={saving}>{saving?'Saving staff profile…':'Save staff member'}</button><button className="button button--outline" type="button" onClick={closeAddForm} disabled={saving}>Cancel</button></div>
           {feedback?.scope==='register'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}
         </form>
@@ -191,11 +207,13 @@ export default function StaffManagementPanel(){
     <section className="school-panel school-module-records">
       <div className="school-panel-heading"><div><h2>Staff register</h2><p>Permanent staff records for this school. Class management and subject teaching are managed as separate responsibilities.</p></div><button type="button" className="button button--outline button--small" onClick={exportCsv}>Export CSV</button></div>
       <div className="staff-toolbar"><input type="search" placeholder="Search name, Staff ID, role, phone or email" value={search} onChange={e=>setSearch(e.target.value)}/><select value={classFilter} onChange={e=>setClassFilter(e.target.value)}><option value="ALL">All classes</option>{classes.map(c=><option key={c.Class_ID} value={c.Class_ID}>{c.Class_Name}</option>)}</select><select value={categoryFilter} onChange={e=>setCategoryFilter(e.target.value)}><option value="ALL">All categories</option><option value="TEACHING">Teaching</option><option value="NON_TEACHING">Non-teaching</option></select><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="ALL">All statuses</option><option value="ACTIVE">Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option><option value="FORMER">Former staff</option></select></div>
-      {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Class manager</th><th>Teaching classes</th><th>Status</th><th>Action</th></tr></thead><tbody>
-        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td className="staff-register-class-cell">{staffClassManager(x)||'—'}</td><td className="staff-register-class-cell">{staffTeachingClasses(x)||'—'}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status==='FORMER'?'Former staff':x.Staff_Status==='INACTIVE'?'Inactive':'Active'}</span></td><td><div className="staff-register-actions"><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button>{x.Staff_Category==='TEACHING'&&<button type="button" className={'staff-allocation-trigger'+(staffTeachingClasses(x)?' is-allocated':'')} disabled={x.Staff_Status!=='ACTIVE'} onClick={()=>{setAllocationStaffId(x.Staff_ID);document.getElementById('staff-teaching-allocations')?.scrollIntoView({behavior:'smooth',block:'start'});}}>{staffTeachingClasses(x)?'Teacher allocated':'Allocate Teacher'}</button>}</div></td></tr>)}
-        {!filtered.length&&<tr><td colSpan={8}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
+      {loading?<p className="learner-loading"><span className="school-loading-spinner staff-inline-spinner" aria-hidden="true"/> Loading staff records…</p>:<div className="school-module-table-wrap"><table className="school-module-table"><thead><tr><th>Staff ID</th><th>Staff name</th><th>Staff category</th><th>Role</th><th>Class manager</th><th>Teaching classes</th><th>Responsibility period</th><th>Status</th><th>Action</th></tr></thead><tbody>
+        {filtered.map(x=><tr key={x.Staff_ID}><td><strong>{x.Staff_ID}</strong></td><td>{x.Full_Name}</td><td>{x.Staff_Category==='TEACHING'?'Teaching':'Non-teaching'}</td><td>{x.Role}</td><td className="staff-register-class-cell">{staffClassManager(x)||'—'}</td><td className="staff-register-class-cell">{staffTeachingClasses(x)||'—'}</td><td className="staff-register-period-cell">{staffManagerPeriod(x)}</td><td><span className={'staff-status staff-status--'+x.Staff_Status.toLowerCase()}>{x.Staff_Status==='ON_LEAVE'?'On leave':x.Staff_Status==='SUSPENDED'?'Suspended':x.Staff_Status==='FORMER'?'Former staff':x.Staff_Status==='INACTIVE'?'Inactive':'Active'}</span></td><td><div className="staff-register-actions"><button type="button" className="button button--outline button--small" onClick={()=>openProfile(x)}>Manage</button>{x.Staff_Category==='TEACHING'&&<button type="button" className={'staff-allocation-trigger'+(staffTeachingClasses(x)?' is-allocated':'')} disabled={x.Staff_Status!=='ACTIVE'} onClick={()=>{setAllocationStaffId(x.Staff_ID);document.getElementById('staff-teaching-allocations')?.scrollIntoView({behavior:'smooth',block:'start'});}}>{staffTeachingClasses(x)?'Teacher allocated':'Allocate Teacher'}</button>}</div></td></tr>)}
+        {!filtered.length&&<tr><td colSpan={9}><div className="school-module-empty"><strong>{staff.length?'No staff match these filters':'No staff records yet'}</strong><p>{staff.length?'Change the search or filters.':'Use Add staff member to create the first school staff profile.'}</p></div></td></tr>}
       </tbody></table></div>}
     </section>
+    <ClassManagementPanel staff={staff} classes={classes} academicYears={academicYears} academicTerms={academicTerms} assignments={classManagementAssignments} onRefresh={()=>load(false)}/>
+    <TeachingAllocationPanel initialStaffId={allocationStaffId} onRefresh={()=>load(false)}/>
     <section className="school-panel staff-archive-panel">
       <div className="school-panel-heading">
         <div><h2>Staff Archive</h2><p>Review staff who are on leave, suspended, inactive or former. Records and status history are retained; nothing is deleted from this archive.</p></div>
@@ -225,8 +243,6 @@ export default function StaffManagementPanel(){
         })}
       </div>
     </section>
-    <ClassManagementPanel staff={staff} classes={classes} academicYears={academicYears} academicTerms={academicTerms} assignments={classManagementAssignments} onRefresh={()=>load(false)}/>
-    <TeachingAllocationPanel initialStaffId={allocationStaffId} onRefresh={()=>load(false)}/>
     {selected&&<div className="learner-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setSelected(null);}}>
       <section className="learner-edit-modal staff-profile-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-profile-title">
         <div className="school-panel-heading"><div><h2 id="staff-profile-title">{selected.Full_Name}</h2><p>{selected.Staff_ID} · {selected.Staff_Category==='TEACHING'?'Teaching staff':'Non-teaching staff'}</p></div><button type="button" className="button button--outline button--small" onClick={()=>setSelected(null)} disabled={saving}>Close</button></div>
