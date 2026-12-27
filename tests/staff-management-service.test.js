@@ -651,7 +651,8 @@ test('Staff Register shows responsibility period and places Staff Archive after 
   assert.match(panel,/<th>Responsibility period<\\/th>/);
   assert.match(panel,/Class_Manager_Responsibility_Period/);
   assert.match(panel,/staffManagerPeriod/);
-  assert.ok(panel.indexOf('Class-centred allocation overview')<panel.indexOf('staff-archive-panel'));
+  assert.ok(panel.indexOf('<TeachingAllocationPanel')<panel.indexOf('staff-archive-panel'));
+  assert.match(allocation,/Class-centred allocation overview/);
   assert.match(allocation,/existingTeachingClassIds/);
   assert.match(allocation,/disabled=\\{locked\\}/);
   assert.match(allocation,/Already assigned/);
