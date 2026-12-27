@@ -131,6 +131,34 @@ module.exports = async function schoolAdminAction(req,res){
       },
     };
 
+    const schoolRoutes = {
+      'school-profile': {
+        GET: { scriptAction: 'getSchoolManagementWorkspace', params: () => ({}) },
+        PATCH: { scriptAction: 'updateSchoolProfile', params: (body) => ({ profile: body.profile || {} }) }
+      },
+      'school-logo': {
+        GET: { scriptAction: 'getSchoolCrest', params: () => ({}) },
+        POST: { scriptAction: 'uploadSchoolCrest', params: (body) => ({ fileName: body.fileName, mimeType: body.mimeType, base64: body.base64 }) }
+      }
+    };
+    const schoolRoute = schoolRoutes[action];
+    if (schoolRoute) {
+      const route = schoolRoute[req.method];
+      if (!route) {
+        res.setHeader('Allow', Object.keys(schoolRoute).join(', '));
+        return res.status(405).json({ ok: false, message: 'Method not allowed.' });
+      }
+      if (req.method !== 'GET') assertSchoolCsrf(req);
+      const user = await verifySchoolSession(req);
+      const input = route.params(req.body || {});
+      const data = await callCentralAppsScript(
+        route.scriptAction,
+        Object.assign({}, input, { firebaseUid: user.uid, schoolId: user.schoolId }),
+        systemActor()
+      );
+      return res.status(req.method === 'POST' ? 201 : 200).json({ ok: true, data });
+    }
+
     const staffRoutes = {
       staff: { method: 'GET', scriptAction: 'getSchoolStaffWorkspace', params: () => ({}) },
       'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
