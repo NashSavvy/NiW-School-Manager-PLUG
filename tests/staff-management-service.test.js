@@ -588,7 +588,12 @@ test('staff creation and profile editing enforce the six approved role values sh
   assert.match(panel,/Role \*<select required value=\{draft\.role\}/);
   assert.doesNotMatch(panel,/STAFF_ROLE_OPTIONS\[form\.category/);
   assert.doesNotMatch(panel,/STAFF_ROLE_OPTIONS\[draft\.category/);
-  assert.match(panel,/Assign one class-management responsibility in Class Management; subject teaching can be allocated separately afterwards/);
+  assert.match(panel,/Class management responsibility/);
+  assert.match(panel,/classManagerEnabled/);
+  assert.match(panel,/Responsibility starts/);
+  assert.match(panel,/Responsibility ends/);
+  assert.match(source,/CREATE_STAFF_WITH_CLASS_MANAGER/);
+  assert.match(source,/staffPrepareClassManagementAssignment_\(context, \{/);
 });
 
 test('Staff Register class lists use active classes, academic periods and effective dates',()=>{
@@ -597,3 +602,83 @@ test('Staff Register class lists use active classes, academic periods and effect
   assert.match(source,/String\(assignedTerm\.Term_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
   assert.match(source,/\(!start \|\| start <= currentDate\) && \(!end \|\| end >= currentDate\)/);
 });
+
+
+test('staff registration can create an initial class manager in the independent ledger atomically',()=>{
+  const fixture=createStaffRegistrationFixture();
+  const created=fixture.context.createSchoolStaff_({
+    staff:{firstName:'Ama',lastName:'Mensah',category:'TEACHING',role:'Teacher'},
+    classManagement:{enabled:true,classId:'CLS-1',academicYearId:'AY-1',termId:'TERM-1',startDate:'2026-09-01',endDate:'2026-12-20'},
+    firebaseUid:'ADMIN-1'
+  });
+  assert.equal(created.Staff_ID,'STAFF-1');
+  assert.equal(fixture.staff.length,1);
+  assert.equal(fixture.teachers.length,1);
+  assert.equal(fixture.managers.length,1);
+  assert.equal(fixture.managers[0].Staff_ID,created.Staff_ID);
+  assert.equal(fixture.managers[0].Class_ID,'CLS-1');
+  assert.equal(fixture.managers[0].Term_ID,'TERM-1');
+  assert.equal(fixture.auditEvents[0].action,'CREATE_STAFF_WITH_CLASS_MANAGER');
+});
+
+test('initial class manager conflicts are rejected before staff or teacher records are written',()=>{
+  const existing={Management_Assignment_ID:'CMA-OLD',School_ID:'SCH-1',Staff_ID:'STAFF-OLD',Class_ID:'CLS-1',Academic_Year_ID:'AY-1',Term_ID:'TERM-1',Start_Date:'2026-09-01',End_Date:'2026-12-20',Assignment_Status:'ACTIVE'};
+  const fixture=createStaffRegistrationFixture([existing]);
+  assert.throws(()=>fixture.context.createSchoolStaff_({
+    staff:{firstName:'Ama',lastName:'Mensah',category:'TEACHING',role:'Teacher'},
+    classManagement:{enabled:true,classId:'CLS-1',academicYearId:'AY-1',termId:'TERM-1',startDate:'2026-09-01',endDate:'2026-12-20'}
+  }),error=>error.code==='CLASS_MANAGER_CONFLICT');
+  assert.equal(fixture.staff.length,0);
+  assert.equal(fixture.teachers.length,0);
+  assert.equal(fixture.managers.length,1,'existing assignment remains unchanged');
+});
+
+test('failed staff registration audit rolls back staff, teacher and initial manager rows',()=>{
+  const fixture=createStaffRegistrationFixture();
+  fixture.failAudit=true;
+  assert.throws(()=>fixture.context.createSchoolStaff_({
+    staff:{firstName:'Ama',lastName:'Mensah',category:'TEACHING',role:'Teacher'},
+    classManagement:{enabled:true,classId:'CLS-1',academicYearId:'AY-1',termId:'TERM-1',startDate:'2026-09-01',endDate:'2026-12-20'}
+  }),/Audit write failed/);
+  assert.equal(fixture.staff.length,0);
+  assert.equal(fixture.teachers.length,0);
+  assert.equal(fixture.managers.length,0);
+});
+
+test('Staff Register shows responsibility period and places Staff Archive after class-centred allocation overview',()=>{
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const allocation=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/TeachingAllocationPanel.tsx'),'utf8');
+  assert.match(panel,/<th>Responsibility period<\\/th>/);
+  assert.match(panel,/Class_Manager_Responsibility_Period/);
+  assert.match(panel,/staffManagerPeriod/);
+  assert.ok(panel.indexOf('Class-centred allocation overview')<panel.indexOf('staff-archive-panel'));
+  assert.match(allocation,/existingTeachingClassIds/);
+  assert.match(allocation,/disabled=\\{locked\\}/);
+  assert.match(allocation,/Already assigned/);
+});
+
+function createStaffRegistrationFixture(existingManagers=[]){
+  const staff=[],teachers=[],managers=existingManagers.slice(),auditEvents=[];
+  const data={schoolId:'SCH-1',spreadsheet:{},membership:{userId:'ADMIN-1'}};
+  const fixture={context:null,staff,teachers,managers,auditEvents,failAudit:false};
+  const vmContext=vm.createContext({
+    apiError_:(code,message)=>Object.assign(new Error(message),{code}),
+    getSchoolAcademicContext_:()=>data,
+    LockService:{getScriptLock:()=>({waitLock:()=>{},releaseLock:()=>{}})},
+    staffReadRows_:(book,name)=>name==='Staff'?staff:[],
+    readAcademicRows_:(book,name)=>({
+      Classes:[{Class_ID:'CLS-1',Class_Name:'Basic 1',Class_Status:'ACTIVE'}],
+      Academic_Years:[{Academic_Year_ID:'AY-1',Academic_Year_Name:'2026/2027',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}],
+      Academic_Terms:[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Name:'First Term',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'}],
+      Class_Management_Assignments:managers
+    }[name]||[]),
+    academicId_:(prefix)=>prefix==='STAFF'?'STAFF-1':'CMA-1',
+    staffAppendRecord_:(book,name,record)=>{(name==='Staff'?staff:name==='Class_Management_Assignments'?managers:[]).push(record);return 1;},
+    staffSyncTeacher_:(book,record)=>{teachers.push(record);return 1;},
+    staffDeleteRow_:(book,name,idHeader,id)=>{const list=name==='Staff'?staff:name==='Teachers'?teachers:name==='Class_Management_Assignments'?managers:[];const index=list.findIndex(item=>item[idHeader]===id);if(index>=0)list.splice(index,1);},
+    writeAcademicAudit_:(ctx,action)=>{auditEvents.push({action});if(fixture.failAudit)throw new Error('Audit write failed');}
+  });
+  new vm.Script(source).runInContext(vmContext);
+  fixture.context=vmContext;
+  return fixture;
+}
