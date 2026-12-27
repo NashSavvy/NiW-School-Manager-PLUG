@@ -109,17 +109,25 @@ export default function StaffManagementPanel(){
   function openAddForm(){const year=academicYears.find(item=>item.Is_Current===true||String(item.Is_Current).toUpperCase()==='TRUE')||academicYears[0];setForm({...emptyForm,classManagerAcademicYearId:year?.Academic_Year_ID||'',classManagerStartDate:year?.Start_Date||'',classManagerEndDate:year?.End_Date||''});setShowForm(true);setFeedback(null);}
   function closeAddForm(){if(saving)return;setShowForm(false);setForm(emptyForm);}
   async function register(event:FormEvent){
-    event.preventDefault();setSaving(true);setFeedback({kind:'processing',scope:'register',message:'Saving staff profile and generating its permanent Staff ID…'});
+    event.preventDefault();setSaving(true);let creationCommitted=false;
+    setFeedback({kind:'processing',scope:'register',message:'Saving staff profile and its optional class-management responsibility…'});
     try{
       const classManagement=form.classManagerEnabled?{enabled:true,classId:form.classManagerClassId,academicYearId:form.classManagerAcademicYearId,termId:form.classManagerTermId,startDate:form.classManagerStartDate,endDate:form.classManagerEndDate}:null;
       const created=await staffApi('/api/school-admin/staff-register','POST',{staff:serializeStaffForm(form),classManagement}) as StaffRecord;
+      creationCommitted=true;
       const refreshed=await load(false);
-      if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===created.Staff_ID))throw new Error('The staff record was saved but could not be verified after refresh.');
-      if(classManagement){const savedManager=(refreshed?.classManagementAssignments||[]).some((item:ManagementAssignment)=>item.Staff_ID===created.Staff_ID&&item.Class_ID===classManagement.classId&&item.Academic_Year_ID===classManagement.academicYearId&&String(item.Term_ID||'')===classManagement.termId);if(!savedManager)throw new Error('The staff profile was saved, but its initial class-management responsibility could not be verified. Please review Class Management before retrying.');}
+      if(!refreshed?.staff?.some((x:StaffRecord)=>x.Staff_ID===created.Staff_ID))throw new Error('The staff record was created but could not be verified after refresh.');
+      if(classManagement){const savedManager=(refreshed?.classManagementAssignments||[]).some((item:ManagementAssignment)=>item.Staff_ID===created.Staff_ID&&item.Class_ID===classManagement.classId&&item.Academic_Year_ID===classManagement.academicYearId&&String(item.Term_ID||'')===classManagement.termId);if(!savedManager)throw new Error('The initial class-management responsibility could not be verified in the refreshed register.');}
       setForm(emptyForm);setShowForm(false);
-      setFeedback({kind:'success',scope:'general',message:'Staff profile saved and verified. Permanent Staff ID: '+created.Staff_ID});
-    }catch(error){setFeedback({kind:'error',scope:'register',message:error instanceof Error?error.message:'Staff registration failed.'});}
-    finally{setSaving(false);}
+      setFeedback({kind:'success',scope:'general',message:'Staff profile and requested class-management responsibility saved and verified. Permanent Staff ID: '+created.Staff_ID});
+    }catch(error){
+      if(creationCommitted){
+        setForm(emptyForm);setShowForm(false);
+        setFeedback({kind:'error',scope:'general',message:'Staff registration was accepted, but the follow-up verification failed: '+(error instanceof Error?error.message:'verification unavailable')+'. Refresh the Staff Register and check the record before attempting another registration.'});
+      }else{
+        setFeedback({kind:'error',scope:'register',message:error instanceof Error?error.message:'Staff registration failed.'});
+      }
+    }finally{setSaving(false);}
   }
   async function saveProfile(event:FormEvent){
     event.preventDefault();if(!selected)return;setSaving(true);setFeedback({kind:'processing',scope:'profile',message:'Saving profile changes…'});
