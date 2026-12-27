@@ -1584,3 +1584,5 @@
   .school-profile-section-grid { grid-template-columns: minmax(0, 1fr); }
   .school-profile-logo-row { align-items: flex-start; }
 }
+
+.academic-setup [hidden] { display: none !important; }
