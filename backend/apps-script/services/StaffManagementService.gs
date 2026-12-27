@@ -14,8 +14,10 @@ function staffAssignmentIsEffective_(assignment, classMap, yearMap, termMap, cur
       !year || String(year.Academic_Year_Status).toUpperCase() !== 'ACTIVE') return false;
   if (assignment.Term_ID && (!term || String(term.Term_Status).toUpperCase() !== 'ACTIVE' ||
       String(term.Academic_Year_ID) !== String(assignment.Academic_Year_ID))) return false;
-  var start = String(assignment.Start_Date || (term && term.Start_Date) || year.Start_Date || '');
-  var end = String(assignment.End_Date || (term && term.End_Date) || year.End_Date || '');
+  var startDates = [assignment.Start_Date, term && term.Start_Date, year.Start_Date].filter(Boolean).map(String).sort();
+  var endDates = [assignment.End_Date, term && term.End_Date, year.End_Date].filter(Boolean).map(String).sort();
+  var start = startDates.length ? startDates[startDates.length - 1] : '';
+  var end = endDates.length ? endDates[0] : '';
   return (!start || start <= currentDate) && (!end || end >= currentDate);
 }
 
@@ -28,8 +30,10 @@ function staffClassManagementAssignmentIsEffective_(assignment, classMap, yearMa
       String(assignment.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
   if (assignment.Term_ID && (!term || String(term.Term_Status).toUpperCase() !== 'ACTIVE' ||
       String(term.Academic_Year_ID) !== String(assignment.Academic_Year_ID))) return false;
-  var start = String(assignment.Start_Date || (term && term.Start_Date) || year.Start_Date || '');
-  var end = String(assignment.End_Date || (term && term.End_Date) || year.End_Date || '');
+  var startDates = [assignment.Start_Date, term && term.Start_Date, year.Start_Date].filter(Boolean).map(String).sort();
+  var endDates = [assignment.End_Date, term && term.End_Date, year.End_Date].filter(Boolean).map(String).sort();
+  var start = startDates.length ? startDates[startDates.length - 1] : '';
+  var end = endDates.length ? endDates[0] : '';
   return (!start || start <= currentDate) && (!end || end >= currentDate);
 }
 
