@@ -92,7 +92,7 @@ export default function StaffManagementPanel(){
 
   const filtered=useMemo(()=>staff.filter(x=>{
     const q=search.trim().toLowerCase();
-    const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,staffTeachingClasses(x),staffClassManager(x)].some(v=>String(v||'').toLowerCase().includes(q));
+    const matches=!q||[x.Full_Name,x.Staff_ID,x.Role,x.Department,x.Email_Address,x.Phone_Number,staffTeachingClasses(x),staffClassManager(x),staffManagerPeriod(x)].some(v=>String(v||'').toLowerCase().includes(q));
     const selectedClassName=classes.find(c=>c.Class_ID===classFilter)?.Class_Name||'';
     const inClass=classFilter==='ALL'||staffClassManager(x)===selectedClassName||staffTeachingClasses(x).split(', ').includes(selectedClassName);
     return matches&&inClass&&(categoryFilter==='ALL'||x.Staff_Category===categoryFilter)&&(statusFilter==='ALL'||x.Staff_Status===statusFilter);
