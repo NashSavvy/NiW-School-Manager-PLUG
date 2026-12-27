@@ -39,3 +39,13 @@ test('Staff archive retains status history and does not add destructive deletion
   assert.match(panel, /Staff records are retained/);
   assert.doesNotMatch(service, /function deleteSchoolStaff_\(/);
 });
+
+
+test('Former staff cannot be directly reactivated without a rehire workflow', () => {
+  const service = read('backend/apps-script/services/StaffManagementService.gs');
+  const panel = read('frontend/src/pages/StaffManagementPanel.tsx');
+  assert.match(service, /previous === 'FORMER' && nextStatus === 'ACTIVE'/);
+  assert.match(service, /STAFF_REHIRE_REQUIRED/);
+  assert.match(panel, /disabled=\{selected\.Staff_Status==='FORMER'\}/);
+  assert.match(panel, /formal rehire workflow is required to preserve previous employment history/);
+});
