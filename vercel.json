@@ -1,15 +1,36 @@
 {
   "framework": "vite",
-  "installCommand": "npm install",
+  "installCommand": "npm ci",
   "buildCommand": "npm run build",
   "outputDirectory": "frontend/dist",
   "rewrites": [
-    { "source": "/control-centre/(.*)", "destination": "/index.html" },
-    { "source": "/control-centre", "destination": "/index.html" },
-    { "source": "/register", "destination": "/index.html" },
-    { "source": "/activate-school-admin", "destination": "/index.html" },
-    { "source": "/school/(.*)", "destination": "/index.html" },
-    { "source": "/school", "destination": "/index.html" },
-    { "source": "/login", "destination": "/index.html" }
+    {
+      "source": "/control-centre/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/control-centre",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/register",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/activate-school-admin",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school/(.*)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/school",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    }
   ]
 }
