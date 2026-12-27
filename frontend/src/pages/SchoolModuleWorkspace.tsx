@@ -422,16 +422,23 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
     let removed = 0;
     let deactivated = 0;
     let added = 0;
-    let failure = '';
-    try {
-      for (const offering of toRemove) {
+    const failures: string[] = [];
+    for (const offering of toRemove) {
+      const subjectName = data.subjects.find((item) => item.Subject_ID === offering.Subject_ID)?.Subject_Name || offering.Subject_ID;
+      try {
         const result = await academicRequest('/api/school-admin/class-subject-delete', 'DELETE', {
           classSubjectId: offering.Class_Subject_ID
         }) as { removed?: boolean; deactivated?: boolean };
         if (result.removed) removed += 1;
         else if (result.deactivated) deactivated += 1;
+      } catch (cause) {
+        failures.push('Could not remove ' + subjectName + ': ' +
+          (cause instanceof Error ? cause.message : 'The removal request failed.'));
       }
-      for (const subjectId of toAdd) {
+    }
+    for (const subjectId of toAdd) {
+      const subjectName = data.subjects.find((item) => item.Subject_ID === subjectId)?.Subject_Name || subjectId;
+      try {
         const inactive = data.classSubjects.find((item) =>
           item.Class_ID === editingOverviewClassId && item.Subject_ID === subjectId &&
           item.Academic_Year_ID === overviewYearId && String(item.Term_ID || '') === selectedOverviewTermId &&
@@ -451,20 +458,23 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
           });
         }
         added += 1;
+      } catch (cause) {
+        failures.push('Could not add ' + subjectName + ': ' +
+          (cause instanceof Error ? cause.message : 'The save request failed.'));
       }
-    } catch (cause) {
-      failure = cause instanceof Error ? cause.message : 'The subject changes could not be completed.';
     }
     const refreshed = await refresh();
-    if (!refreshed && !failure) failure = 'The changes were submitted, but the updated overview could not be refreshed for confirmation.';
+    if (!refreshed) failures.push('The overview could not be refreshed for confirmation. Reload the page to verify the saved changes.');
     setSaving(false);
     setOperation('');
     setEditingOverviewClassId('');
-    if (failure) {
-      setFeedback({ status: 'error', title: 'Some subject changes were not completed', message: failure + ' Successfully completed changes have been retained and the overview has been refreshed.' });
+    if (failures.length) {
+      setFeedback({ status: 'error', title: 'Some subject changes were not completed',
+        message: added + ' added/reactivated, ' + removed + ' removed, ' + deactivated +
+          ' retained as inactive. ' + failures.join(' ') });
     } else {
       setFeedback({ status: 'success', title: 'Class subjects updated', message:
-        added + ' added/reactivated, ' + removed + ' permanently removed, ' + deactivated + ' retained as inactive.' });
+        added + ' added/reactivated, ' + removed + ' removed from this class, ' + deactivated + ' retained as inactive. The subject catalogue was not changed.' });
     }
   }
   async function removeInactiveOverviewOffering(offering: ClassSubjectRecord) {
