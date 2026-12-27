@@ -3,6 +3,36 @@
  * Staff_ID is permanent. Teaching staff are mirrored into Teachers using the
  * same ID as Teacher_ID so existing academic assignment/report references stay stable.
  */
+function staffAssignmentIsEffective_(assignment, classMap, yearMap, termMap, currentDate) {
+  var type = String(assignment.Assignment_Type || (assignment.Subject_ID ? 'SUBJECT_TEACHER' : 'CLASS_TEACHER')).toUpperCase();
+  if (['SUBJECT_TEACHER', 'ROTATIONAL_TEACHER'].indexOf(type) < 0 ||
+      String(assignment.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
+  var schoolClass = classMap[String(assignment.Class_ID)] || null;
+  var year = yearMap[String(assignment.Academic_Year_ID)] || null;
+  var term = assignment.Term_ID ? (termMap[String(assignment.Term_ID)] || null) : null;
+  if (!schoolClass || String(schoolClass.Class_Status).toUpperCase() !== 'ACTIVE' ||
+      !year || String(year.Academic_Year_Status).toUpperCase() !== 'ACTIVE') return false;
+  if (assignment.Term_ID && (!term || String(term.Term_Status).toUpperCase() !== 'ACTIVE' ||
+      String(term.Academic_Year_ID) !== String(assignment.Academic_Year_ID))) return false;
+  var start = String(assignment.Start_Date || (term && term.Start_Date) || year.Start_Date || '');
+  var end = String(assignment.End_Date || (term && term.End_Date) || year.End_Date || '');
+  return (!start || start <= currentDate) && (!end || end >= currentDate);
+}
+
+function staffClassManagementAssignmentIsEffective_(assignment, classMap, yearMap, termMap, currentDate) {
+  var schoolClass = classMap[String(assignment.Class_ID)] || null;
+  var year = yearMap[String(assignment.Academic_Year_ID)] || null;
+  var term = assignment.Term_ID ? (termMap[String(assignment.Term_ID)] || null) : null;
+  if (!schoolClass || String(schoolClass.Class_Status).toUpperCase() !== 'ACTIVE' ||
+      !year || String(year.Academic_Year_Status).toUpperCase() !== 'ACTIVE' ||
+      String(assignment.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
+  if (assignment.Term_ID && (!term || String(term.Term_Status).toUpperCase() !== 'ACTIVE' ||
+      String(term.Academic_Year_ID) !== String(assignment.Academic_Year_ID))) return false;
+  var start = String(assignment.Start_Date || (term && term.Start_Date) || year.Start_Date || '');
+  var end = String(assignment.End_Date || (term && term.End_Date) || year.End_Date || '');
+  return (!start || start <= currentDate) && (!end || end >= currentDate);
+}
+
 function getSchoolStaffWorkspace_(params) {
   var context = getSchoolAcademicContext_(params);
   var migrated = staffMigrateLegacyTeachers_(context);
@@ -65,36 +95,23 @@ function getSchoolStaffWorkspace_(params) {
   classManagementAssignments.sort(function (a, b) { return String(a.Staff_Name).localeCompare(String(b.Staff_Name)); });
   var currentDate = new Date().toISOString().slice(0, 10);
   staff = staff.map(function (x) {
-    x.Class_Manager_Classes = classManagementAssignments.filter(function (a) {
-      var year = yearMap[String(a.Academic_Year_ID)] || {};
-      var term = a.Term_ID ? (termMap[String(a.Term_ID)] || {}) : null;
-      var start = String(a.Start_Date || (term && term.Start_Date) || year.Start_Date || '');
-      var end = String(a.End_Date || (term && term.End_Date) || year.End_Date || '');
-      var validYear = Boolean(year.Academic_Year_ID) && String(year.Academic_Year_Status).toUpperCase() === 'ACTIVE';
-      var validTerm = !a.Term_ID || (Boolean(term && term.Term_ID) && String(term.Term_Status).toUpperCase() === 'ACTIVE');
-      var managedClass = classMap[String(a.Class_ID)];
+    var managerClasses = classManagementAssignments.filter(function (a) {
       return String(a.Staff_ID) === String(x.Staff_ID) &&
         String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
-        String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
-        Boolean(managedClass) && String(managedClass.Class_Status).toUpperCase() === 'ACTIVE' &&
-        validYear && validTerm &&
-        (!start || start <= currentDate) && (!end || end >= currentDate);
-    }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
+        staffClassManagementAssignmentIsEffective_(a, classMap, yearMap, termMap, currentDate);
+    }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    // The class-management rules allow one current class per staff member.
+    // Flag legacy/inconsistent data rather than displaying a misleading list.
+    x.Class_Manager_Class = managerClasses.length > 1 ? 'Review conflicting assignments' : (managerClasses[0] || '');
+    x.Class_Manager_Classes = x.Class_Manager_Class;
 
-    x.Assigned_Classes = assignments.filter(function (a) {
-      var assignedClass = classMap[String(a.Class_ID)] || {};
-      var assignedYear = yearMap[String(a.Academic_Year_ID)] || {};
-      var assignedTerm = a.Term_ID ? (termMap[String(a.Term_ID)] || null) : null;
-      var start = String(a.Start_Date || (assignedTerm && assignedTerm.Start_Date) || assignedYear.Start_Date || '');
-      var end = String(a.End_Date || (assignedTerm && assignedTerm.End_Date) || assignedYear.End_Date || '');
-      return String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
-        ['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(String(a.Assignment_Type).toUpperCase()) >= 0 &&
-        String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
-        String(assignedClass.Class_Status).toUpperCase() === 'ACTIVE' &&
-        String(assignedYear.Academic_Year_Status).toUpperCase() === 'ACTIVE' &&
-        (!a.Term_ID || Boolean(assignedTerm && String(assignedTerm.Term_Status).toUpperCase() === 'ACTIVE')) &&
-        (!start || start <= currentDate) && (!end || end >= currentDate);
-    }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
+    var teachingClasses = assignments.filter(function (a) {
+      return String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
+        String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
+        staffAssignmentIsEffective_(a, classMap, yearMap, termMap, currentDate);
+    }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    x.Teaching_Classes = teachingClasses.join(', ');
+    x.Assigned_Classes = x.Teaching_Classes;
     return x;
   });
   staff.sort(function (a, b) { return String(a.Full_Name).localeCompare(String(b.Full_Name)); });
