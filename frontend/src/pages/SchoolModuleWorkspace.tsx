@@ -493,9 +493,23 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
     }
   }
 
+  function availableSubjectsForClass(classId: string, academicYearId: string, termId: string) {
+    const schoolClass = data.classes.find((item) => item.Class_ID === classId);
+    if (!schoolClass) return [];
+    const existingActiveIds = new Set(data.classSubjects.filter((item) =>
+      item.Class_ID === classId && item.Academic_Year_ID === academicYearId &&
+      (!termId || !item.Term_ID || item.Term_ID === termId) &&
+      String(item.Status || '').trim().toUpperCase() === 'ACTIVE'
+    ).map((item) => item.Subject_ID));
+    return data.subjects.filter((subject) =>
+      String(subject.Subject_Status || '').trim().toUpperCase() === 'ACTIVE' &&
+      subjectAppliesToClass(subject, schoolClass) &&
+      !existingActiveIds.has(subject.Subject_ID)
+    );
+  }
+
   const availableOfferingSubjects = selectedOfferingClass
-    ? data.subjects.filter((subject) => subject.Subject_Status === 'ACTIVE' &&
-      subjectAppliesToClass(subject, selectedOfferingClass) && !activeOfferingIds.has(subject.Subject_ID))
+    ? availableSubjectsForClass(classOfferingForm.classId, classOfferingForm.academicYearId, selectedOfferingTermId)
     : [];
 
   async function saveSelectedSubjects() {
@@ -743,9 +757,9 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
       <section className="school-panel" hidden={view !== 'academics'}>
         <div className="school-panel-heading"><div><h2>Class Subject Offerings</h2><p>Select the subjects taught in each active class for an academic year and term. All Terms applies the offering across the full year.</p></div><span className="school-module-count">{data.classSubjects.length} saved offerings</span></div>
         <form className="academic-form-grid" onSubmit={(event) => { event.preventDefault(); void saveSelectedSubjects(); }}>
-          <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, academicYearId: event.target.value, termId: 'ALL', subjectIds: [] })}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
-          <label>Academic term<select required disabled={!classOfferingForm.academicYearId} value={classOfferingForm.termId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, termId: event.target.value, subjectIds: [] })}><option value="ALL">All Terms</option>{termsForOfferingYear.map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
-          <label>Class<select required value={classOfferingForm.classId} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, classId: event.target.value, subjectIds: [] })}><option value="">Select class</option>{data.classes.filter((item) => item.Class_Status === 'ACTIVE').map((item) => <option key={item.Class_ID} value={item.Class_ID}>{item.Class_Name}</option>)}</select></label>
+          <label>Academic year<select required value={classOfferingForm.academicYearId} onChange={(event) => { const academicYearId = event.target.value; setClassOfferingForm((current) => ({ ...current, academicYearId, termId: 'ALL', subjectIds: availableSubjectsForClass(current.classId, academicYearId, '') .map((subject) => subject.Subject_ID) })); }}><option value="">Select academic year</option>{data.academicYears.filter((item) => item.Academic_Year_Status === 'ACTIVE').map((item) => <option key={item.Academic_Year_ID} value={item.Academic_Year_ID}>{item.Academic_Year_Name}</option>)}</select></label>
+          <label>Academic term<select required disabled={!classOfferingForm.academicYearId} value={classOfferingForm.termId} onChange={(event) => { const termId = event.target.value; setClassOfferingForm((current) => ({ ...current, termId, subjectIds: availableSubjectsForClass(current.classId, current.academicYearId, termId === 'ALL' ? '' : termId).map((subject) => subject.Subject_ID) })); }}><option value="ALL">All Terms</option>{termsForOfferingYear.map((item) => <option key={item.Term_ID} value={item.Term_ID}>{item.Term_Name}</option>)}</select></label>
+          <label>Class<select required value={classOfferingForm.classId} onChange={(event) => { const classId = event.target.value; setClassOfferingForm((current) => ({ ...current, classId, subjectIds: availableSubjectsForClass(classId, current.academicYearId, current.termId === 'ALL' ? '' : current.termId).map((subject) => subject.Subject_ID) })); }}><option value="">Select class</option>{data.classes.filter((item) => item.Class_Status === 'ACTIVE').map((item) => <option key={item.Class_ID} value={item.Class_ID}>{item.Class_Name}</option>)}</select></label>
           <label>Default requirement<select value={classOfferingForm.isCompulsory ? 'TRUE' : 'FALSE'} onChange={(event) => setClassOfferingForm({ ...classOfferingForm, isCompulsory: event.target.value === 'TRUE' })}><option value="TRUE">Compulsory</option><option value="FALSE">Optional</option></select></label>
           <fieldset className="academic-level-options">
             <legend>Subjects for {selectedOfferingClass?.Class_Name || 'the selected class'} · {selectedOfferingTerm?.Term_Name || 'All Terms'}</legend>
