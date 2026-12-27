@@ -145,10 +145,10 @@ export default function LearnerManagementPanel(){
         ['Do not add instruction rows, notes or totals to the Learner Import sheet.'],
         ['Save this workbook as .xlsx and upload it directly. Uploading does not modify the original file on your computer.']
       ];
-      const instructions=instructionText.map((row,index)=>row.map(value=>({value,type:String,wrap:true,...(index===0?{fontWeight:'bold' as const}: {})})));
+      const instructions=instructionText.map(row=>({line:row[0]}));
       const blob=await writeExcelFile([
         {sheet:'Learner Import',data:rows,columns,autoFilter:true,stickyRowsCount:1},
-        {sheet:'Instructions',data:instructions,columns:[{width:120}],stickyRowsCount:1}
+        {sheet:'Instructions',data:instructions,columns:[{width:120,value:(row)=>row.line,wrap:true}],stickyRowsCount:1}
       ],{worker:false}).toBlob();
       const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='niw-learner-import-template.xlsx';document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
       setFeedback({status:'success',title:'Excel template ready',message:'The .xlsx template has been generated. Guardian Phone and other entry cells are stored as text.'});
