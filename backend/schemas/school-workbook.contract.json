@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
   "title": "NiW School Manager PLUG per-school workbook contract",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
   "dateFormat": "YYYY-MM-DD",
   "timestampFormat": "ISO-8601 UTC",
@@ -39,7 +39,9 @@
         "School_Status",
         "Created_At",
         "Updated_At",
-        "Schema_Version"
+        "Schema_Version",
+        "School_Motto",
+        "Headteacher_Position"
       ],
       "primaryKey": "School_ID"
     },
