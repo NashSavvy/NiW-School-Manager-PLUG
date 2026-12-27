@@ -24,7 +24,7 @@ test('learner import uses browser-safe XLSX reader and writer without changing C
   assert.match(panel, /import \{ readSheet \} from 'read-excel-file\/browser'/);
   assert.match(panel, /import writeExcelFile from 'write-excel-file\/browser'/);
   assert.match(panel, /readSheet\(file,\{worker:false\}\)/);
-  assert.match(panel, /matrix=workbookSheet\.cells/);
+  assert.match(panel, /matrix=await readSheet\(file,\{worker:false\}\)/);
   assert.match(panel, /parseCsvMatrix\(new TextDecoder\('utf-8'\)\.decode\(buffer\)\)/);
   assert.match(panel, /downloadCsvTemplate/);
   assert.doesNotMatch(panel, /from 'xlsx'|XLSX\./);
