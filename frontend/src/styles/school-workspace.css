@@ -1586,3 +1586,5 @@
 }
 
 .academic-setup [hidden] { display: none !important; }
+
+.academic-setup:not(.school-management-setup) .academic-calendar-panel .academic-calendar-management-grid { grid-template-columns: minmax(0, 1fr); }
