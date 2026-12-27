@@ -1129,7 +1129,7 @@ function replaceSchoolClassManagementAssignment_(params) {
     var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
     if (existing.some(function (record) {
       return String(record.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, record, context);
-    })) throw apiError_('CLASS_MANAGER_CONFLICT', 'The replacement conflicts with this staff member's other class-management responsibility or another manager of the selected class.');
+    })) throw apiError_('CLASS_MANAGER_CONFLICT', "The replacement conflicts with the staff member's other class-management responsibility or another manager of the selected class.");
     var now = new Date().toISOString();
     if (!original.Scheduled_End_Date) original.Scheduled_End_Date = staffClassManagementScheduledEnd_(context, original);
     original.End_Date = originalEnd;
