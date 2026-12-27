@@ -70,13 +70,11 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
       }
     ];
     await writeExcelFile(workbook, { worker: false }).toFile(filePath);
-    const learnerSheet = await readSheet(filePath, { worker: false });
-    assert.equal(learnerSheet.sheet, 'Learner Import');
-    assert.equal(learnerSheet.cells[1][0], '0249040730');
-    assert.equal(learnerSheet.cells[1][1], 'Ama');
+    const learnerRows = await readSheet(filePath, { worker: false });
+    assert.equal(learnerRows[1][0], '0249040730');
+    assert.equal(learnerRows[1][1], 'Ama');
     const instructions = await readSheet(filePath, 2, { worker: false });
-    assert.equal(instructions.sheet, 'Instructions');
-    assert.match(String(instructions.cells[0][0]), /NIW SCHOOL MANAGER/);
+    assert.match(String(instructions[0][0]), /NIW SCHOOL MANAGER/);
   } finally {
     fs.rmSync(directory, { recursive: true, force: true });
   }
