@@ -535,3 +535,23 @@ test('former staff status ends active teaching permissions and preserves schedul
   assert.ok(row[16]);
   assert.equal(row[17],'2026-12-20');
 });
+
+
+test('staff creation and profile editing enforce the six approved role values shown in Add Member',()=>{
+  assert.match(source,/var role = staffRole_\(input\.role\)/);
+  assert.match(source,/record\.Role = staffRole_\(input\.role\)/);
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  assert.match(panel,/const STAFF_ROLE_OPTIONS=\['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'\]/);
+  assert.match(panel,/Role \*<select required value=\{form\.role\}/);
+  assert.match(panel,/Role \*<select required value=\{draft\.role\}/);
+  assert.doesNotMatch(panel,/STAFF_ROLE_OPTIONS\[form\.category/);
+  assert.doesNotMatch(panel,/STAFF_ROLE_OPTIONS\[draft\.category/);
+  assert.match(panel,/Assign one class-management responsibility in Class Management; subject teaching can be allocated separately afterwards/);
+});
+
+test('Staff Register class lists exclude inactive staff and teaching terms from another year',()=>{
+  assert.match(source,/String\(x\.Staff_Status\)\.toUpperCase\(\) === 'ACTIVE'[\s\S]*?String\(a\.Teacher_ID\)/);
+  assert.match(source,/String\(assignedTerm\.Academic_Year_ID\) === String\(a\.Academic_Year_ID\)/);
+  assert.match(source,/String\(assignedClass\.Class_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
+  assert.match(source,/String\(assignedYear\.Academic_Year_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
+});
