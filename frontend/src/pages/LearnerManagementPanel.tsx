@@ -126,10 +126,14 @@ export default function LearnerManagementPanel(){
     setFeedback({status:'processing',title:'Preparing Excel template',message:'Building the learner import workbook with text-safe fields and instructions.'});
     try{
       const widths=[27,20,20,20,18,16,14,16,22,18,42,26,24,20,24,32];
-      const rows=[
-        learnerImportHeaders.map(value=>({value,type:String,fontWeight:'bold' as const,backgroundColor:'#eaf0ec'})),
-        ...Array.from({length:100},()=>learnerImportHeaders.map(()=>({value:'',type:String,format:'@'})))
-      ];
+      const rows=Array.from({length:100},()=>({}));
+      const columns=learnerImportHeaders.map((header,index)=>({
+        header,
+        width:widths[index],
+        value:()=> '',
+        type:String,
+        format:'@'
+      }));
       const instructionText=[
         ['NIW SCHOOL MANAGER — LEARNER IMPORT INSTRUCTIONS'],
         ['Enter one learner per row under the headings on the Learner Import sheet. Do not rename, remove, merge or rearrange the headings.'],
@@ -143,7 +147,7 @@ export default function LearnerManagementPanel(){
       ];
       const instructions=instructionText.map((row,index)=>row.map(value=>({value,type:String,wrap:true,...(index===0?{fontWeight:'bold' as const}: {})})));
       const blob=await writeExcelFile([
-        {sheet:'Learner Import',data:rows,columns:widths.map(width=>({width})),autoFilter:{from:{row:1,column:1},to:{row:101,column:16}},stickyRowsCount:1},
+        {sheet:'Learner Import',data:rows,columns,autoFilter:true,stickyRowsCount:1},
         {sheet:'Instructions',data:instructions,columns:[{width:120}],stickyRowsCount:1}
       ],{worker:false}).toBlob();
       const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='niw-learner-import-template.xlsx';document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
