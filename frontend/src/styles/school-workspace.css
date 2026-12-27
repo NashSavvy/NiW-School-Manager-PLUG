@@ -1588,3 +1588,28 @@
 .academic-setup [hidden] { display: none !important; }
 
 .academic-setup:not(.school-management-setup) .academic-calendar-panel .academic-calendar-management-grid { grid-template-columns: minmax(0, 1fr); }
+
+
+/* Staff Archive */
+.staff-archive-panel { display: grid; gap: 14px; }
+.staff-archive-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.staff-archive-group { min-width: 0; padding: 14px; border: 1px solid var(--school-border, #dfe5e1); border-radius: 12px; background: var(--school-surface, #fff); }
+.staff-archive-group-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--school-border, #e2e7e3); }
+.staff-archive-group-heading h3 { margin: 0 0 3px; font-size: 13px; }
+.staff-archive-group-heading small { color: #6c7870; font-size: 11px; }
+.staff-archive-list { display: grid; }
+.staff-archive-item { display: grid; grid-template-columns: minmax(110px, 1fr) minmax(150px, 1.5fr) auto; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--school-border, #edf0ed); }
+.staff-archive-item:last-child { border-bottom: 0; }
+.staff-archive-identity, .staff-archive-meta { display: grid; gap: 4px; min-width: 0; }
+.staff-archive-identity strong { color: #26332c; font-size: 12px; }
+.staff-archive-identity small, .staff-archive-meta span, .staff-archive-empty { color: #68746d; font-size: 10px; line-height: 1.45; overflow-wrap: anywhere; }
+.staff-archive-meta b { color: #3f4c43; font-weight: 600; }
+.staff-archive-item .button { white-space: nowrap; }
+.staff-archive-empty { margin: 12px 0 2px; }
+
+@media (max-width: 900px) {
+  .staff-archive-grid { grid-template-columns: minmax(0, 1fr); }
+  .staff-archive-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .staff-archive-meta { grid-column: 1 / -1; grid-row: 2; }
+  .staff-archive-item .button { grid-column: 2; grid-row: 1; }
+}
