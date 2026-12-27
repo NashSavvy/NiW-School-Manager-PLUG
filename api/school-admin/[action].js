@@ -284,6 +284,13 @@ module.exports = async function schoolAdminAction(req,res){
   }catch(error){
     if(action==='session'&&(error.statusCode===401||error.statusCode===403))clearSchoolCookies(req,res);
     const status=error.statusCode||(error.code==='FIREBASE_NOT_CONFIGURED'?503:400);
+    // Log only the route and safe error identifiers. Never log cookies, tokens,
+    // request bodies, school data or shared-secret material.
+    console.error('School admin request failed', {
+      action,
+      code: error.code || 'UNCLASSIFIED_ERROR',
+      statusCode: status
+    });
     return res.status(status).json({ok:false,message:status>=500?'The school account service is temporarily unavailable. Please try again later.':error.message||'The request could not be completed.'});
   }
 };
