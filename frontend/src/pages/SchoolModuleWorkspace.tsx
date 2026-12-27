@@ -295,10 +295,50 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
     { id: 'jhs', label: 'Junior High', description: 'JHS 1–3', classes: [{ level: 'JHS', names: ['JHS 1', 'JHS 2', 'JHS 3'] }] },
     { id: 'shs', label: 'Senior High', description: 'SHS 1–3 — planned separately; inactive until Basic School is fully functional.', classes: [], inactive: true }
   ]; 
+  function canonicalEducationLevel(value: string) {
+    const normalized = String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
+    const compact = normalized.replace(/\\s+/g, '');
+    const aliases: Record<string, string> = {
+      'PRESCHOOL': 'PRESCHOOL',
+      'PRE SCHOOL': 'PRESCHOOL',
+      'EARLY YEARS': 'PRESCHOOL',
+      'EARLY CHILDHOOD': 'PRESCHOOL',
+      'CRECHE': 'CRECHE',
+      'NURSERY': 'NURSERY',
+      'KINDERGARTEN': 'KINDERGARTEN',
+      'KG': 'KINDERGARTEN',
+      'PRIMARY': 'PRIMARY',
+      'PRIMARY SCHOOL': 'PRIMARY',
+      'BASIC': 'PRIMARY',
+      'BASIC SCHOOL': 'PRIMARY',
+      'JHS': 'JHS',
+      'JUNIOR HIGH': 'JHS',
+      'JUNIOR HIGH SCHOOL': 'JHS',
+      'SHS': 'SHS',
+      'SENIOR HIGH': 'SHS',
+      'SENIOR HIGH SCHOOL': 'SHS',
+      'GENERAL': 'GENERAL'
+    };
+    return aliases[normalized] || aliases[compact] || compact;
+  }
+
+  function educationLevelsForClass(cls: SchoolClassRecord) {
+    const level = canonicalEducationLevel(cls.Education_Level);
+    // Preschool catalogue subjects apply to Creche and Nursery, while level-specific
+    // Creche and Nursery subjects remain restricted to their own class level.
+    return new Set(level === 'CRECHE' || level === 'NURSERY'
+      ? [level, 'PRESCHOOL']
+      : [level]);
+  }
+
   function subjectAppliesToClass(subject: AcademicSubjectRecord, cls: SchoolClassRecord) {
     const configured = String(subject.Applicable_Education_Levels || subject.Education_Level || '')
-      .split(/[;,|]/).map((value) => value.trim().toUpperCase()).filter(Boolean);
-    return !configured.length || configured.includes('GENERAL') || configured.includes(String(cls.Education_Level || '').toUpperCase());
+      .split(/[;,|]/).map((value) => value.trim()).filter(Boolean);
+    if (!configured.length) return true;
+    const subjectLevels = configured.map(canonicalEducationLevel);
+    if (subjectLevels.includes('GENERAL')) return true;
+    const classLevels = educationLevelsForClass(cls);
+    return subjectLevels.some((level) => classLevels.has(level));
   }
 
   const selectedOfferingClass = data.classes.find((item) => item.Class_ID === classOfferingForm.classId);
@@ -337,7 +377,7 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
     ).map((item) => item.Subject_ID)
     : []);
   const overviewSubjectOptions = editingOverviewClass
-    ? data.subjects.filter((subject) => subject.Subject_Status === 'ACTIVE' &&
+    ? data.subjects.filter((subject) => String(subject.Subject_Status || '').trim().toUpperCase() === 'ACTIVE' &&
       subjectAppliesToClass(subject, editingOverviewClass))
     : [];
 
