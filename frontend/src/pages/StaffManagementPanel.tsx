@@ -22,8 +22,8 @@ type FormState = {firstName:string;middleName:string;lastName:string;category:st
 type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
 const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:''};
 const STAFF_ROLE_OPTIONS={
-  TEACHING:['Headteacher','Assistant Headteacher','Class Teacher','Subject Teacher','Rotational Teacher','Early Childhood Educator','Teaching Assistant','Special Education Needs Teacher','Guidance and Counselling Teacher','Other'],
-  NON_TEACHING:['School Administrator','Administrative Assistant','Admissions Officer','Accountant','Accounts Officer','Human Resource Officer','Secretary','Librarian','ICT Officer','Laboratory Technician','School Nurse','Guidance Counsellor','Transport Officer','Driver','Security Officer','Cleaner','Catering Staff','Maintenance Officer','Other']
+  TEACHING:['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'],
+  NON_TEACHING:['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other']
 };
 const DEPARTMENT_OPTIONS=['Academic','School Administration','Admissions and Records','Finance and Accounts','Human Resources','Information and Communication Technology','Library and Learning Resources','Guidance and Counselling','Student Affairs','Health and Safety','Transport','Catering','Operations and Facilities','Security','Other'];
 const HIGHEST_QUALIFICATION_OPTIONS=['WASSCE / SSCE','Certificate','Diploma','Diploma in Basic Education','Higher National Diploma (HND)','Bachelor’s Degree','Postgraduate Diploma','Master’s Degree','Master of Philosophy (MPhil)','Doctor of Philosophy (PhD)','Other'];
@@ -166,7 +166,7 @@ export default function StaffManagementPanel(){
     </section>
     {showForm&&<div className="learner-modal-backdrop staff-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)closeAddForm();}}>
       <section className="learner-edit-modal staff-profile-modal staff-add-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-add-title">
-        <div className="school-panel-heading"><div><span className="school-eyebrow">STAFF REGISTER / NEW RECORD</span><h2 id="staff-add-title">Add staff member</h2><p>Register the permanent staff profile here. Teaching responsibilities are assigned centrally in Academics.</p></div><button type="button" className="button button--outline button--small" onClick={closeAddForm} disabled={saving}>Close</button></div>
+        <div className="school-panel-heading"><div><span className="school-eyebrow">STAFF REGISTER / NEW RECORD</span><h2 id="staff-add-title">Add staff member</h2><p>Register the permanent staff profile first. Assign one class-management responsibility in Class Management; subject teaching can be allocated separately afterwards.</p></div><button type="button" className="button button--outline button--small" onClick={closeAddForm} disabled={saving}>Close</button></div>
         <form className="staff-form-grid" onSubmit={register}>
           <label>First name *<input required maxLength={80} value={form.firstName} onChange={e=>setFormValue('firstName',e.target.value)}/></label>
           <label>Middle name<input maxLength={80} value={form.middleName} onChange={e=>setFormValue('middleName',e.target.value)}/></label>
