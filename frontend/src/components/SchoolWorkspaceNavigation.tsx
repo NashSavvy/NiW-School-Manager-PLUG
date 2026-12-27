@@ -5,6 +5,7 @@ type Props = { activePath: string; administratorEmail?: string };
 
 const NAVIGATION = [
   { key: '/school', label: 'Dashboard', icon: '⌂' },
+  { key: '/school/school-management', label: 'School Management', icon: '▣' },
   { key: '/school/learners', label: 'Learners', icon: '♧' },
   { key: '/school/academics', label: 'Academics', icon: '▤' },
   { key: '/school/staff', label: 'Staff', icon: '♙' },
