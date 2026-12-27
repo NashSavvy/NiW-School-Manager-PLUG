@@ -82,9 +82,18 @@ function getSchoolStaffWorkspace_(params) {
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
 
     x.Assigned_Classes = assignments.filter(function (a) {
+      var assignedClass = classMap[String(a.Class_ID)] || {};
+      var assignedYear = yearMap[String(a.Academic_Year_ID)] || {};
+      var assignedTerm = a.Term_ID ? (termMap[String(a.Term_ID)] || null) : null;
+      var start = String(a.Start_Date || (assignedTerm && assignedTerm.Start_Date) || assignedYear.Start_Date || '');
+      var end = String(a.End_Date || (assignedTerm && assignedTerm.End_Date) || assignedYear.End_Date || '');
       return String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
         ['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(String(a.Assignment_Type).toUpperCase()) >= 0 &&
-        String(a.Assignment_Status).toUpperCase() === 'ACTIVE';
+        String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
+        String(assignedClass.Class_Status).toUpperCase() === 'ACTIVE' &&
+        String(assignedYear.Academic_Year_Status).toUpperCase() === 'ACTIVE' &&
+        (!a.Term_ID || Boolean(assignedTerm && String(assignedTerm.Term_Status).toUpperCase() === 'ACTIVE')) &&
+        (!start || start <= currentDate) && (!end || end >= currentDate);
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
     return x;
   });
@@ -129,7 +138,7 @@ function createSchoolStaff_(params) {
   var middle = staffText_(input.middleName, 80, '');
   var last = staffText_(input.lastName, 80, 'Enter the staff member’s last name.');
   var category = staffText_(input.category, 30, 'Select a staff category.').toUpperCase();
-  var role = staffText_(input.role, 100, 'Enter the staff member’s role or designation.');
+  var role = staffRole_(input.role);
   if (category !== 'TEACHING' && category !== 'NON_TEACHING') throw apiError_('INVALID_STAFF_CATEGORY', 'Choose Teaching or Non-teaching staff.');
   var context = getSchoolAcademicContext_(params);
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
@@ -191,6 +200,7 @@ function updateSchoolStaff_(params) {
     Object.keys(allowed).forEach(function (key) {
       if (Object.prototype.hasOwnProperty.call(input, key)) record[allowed[key][0]] = staffText_(input[key], allowed[key][1], '');
     });
+    if (Object.prototype.hasOwnProperty.call(input, 'role')) record.Role = staffRole_(input.role);
     if (Object.prototype.hasOwnProperty.call(input, 'email')) record.Email_Address = staffEmail_(input.email);
     if (Object.prototype.hasOwnProperty.call(input, 'employmentStartDate')) record.Employment_Start_Date = staffDate_(input.employmentStartDate, 'Enter a valid employment start date.');
     if (Object.prototype.hasOwnProperty.call(input, 'employmentEndDate')) record.Employment_End_Date = staffDate_(input.employmentEndDate, 'Enter a valid employment end date.');
@@ -1045,6 +1055,16 @@ function staffText_(value, max, message) {
   return text;
 }
 
+var STAFF_ROLE_VALUES_ = ['Administrator', 'Headteacher', 'Assistant Headteacher', 'Teacher', 'Non-teaching Staff', 'Other'];
+
+function staffRole_(value) {
+  var role = staffText_(value, 100, 'Select a staff role.');
+  if (STAFF_ROLE_VALUES_.indexOf(role) < 0) {
+    throw apiError_('INVALID_STAFF_ROLE', 'Choose Administrator, Headteacher, Assistant Headteacher, Teacher, Non-teaching Staff or Other.');
+  }
+  return role;
+}
+
 function staffDate_(value, message) {
   var text = String(value === undefined || value === null ? '' : value).trim();
   if (!text) return '';
@@ -1077,7 +1097,7 @@ function createSchoolClassManagementAssignment_(params) {
     var candidate = staffPrepareClassManagementAssignment_(context, params, null);
     var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
     if (existing.some(function (record) { return staffClassManagementConflicts_(candidate, record, context); })) {
-      throw apiError_('CLASS_MANAGER_CONFLICT', 'Another class manager already has an overlapping responsibility for this class and period.');
+      throw apiError_('CLASS_MANAGER_CONFLICT', 'This staff member already manages another class, or this class already has a manager, during an overlapping period.');
     }
     var created = staffAppendClassManagementRecord_(context, candidate);
     try {
@@ -1109,7 +1129,7 @@ function replaceSchoolClassManagementAssignment_(params) {
     var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
     if (existing.some(function (record) {
       return String(record.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, record, context);
-    })) throw apiError_('CLASS_MANAGER_CONFLICT', 'The replacement conflicts with another active class manager.');
+    })) throw apiError_('CLASS_MANAGER_CONFLICT', 'The replacement conflicts with this staff member's other class-management responsibility or another manager of the selected class.');
     var now = new Date().toISOString();
     if (!original.Scheduled_End_Date) original.Scheduled_End_Date = staffClassManagementScheduledEnd_(context, original);
     original.End_Date = originalEnd;
@@ -1210,8 +1230,8 @@ function staffPrepareClassManagementAssignment_(context, params, original) {
 function staffClassManagementConflicts_(candidate, other, context) {
   if (String(other.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
   if (String(other.School_ID) !== String(candidate.School_ID) ||
-      String(other.Class_ID) !== String(candidate.Class_ID) ||
-      String(other.Academic_Year_ID) !== String(candidate.Academic_Year_ID)) return false;
+      String(other.Academic_Year_ID) !== String(candidate.Academic_Year_ID) ||
+      (String(other.Staff_ID) !== String(candidate.Staff_ID) && String(other.Class_ID) !== String(candidate.Class_ID))) return false;
   var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
   var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
   var year = years.find(function (x) { return String(x.Academic_Year_ID) === String(candidate.Academic_Year_ID); }) || {};
