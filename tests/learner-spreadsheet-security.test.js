@@ -33,7 +33,7 @@ test('learner Excel template preserves text cells, filter, frozen headings and i
   const panel = read('frontend/src/pages/LearnerManagementPanel.tsx');
   assert.match(panel, /format:'@'/);
   assert.match(panel, /type:String/);
-  assert.match(panel, /autoFilter:true/);
+  assert.match(panel, /autoFilter:\{from:\{row:1,column:1\},to:\{row:101,column:16\}\}/);
   assert.match(panel, /stickyRowsCount:1/);
   assert.match(panel, /Guardian Phone: keep this column as text and preserve the leading zero/);
   assert.match(panel, /niw-learner-import-template\.xlsx/);
@@ -59,7 +59,7 @@ test('XLSX read/write packages round-trip a guardian phone as text and retain th
           [{ value: '0249040730', type: String, format: '@' }, { value: 'Ama', type: String }]
         ],
         columns: [{ width: 20 }, { width: 20 }],
-        autoFilter: true,
+        autoFilter: { from: { row: 1, column: 1 }, to: { row: 2, column: 2 } },
         stickyRowsCount: 1
       },
       {
