@@ -42,9 +42,9 @@ jobs:
           path: package-lock.json
           retention-days: 1
 
-      - name: Emit compressed package lock for repository bootstrap
+      - name: Emit package lock for repository bootstrap
         run: |
-          node -e "const fs=require('node:fs'); const zlib=require('node:zlib'); console.log('NIW_PACKAGE_LOCK_BEGIN'); console.log(zlib.gzipSync(fs.readFileSync('package-lock.json')).toString('base64')); console.log('NIW_PACKAGE_LOCK_END');"
+          node -e "const fs=require('node:fs'); console.log('NIW_PACKAGE_LOCK_JSON_BEGIN'); process.stdout.write(fs.readFileSync('package-lock.json','utf8')); console.log('NIW_PACKAGE_LOCK_JSON_END');"
 
       - name: Run API and security tests
         run: npm test
