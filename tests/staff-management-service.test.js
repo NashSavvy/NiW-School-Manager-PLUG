@@ -549,9 +549,9 @@ test('staff creation and profile editing enforce the six approved role values sh
   assert.match(panel,/Assign one class-management responsibility in Class Management; subject teaching can be allocated separately afterwards/);
 });
 
-test('Staff Register class lists exclude inactive staff and teaching terms from another year',()=>{
-  assert.match(source,/String\(x\.Staff_Status\)\.toUpperCase\(\) === 'ACTIVE'[\s\S]*?String\(a\.Teacher_ID\)/);
-  assert.match(source,/String\(assignedTerm\.Academic_Year_ID\) === String\(a\.Academic_Year_ID\)/);
+test('Staff Register class lists use active classes, academic periods and effective dates',()=>{
   assert.match(source,/String\(assignedClass\.Class_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
   assert.match(source,/String\(assignedYear\.Academic_Year_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
+  assert.match(source,/String\(assignedTerm\.Term_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
+  assert.match(source,/\(!start \|\| start <= currentDate\) && \(!end \|\| end >= currentDate\)/);
 });
