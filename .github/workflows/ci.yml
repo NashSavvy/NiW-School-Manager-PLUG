@@ -46,6 +46,9 @@ jobs:
         run: |
           node -e "const fs=require('node:fs'); console.log('NIW_PACKAGE_LOCK_JSON_BEGIN'); process.stdout.write(fs.readFileSync('package-lock.json','utf8')); console.log('NIW_PACKAGE_LOCK_JSON_END');"
 
+      - name: Inspect spreadsheet writer auto-filter implementation
+        run: sed -n '1,180p' node_modules/write-excel-file/modules/xlsx/features/autoFilter.js
+
       - name: Run API and security tests
         run: npm test
 
