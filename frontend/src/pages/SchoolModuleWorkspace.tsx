@@ -297,7 +297,7 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
   ]; 
   function canonicalEducationLevel(value: string) {
     const normalized = String(value || '').trim().toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
-    const compact = normalized.replace(/\\s+/g, '');
+    const compact = normalized.replace(/\s+/g, '');
     const aliases: Record<string, string> = {
       'PRESCHOOL': 'PRESCHOOL',
       'PRE SCHOOL': 'PRESCHOOL',
