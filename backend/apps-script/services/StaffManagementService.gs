@@ -73,6 +73,7 @@ function getSchoolStaffWorkspace_(params) {
       var validYear = Boolean(year.Academic_Year_ID) && String(year.Academic_Year_Status).toUpperCase() === 'ACTIVE';
       var validTerm = !a.Term_ID || (Boolean(term && term.Term_ID) && String(term.Term_Status).toUpperCase() === 'ACTIVE');
       var managedClass = classMap[String(a.Class_ID)];
+      var validTerm = !a.Term_ID || (Boolean(term && term.Term_ID) && String(term.Term_Status).toUpperCase() === 'ACTIVE' && String(term.Academic_Year_ID) === String(a.Academic_Year_ID));
       return String(a.Staff_ID) === String(x.Staff_ID) &&
         String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
         String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
@@ -87,12 +88,13 @@ function getSchoolStaffWorkspace_(params) {
       var assignedTerm = a.Term_ID ? (termMap[String(a.Term_ID)] || null) : null;
       var start = String(a.Start_Date || (assignedTerm && assignedTerm.Start_Date) || assignedYear.Start_Date || '');
       var end = String(a.End_Date || (assignedTerm && assignedTerm.End_Date) || assignedYear.End_Date || '');
-      return String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
+      return String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
+        String(a.Teacher_ID) === String(x.Teacher_ID || x.Staff_ID) &&
         ['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].indexOf(String(a.Assignment_Type).toUpperCase()) >= 0 &&
         String(a.Assignment_Status).toUpperCase() === 'ACTIVE' &&
         String(assignedClass.Class_Status).toUpperCase() === 'ACTIVE' &&
         String(assignedYear.Academic_Year_Status).toUpperCase() === 'ACTIVE' &&
-        (!a.Term_ID || Boolean(assignedTerm && String(assignedTerm.Term_Status).toUpperCase() === 'ACTIVE')) &&
+        (!a.Term_ID || Boolean(assignedTerm && String(assignedTerm.Term_Status).toUpperCase() === 'ACTIVE' && String(assignedTerm.Academic_Year_ID) === String(a.Academic_Year_ID))) &&
         (!start || start <= currentDate) && (!end || end >= currentDate);
     }).map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; }).join(', ');
     return x;
