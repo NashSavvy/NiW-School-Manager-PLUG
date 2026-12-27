@@ -33,7 +33,7 @@ test('learner Excel template preserves text cells, filter, frozen headings and i
   const panel = read('frontend/src/pages/LearnerManagementPanel.tsx');
   assert.match(panel, /format:'@'/);
   assert.match(panel, /type:String/);
-  assert.match(panel, /autoFilter:true/);
+  assert.match(panel, /autoFilter:\{from:\{row:1,column:1\},to:\{row:101,column:16\}\}/);
   assert.match(panel, /stickyRowsCount:1/);
   assert.match(panel, /Guardian Phone: keep this column as text and preserve the leading zero/);
   assert.match(panel, /niw-learner-import-template\.xlsx/);
