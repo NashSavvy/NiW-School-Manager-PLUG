@@ -25,6 +25,38 @@ test('staff role is restricted to the six approved values',()=>{
   assert.throws(()=>context.staffRole_('Class Teacher'),e=>e.code==='INVALID_STAFF_ROLE');
   assert.throws(()=>context.staffRole_('School Administrator'),e=>e.code==='INVALID_STAFF_ROLE');
 });
+test('Staff Register separates one class manager from effective subject and rotational teaching classes',()=>{
+  const classes={C1:{Class_Status:'ACTIVE'},C2:{Class_Status:'ACTIVE'},C3:{Class_Status:'INACTIVE'}};
+  const years={Y1:{Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'},Y2:{Academic_Year_Status:'INACTIVE'}};
+  const terms={T1:{Academic_Year_ID:'Y1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'},T2:{Academic_Year_ID:'Y2',Term_Status:'ACTIVE'}};
+  const active={Assignment_Status:'ACTIVE',Assignment_Type:'SUBJECT_TEACHER',Class_ID:'C1',Academic_Year_ID:'Y1',Term_ID:'',Start_Date:'2026-09-01',End_Date:'2027-07-31'};
+  assert.equal(context.staffAssignmentIsEffective_(active,classes,years,terms,'2026-12-27'),true);
+  assert.equal(context.staffAssignmentIsEffective_({...active,Assignment_Type:'CLASS_TEACHER'},classes,years,terms,'2026-12-27'),false,'class management is not a teaching class');
+  assert.equal(context.staffAssignmentIsEffective_({...active,Assignment_Type:'ROTATIONAL_TEACHER',Class_ID:'C2'},classes,years,terms,'2026-12-27'),true,'rotational teaching counts as teaching');
+  assert.equal(context.staffAssignmentIsEffective_({...active,Term_ID:'T1'},classes,years,terms,'2026-12-27'),false,'an expired term-specific allocation is excluded');
+  assert.equal(context.staffAssignmentIsEffective_({...active,Term_ID:'T2'},classes,years,terms,'2026-10-01'),false,'a term must belong to the selected academic year');
+  assert.equal(context.staffAssignmentIsEffective_({...active,Class_ID:'C3'},classes,years,terms,'2026-10-01'),false,'inactive classes are excluded');
+  assert.equal(context.staffAssignmentIsEffective_({...active,Academic_Year_ID:'Y2'},classes,years,terms,'2026-10-01'),false,'inactive academic years are excluded');
+  const manager={...active,Assignment_Status:'ACTIVE',Class_ID:'C2'};
+  assert.equal(context.staffClassManagementAssignmentIsEffective_(manager,classes,years,terms,'2026-12-27'),true,'class manager assignment is effective without any subject allocation');
+  assert.equal(context.staffClassManagementAssignmentIsEffective_({...manager,Assignment_Status:'ENDED'},classes,years,terms,'2026-12-27'),false);
+  assert.match(source,/x\\.Class_Manager_Class = managerClasses\\.length > 1/);
+  assert.match(source,/x\\.Teaching_Classes = teachingClasses\\.join/);
+});
+
+test('Add Member exposes the approved six roles and class management can be saved independently',()=>{
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const roles=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'];
+  roles.forEach(role=>assert.ok(panel.includes("'" + role + "'"),'missing role: '+role));
+  assert.match(panel,/const STAFF_ROLE_OPTIONS=\\['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'\\]/);
+  assert.match(panel,/Class_Manager_Class/);
+  assert.match(panel,/Teaching_Classes/);
+  const classManagement=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/ClassManagementPanel.tsx'),'utf8');
+  assert.match(classManagement,/class-management-assign/);
+  assert.match(classManagement,/staffId:form\\.staffId,classId:form\\.classId,academicYearId:form\\.academicYearId/);
+  assert.doesNotMatch(classManagement,/subjectId|Subject_ID/);
+});
+
 test('staff status mapping preserves active, inactive and leave states',()=>{
   assert.equal(context.staffStatus_('ACTIVE'),'ACTIVE');
   assert.equal(context.staffStatus_('INACTIVE'),'INACTIVE');
