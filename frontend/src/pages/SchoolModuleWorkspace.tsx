@@ -326,7 +326,7 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
     const level = canonicalEducationLevel(cls.Education_Level);
     // Preschool catalogue subjects apply to Creche and Nursery, while level-specific
     // Creche and Nursery subjects remain restricted to their own class level.
-    return new Set(level === 'CRECHE' || level === 'NURSERY'
+    return new Set(level === 'CRECHE' || level === 'NURSERY' || level === 'KINDERGARTEN'
       ? [level, 'PRESCHOOL']
       : [level]);
   }
@@ -501,7 +501,8 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
       (!termId || !item.Term_ID || item.Term_ID === termId) &&
       String(item.Status || '').trim().toUpperCase() === 'ACTIVE'
     ).map((item) => item.Subject_ID));
-    return data.subjects.filter((subject) =>
+    const subjectCatalogue = data.subjects.length ? data.subjects : (data.activeSubjects || []);
+    return subjectCatalogue.filter((subject) =>
       String(subject.Subject_Status || '').trim().toUpperCase() === 'ACTIVE' &&
       subjectAppliesToClass(subject, schoolClass) &&
       !existingActiveIds.has(subject.Subject_ID)
