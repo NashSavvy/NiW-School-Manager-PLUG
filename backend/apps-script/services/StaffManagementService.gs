@@ -99,6 +99,7 @@ function getSchoolStaffWorkspace_(params) {
   classManagementAssignments.sort(function (a, b) { return String(a.Staff_Name).localeCompare(String(b.Staff_Name)); });
   var currentDate = new Date().toISOString().slice(0, 10);
   staff = staff.map(function (x) {
+    x.Role = staffRoleForDisplay_(x.Role, x.Staff_Category);
     var managerClasses = classManagementAssignments.filter(function (a) {
       return String(a.Staff_ID) === String(x.Staff_ID) &&
         String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
@@ -1077,6 +1078,20 @@ function staffText_(value, max, message) {
 }
 
 var STAFF_ROLE_VALUES_ = ['Administrator', 'Headteacher', 'Assistant Headteacher', 'Teacher', 'Non-teaching Staff', 'Other'];
+
+function staffRoleForDisplay_(value, category) {
+  var role = String(value || '').trim();
+  if (STAFF_ROLE_VALUES_.indexOf(role) >= 0) return role;
+  var legacyTeachingRoles = ['Class Teacher', 'Subject Teacher', 'Rotational Teacher', 'Early Childhood Educator',
+    'Teaching Assistant', 'Special Education Needs Teacher', 'Guidance and Counselling Teacher'];
+  var legacyNonTeachingRoles = ['School Administrator', 'Administrative Assistant', 'Admissions Officer', 'Accountant',
+    'Accounts Officer', 'Human Resource Officer', 'Secretary', 'Librarian', 'ICT Officer', 'Laboratory Technician',
+    'School Nurse', 'Guidance Counsellor', 'Transport Officer', 'Driver', 'Security Officer', 'Cleaner',
+    'Catering Staff', 'Maintenance Officer'];
+  if (legacyTeachingRoles.indexOf(role) >= 0) return 'Teacher';
+  if (legacyNonTeachingRoles.indexOf(role) >= 0) return 'Non-teaching Staff';
+  return 'Other';
+}
 
 function staffRole_(value) {
   var role = staffText_(value, 100, 'Select a staff role.');
