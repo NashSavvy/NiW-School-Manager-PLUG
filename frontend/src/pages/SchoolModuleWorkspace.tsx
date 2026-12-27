@@ -60,18 +60,18 @@ const MODULES: Record<ModuleKey, ModuleDefinition> = {
     ]
   },
   academics: {
-    title: 'Academics and Assessments',
-    eyebrow: 'SCHOOL MANAGEMENT / ACADEMICS',
-    description: 'Configure academic years, terms, classes, subjects, assessment structures and results.',
+    title: 'Academic Management',
+    eyebrow: 'ACADEMIC MANAGEMENT',
+    description: 'Manage the current academic period, terms, subjects, class-subject offerings and academic operations.',
     singular: 'academic record',
-    primaryAction: 'Set up academics',
-    stats: ['Academic years', 'Current term', 'Classes', 'Subjects'],
+    primaryAction: 'Manage academics',
+    stats: ['Current academic period', 'Academic terms', 'Subjects', 'Class-subject offerings'],
     columns: ['Academic year', 'Term', 'Class', 'Subject', 'Assessment scheme', 'Status'],
     guidance: [
-      'Configure academic years and terms before recording academic activity.',
-      'Set up classes, subjects and teacher-subject assignments.',
-      'Define assessment components, grading scales and promotion rules.',
-      'Capture, review and approve learner assessment results.'
+      'Set and maintain the current academic year and term.',
+      'Manage terms within the school-wide academic-year structure.',
+      'Maintain the subject catalogue and class-subject offerings.',
+      'Review class and subject coverage across the school.'
     ]
   },
   attendance: {
