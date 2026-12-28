@@ -9,7 +9,8 @@ type TermOption = { Term_ID:string; Academic_Year_ID:string; Term_Name:string; S
 type OfferingOption = { Class_Subject_ID:string; Class_ID:string; Subject_ID:string; Academic_Year_ID:string; Term_ID:string; Status:string };
 type AssignmentOption = { Assignment_ID:string; Teacher_ID:string; Class_ID:string; Subject_ID:string; Assignment_Type:string; Academic_Year_ID:string; Term_ID:string; Assignment_Status:string; Start_Date:string; End_Date:string; Staff_Name:string; Class_Name:string; Subject_Name:string; Academic_Year_Name:string; Term_Name:string };
 type ManagerOption = { Management_Assignment_ID:string; Staff_ID:string; Class_ID:string; Academic_Year_ID:string; Term_ID:string; Assignment_Status:string; Staff_Name:string };
-type Workspace = { staff:StaffOption[]; classes:ClassOption[]; subjects:SubjectOption[]; academicYears:YearOption[]; academicTerms:TermOption[]; classSubjects:OfferingOption[]; assignments:AssignmentOption[]; classManagementAssignments:ManagerOption[] };
+type TeachingClassSelection = { Selection_ID:string; Staff_ID:string; Class_ID:string; Academic_Year_ID:string; Term_ID:string; Start_Date:string; End_Date:string; Selection_Status:string; Class_Name?:string };
+type Workspace = { staff:StaffOption[]; classes:ClassOption[]; subjects:SubjectOption[]; academicYears:YearOption[]; academicTerms:TermOption[]; classSubjects:OfferingOption[]; assignments:AssignmentOption[]; classManagementAssignments:ManagerOption[]; teachingClassSelections:TeachingClassSelection[] };
 type DraftRecord = { Draft_ID:string; Staff_ID:string; Draft_Status:string; Draft_Version:number; Confirmed_Count?:number };
 type DraftItem = { Draft_Item_ID:string; Class_ID:string; Subject_ID:string; Assignment_Type:string; Academic_Year_ID:string; Term_ID:string; Start_Date:string; End_Date:string; Shared_Group_ID:string; Class_Name:string; Subject_Name:string; Academic_Year_Name:string; Term_Name:string };
 type Feedback = { kind:'error'|'success'|'processing'; message:string };
@@ -38,7 +39,7 @@ function itemKey(item:{Class_ID:string;Subject_ID:string;Assignment_Type:string;
 }
 
 export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{initialStaffId?:string;onRefresh?:()=>void}){
-  const [data,setData]=useState<Workspace>({staff:[],classes:[],subjects:[],academicYears:[],academicTerms:[],classSubjects:[],assignments:[],classManagementAssignments:[]});
+  const [data,setData]=useState<Workspace>({staff:[],classes:[],subjects:[],academicYears:[],academicTerms:[],classSubjects:[],assignments:[],classManagementAssignments:[],teachingClassSelections:[]});
   const [loading,setLoading]=useState(true);
   const [saving,setSaving]=useState(false);
   const [draftLoading,setDraftLoading]=useState(false);
@@ -109,11 +110,13 @@ export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{i
   const period=periodFor(data.academicYears,data.academicTerms,academicYearId,termId);
   const periodTeachingAssignments=data.assignments.filter(x=>x.Teacher_ID===(selectedTeacher?.Teacher_ID||staffId)&&x.Assignment_Status==='ACTIVE'&&['SUBJECT_TEACHER','ROTATIONAL_TEACHER'].includes(x.Assignment_Type)&&x.Academic_Year_ID===academicYearId&&(!termId||!x.Term_ID||x.Term_ID===termId)&&(!period.end||!x.Start_Date||x.Start_Date<=period.end)&&(!period.start||!x.End_Date||x.End_Date>=period.start));
   const existingTeachingClassIds=Array.from(new Set(periodTeachingAssignments.map(x=>x.Class_ID)));
-  const allSelectedClassIds=Array.from(new Set([...existingTeachingClassIds,...selectedClassIds]));
+  const preliminaryClassIds=Array.from(new Set((data.teachingClassSelections||[]).filter(x=>x.Staff_ID===staffId&&x.Academic_Year_ID===academicYearId&&String(x.Selection_Status||'ACTIVE').toUpperCase()==='ACTIVE'&&(!termId||!x.Term_ID||x.Term_ID===termId)&&(!period.end||!x.Start_Date||x.Start_Date<=period.end)&&(!period.start||!x.End_Date||x.End_Date>=period.start)).map(x=>x.Class_ID)));
+  const lockedClassIds=Array.from(new Set([...existingTeachingClassIds,...preliminaryClassIds]));
+  const allSelectedClassIds=Array.from(new Set([...lockedClassIds,...selectedClassIds]));
   useEffect(()=>{setSelectedClassIds([]);setSubjectIdsByClass({});},[staffId,academicYearId,termId]);
 
   function toggleClass(classId:string){
-    if(existingTeachingClassIds.includes(classId))return;
+    if(lockedClassIds.includes(classId))return;
     setSelectedClassIds(current=>current.includes(classId)?current.filter(x=>x!==classId):[...current,classId]);
     setSubjectIdsByClass(current=>({...current,[classId]:current[classId]||[]}));
   }
@@ -228,8 +231,8 @@ export default function TeachingAllocationPanel({initialStaffId='',onRefresh}:{i
         </div>
         <fieldset className="academic-level-options">
           <legend>Class selection</legend>
-          <p className="staff-overview-muted">Classes with confirmed teaching allocations for this teacher and period are automatically selected and locked. Select additional classes where new teaching responsibilities are required.</p>
-          <div className="academic-level-options__grid">{classesForYear.map(x=>{const locked=existingTeachingClassIds.includes(x.Class_ID);return <label key={x.Class_ID}><input type="checkbox" checked={allSelectedClassIds.includes(x.Class_ID)} disabled={locked} onChange={()=>toggleClass(x.Class_ID)}/>{x.Class_Name}{locked&&<small>Already assigned · locked</small>}</label>;})}</div>
+          <p className="staff-overview-muted">Classes selected during staff registration and classes with confirmed teaching allocations are automatically selected and locked. Select additional classes only where new teaching responsibilities are required.</p>
+          <div className="academic-level-options__grid">{classesForYear.map(x=>{const confirmed=existingTeachingClassIds.includes(x.Class_ID);const preliminary=preliminaryClassIds.includes(x.Class_ID);const locked=confirmed||preliminary;return <label key={x.Class_ID}><input type="checkbox" checked={allSelectedClassIds.includes(x.Class_ID)} disabled={locked} onChange={()=>toggleClass(x.Class_ID)}/>{x.Class_Name}{preliminary&&<small>Selected during registration · locked</small>}{confirmed&&<small>Confirmed allocation · locked</small>}</label>;})}</div>
         </fieldset>
         {allSelectedClassIds.map(classId=>{
           const cls=data.classes.find(x=>x.Class_ID===classId);
