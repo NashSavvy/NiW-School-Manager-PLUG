@@ -311,7 +311,7 @@ function updateSchoolStaffTeachingSelections_(params) {
     var sheet = context.spreadsheet.getSheetByName('Staff_Teaching_Class_Selections');
     var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
     var staffIndex = headers.indexOf('Staff_ID'), schoolIndex = headers.indexOf('School_ID'), statusIndex = headers.indexOf('Selection_Status'), selectionIndex = headers.indexOf('Selection_ID');
-    if (staffIndex < 0 || schoolIndex < 0 || statusIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The preliminary teaching class worksheet has an incompatible structure.');
+    if (staffIndex < 0 || schoolIndex < 0 || statusIndex < 0 || selectionIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The preliminary teaching class worksheet has an incompatible structure.');
     var snapshots = [], now = new Date().toISOString();
     var requestedIds = Array.isArray(input.selectionIds) ? input.selectionIds.map(String) : [];
     var foundIds = [];
