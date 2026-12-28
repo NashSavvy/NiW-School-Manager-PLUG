@@ -14,11 +14,12 @@ type StaffRecord = {
 type ClassRecord = {Class_ID:string;Class_Name:string;Class_Code:string;Education_Level:string};
 type Assignment = {Assignment_ID:string;Teacher_ID:string;Class_ID:string;Subject_ID:string;Assignment_Type:string;Academic_Year_ID:string;Term_ID:string;Assignment_Status:string;Start_Date:string;End_Date:string;Staff_Name:string;Class_Name:string;Subject_Name:string;Academic_Year_Name:string;Term_Name:string};
 type ManagementAssignment = {Management_Assignment_ID:string;Staff_ID:string;Class_ID:string;Academic_Year_ID:string;Term_ID:string;Start_Date:string;End_Date:string;Assignment_Status:string;End_Reason?:string;Staff_Name?:string;Class_Name?:string;Academic_Year_Name?:string;Term_Name?:string};
+type TeachingClassSelection = {Selection_ID:string;Staff_ID:string;Class_ID:string;Academic_Year_ID:string;Term_ID:string;Start_Date:string;End_Date:string;Selection_Status:string;Class_Name?:string;Academic_Year_Name?:string;Term_Name?:string};
 type AcademicYear = {Academic_Year_ID:string;Academic_Year_Name:string;Start_Date:string;End_Date:string;Is_Current?:boolean};
 type AcademicTerm = {Term_ID:string;Academic_Year_ID:string;Term_Name:string;Start_Date:string;End_Date:string};
 type StatusHistory = {Status_History_ID:string;Staff_ID:string;Previous_Status:string;New_Status:string;Effective_Date:string;Reason:string;Changed_By?:string;Changed_By_Display?:string;Changed_By_Email?:string;Created_At:string};
 type FormState = {firstName:string;middleName:string;lastName:string;category:string;role:string;department:string;phone:string;email:string;address:string;highestQualification:string;professionalQualification:string;specialisation:string;employmentType:string;employmentStartDate:string;employmentEndDate:string;classManagerEnabled?:boolean;classManagerClassId?:string;classManagerAcademicYearId?:string;classManagerTermId?:string;classManagerStartDate?:string;classManagerEndDate?:string;teachingClassIds?:string[];teachingAcademicYearId?:string;teachingTermId?:string;teachingStartDate?:string;teachingEndDate?:string};
-type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'};
+type Feedback = {kind:'processing'|'success'|'error';message:string;scope:'general'|'register'|'profile'|'status'|'assignment'|'delete'|'responsibilities'};
 const emptyForm:FormState={firstName:'',middleName:'',lastName:'',category:'TEACHING',role:'',department:'',phone:'',email:'',address:'',highestQualification:'',professionalQualification:'',specialisation:'',employmentType:'',employmentStartDate:'',employmentEndDate:'',classManagerEnabled:false,classManagerClassId:'',classManagerAcademicYearId:'',classManagerTermId:'',classManagerStartDate:'',classManagerEndDate:'',teachingClassIds:[],teachingAcademicYearId:'',teachingTermId:'',teachingStartDate:'',teachingEndDate:''};
 const STAFF_ROLE_OPTIONS=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'];
 const DEPARTMENT_OPTIONS=['Academic','School Administration','Admissions and Records','Finance and Accounts','Human Resources','Information and Communication Technology','Library and Learning Resources','Guidance and Counselling','Student Affairs','Health and Safety','Transport','Catering','Operations and Facilities','Security','Other'];
@@ -56,6 +57,7 @@ export default function StaffManagementPanel(){
   const [academicYears,setAcademicYears]=useState<AcademicYear[]>([]);
   const [academicTerms,setAcademicTerms]=useState<AcademicTerm[]>([]);
   const [classManagementAssignments,setClassManagementAssignments]=useState<ManagementAssignment[]>([]);
+  const [teachingClassSelections,setTeachingClassSelections]=useState<TeachingClassSelection[]>([]);
   const [assignments,setAssignments]=useState<Assignment[]>([]);
   const [history,setHistory]=useState<StatusHistory[]>([]);
   const [summary,setSummary]=useState({total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0,former:0});
@@ -80,7 +82,7 @@ export default function StaffManagementPanel(){
     try{
       const data=await staffApi('/api/school-admin/staff');
       setStaff(data.staff||[]);setClasses(data.classes||[]);
-      setAcademicYears(data.academicYears||[]);setAcademicTerms(data.academicTerms||[]);setClassManagementAssignments(data.classManagementAssignments||[]);
+      setAcademicYears(data.academicYears||[]);setAcademicTerms(data.academicTerms||[]);setClassManagementAssignments(data.classManagementAssignments||[]);setTeachingClassSelections(data.teachingClassSelections||[]);
       setAssignments(data.assignments||[]);setHistory(data.statusHistory||[]);setSummary(data.summary||{total:0,activeTeachers:0,nonTeachingStaff:0,onLeave:0,inactive:0,suspended:0});
       return data;
     }catch(error){setFeedback({kind:'error',scope:'general',message:error instanceof Error?error.message:'Could not load staff records.'});return null;}
@@ -101,9 +103,12 @@ export default function StaffManagementPanel(){
 
   function setFormValue<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
   function openProfile(record:StaffRecord){
-    setSelected(record);setDraft({firstName:record.First_Name||'',middleName:record.Middle_Name||'',lastName:record.Last_Name||'',category:record.Staff_Category,role:record.Role||'',department:record.Department||'',phone:record.Phone_Number||'',email:record.Email_Address||'',address:record.Residential_Address||'',highestQualification:record.Highest_Qualification||'',professionalQualification:record.Professional_Qualification||'',specialisation:record.Specialisation||'',employmentType:record.Employment_Type||'',employmentStartDate:record.Employment_Start_Date||'',employmentEndDate:record.Employment_End_Date||''});
+    const manager=classManagementAssignments.filter(x=>x.Staff_ID===record.Staff_ID&&['ACTIVE','SUSPENDED'].includes(String(x.Assignment_Status).toUpperCase())).sort((a,b)=>String(b.Start_Date).localeCompare(String(a.Start_Date)))[0];
+    const selections=teachingClassSelections.filter(x=>x.Staff_ID===record.Staff_ID&&String(x.Selection_Status||'ACTIVE').toUpperCase()==='ACTIVE').sort((a,b)=>String(b.Start_Date).localeCompare(String(a.Start_Date)));
+    const selectionGroup=selections[0];
+    const grouped=selectionGroup?selections.filter(x=>x.Academic_Year_ID===selectionGroup.Academic_Year_ID&&String(x.Term_ID||'')===String(selectionGroup.Term_ID||'')&&x.Start_Date===selectionGroup.Start_Date&&x.End_Date===selectionGroup.End_Date):[];
+    setSelected(record);setDraft({firstName:record.First_Name||'',middleName:record.Middle_Name||'',lastName:record.Last_Name||'',category:record.Staff_Category,role:record.Role||'',department:record.Department||'',phone:record.Phone_Number||'',email:record.Email_Address||'',address:record.Residential_Address||'',highestQualification:record.Highest_Qualification||'',professionalQualification:record.Professional_Qualification||'',specialisation:record.Specialisation||'',employmentType:record.Employment_Type||'',employmentStartDate:record.Employment_Start_Date||'',employmentEndDate:record.Employment_End_Date||'',classManagerEnabled:Boolean(manager),classManagerClassId:manager?.Class_ID||'',classManagerAcademicYearId:manager?.Academic_Year_ID||'',classManagerTermId:manager?.Term_ID||'',classManagerStartDate:manager?.Start_Date||'',classManagerEndDate:manager?.End_Date||'',teachingClassIds:grouped.map(x=>x.Class_ID),teachingAcademicYearId:selectionGroup?.Academic_Year_ID||'',teachingTermId:selectionGroup?.Term_ID||'',teachingStartDate:selectionGroup?.Start_Date||'',teachingEndDate:selectionGroup?.End_Date||''});
     setStatus(record.Staff_Status);setEffectiveDate(dateToday());setStatusReason('');
-
   }
   function openAddForm(){const year=academicYears.find(item=>item.Is_Current===true||String(item.Is_Current).toUpperCase()==='TRUE')||academicYears[0];setForm({...emptyForm,classManagerAcademicYearId:year?.Academic_Year_ID||'',classManagerStartDate:year?.Start_Date||'',classManagerEndDate:year?.End_Date||'',teachingAcademicYearId:year?.Academic_Year_ID||'',teachingStartDate:year?.Start_Date||'',teachingEndDate:year?.End_Date||''});setShowForm(true);setFeedback(null);}
   function closeAddForm(){if(saving)return;setShowForm(false);setForm(emptyForm);}
@@ -141,6 +146,40 @@ export default function StaffManagementPanel(){
     }catch(error){setFeedback({kind:'error',scope:'profile',message:error instanceof Error?error.message:'Profile update failed.'});}
     finally{setSaving(false);}
   }
+  async function saveResponsibilities(){
+    if(!selected)return;
+    if(selected.Staff_Category!=='TEACHING'){setFeedback({kind:'error',scope:'responsibilities',message:'Only teaching staff can hold class-management or teaching-class responsibilities.'});return;}
+    setSaving(true);setFeedback({kind:'processing',scope:'responsibilities',message:'Saving class-management and preliminary teaching-class changes…'});
+    try{
+      const currentManager=classManagementAssignments.filter(x=>x.Staff_ID===selected.Staff_ID&&['ACTIVE','SUSPENDED'].includes(String(x.Assignment_Status).toUpperCase())).sort((a,b)=>String(b.Start_Date).localeCompare(String(a.Start_Date)))[0];
+      const managerChanged=currentManager?(!draft.classManagerEnabled||currentManager.Class_ID!==draft.classManagerClassId||currentManager.Academic_Year_ID!==draft.classManagerAcademicYearId||String(currentManager.Term_ID||'')!==String(draft.classManagerTermId||'')||currentManager.Start_Date!==draft.classManagerStartDate||currentManager.End_Date!==draft.classManagerEndDate):Boolean(draft.classManagerEnabled);
+      if(managerChanged){
+        const reason='Updated through Staff Register Manage form.';
+        if(currentManager&&draft.classManagerEnabled){
+          const newStart=draft.classManagerStartDate||'';
+          const previousEnd=new Date(new Date(newStart+'T00:00:00Z').getTime()-86400000).toISOString().slice(0,10);
+          await staffApi('/api/school-admin/class-management-replace','PATCH',{assignmentId:currentManager.Management_Assignment_ID,staffId:selected.Staff_ID,classId:draft.classManagerClassId,academicYearId:draft.classManagerAcademicYearId,termId:draft.classManagerTermId||'',startDate:newStart,endDate:previousEnd,newEndDate:draft.classManagerEndDate,reason});
+        }else if(currentManager){
+          const today=dateToday();const endDate=today<currentManager.Start_Date?currentManager.Start_Date:today;
+          await staffApi('/api/school-admin/class-management-end','PATCH',{assignmentId:currentManager.Management_Assignment_ID,endDate,reason});
+        }else if(draft.classManagerEnabled){
+          await staffApi('/api/school-admin/class-management-assign','POST',{staffId:selected.Staff_ID,classId:draft.classManagerClassId,academicYearId:draft.classManagerAcademicYearId,termId:draft.classManagerTermId||'',startDate:draft.classManagerStartDate,endDate:draft.classManagerEndDate});
+        }
+      }
+      const activeSelections=teachingClassSelections.filter(x=>x.Staff_ID===selected.Staff_ID&&String(x.Selection_Status||'ACTIVE').toUpperCase()==='ACTIVE');
+      const currentGroup=activeSelections[0];
+      const sameGroup=currentGroup?activeSelections.filter(x=>x.Academic_Year_ID===currentGroup.Academic_Year_ID&&String(x.Term_ID||'')===String(currentGroup.Term_ID||'')&&x.Start_Date===currentGroup.Start_Date&&x.End_Date===currentGroup.End_Date):[];
+      const oldIds=sameGroup.map(x=>x.Class_ID).sort();const newIds=[...(draft.teachingClassIds||[])].sort();
+      const teachingChanged=!currentGroup?newIds.length>0:(currentGroup.Academic_Year_ID!==draft.teachingAcademicYearId||String(currentGroup.Term_ID||'')!==String(draft.teachingTermId||'')||currentGroup.Start_Date!==draft.teachingStartDate||currentGroup.End_Date!==draft.teachingEndDate||JSON.stringify(oldIds)!==JSON.stringify(newIds));
+      if(teachingChanged)await staffApi('/api/school-admin/staff-teaching-classes','PATCH',{staffId:selected.Staff_ID,teachingClasses:{classIds:newIds,academicYearId:draft.teachingAcademicYearId,termId:draft.teachingTermId||'',startDate:draft.teachingStartDate,endDate:draft.teachingEndDate}});
+      const refreshed=await load(false);const fresh=refreshed?.staff?.find((x:StaffRecord)=>x.Staff_ID===selected.Staff_ID);
+      if(!fresh)throw new Error('Responsibility changes were saved, but the staff record could not be verified.');
+      setSelected(fresh);setFeedback({kind:'success',scope:'responsibilities',message:'Class-management and preliminary teaching-class responsibilities saved and refreshed.'});
+      openProfile(fresh);
+    }catch(error){setFeedback({kind:'error',scope:'responsibilities',message:error instanceof Error?error.message:'Responsibility changes could not be saved.'});}
+    finally{setSaving(false);}
+  }
+
   async function changeStatus(event:FormEvent){
     event.preventDefault();if(!selected)return;if(!statusReason.trim()){setFeedback({kind:'error',scope:'status',message:'Provide a reason for the status change.'});return;}setSaving(true);
     setFeedback({kind:'processing',scope:'status',message:'Updating staff status, assignment lifecycle and history…'});
@@ -215,7 +254,7 @@ export default function StaffManagementPanel(){
               <label>Responsibility starts *<input type="date" required={Boolean(form.teachingClassIds?.length)} value={form.teachingStartDate||''} min={academicPeriod(academicYears,academicTerms,form.teachingAcademicYearId||'',form.teachingTermId||'').start||undefined} max={academicPeriod(academicYears,academicTerms,form.teachingAcademicYearId||'',form.teachingTermId||'').end||undefined} onChange={event=>setFormValue('teachingStartDate',event.target.value)}/></label>
               <label>Responsibility ends *<input type="date" required={Boolean(form.teachingClassIds?.length)} value={form.teachingEndDate||''} min={form.teachingStartDate||undefined} max={academicPeriod(academicYears,academicTerms,form.teachingAcademicYearId||'',form.teachingTermId||'').end||undefined} onChange={event=>setFormValue('teachingEndDate',event.target.value)}/></label>
             </div>
-            <fieldset className="academic-level-options"><legend>Select teaching classes</legend><div className="academic-level-options__grid">{classes.map(item=><label key={item.Class_ID}><input type="checkbox" checked={(form.teachingClassIds||[]).includes(item.Class_ID)} onChange={event=>setForm(current=>({...current,teachingClassIds:event.target.checked?[...(current.teachingClassIds||[]),item.Class_ID]:(current.teachingClassIds||[]).filter(id=>id!==item.Class_ID)}))}/>{item.Class_Name}</label>)}</div></fieldset>
+            <fieldset className="academic-level-options staff-teaching-class-options"><legend>Select teaching classes</legend><div className="academic-level-options__grid">{classes.map(item=><label key={item.Class_ID}><input type="checkbox" checked={(form.teachingClassIds||[]).includes(item.Class_ID)} onChange={event=>setForm(current=>({...current,teachingClassIds:event.target.checked?[...(current.teachingClassIds||[]),item.Class_ID]:(current.teachingClassIds||[]).filter(id=>id!==item.Class_ID)}))}/>{item.Class_Name}</label>)}</div></fieldset>
           </section>}
 
           <div className="staff-form-actions"><button className="button button--primary" type="submit" disabled={saving}>{saving?'Saving staff profile…':'Save staff member'}</button><button className="button button--outline" type="button" onClick={closeAddForm} disabled={saving}>Cancel</button></div>
@@ -281,6 +320,29 @@ export default function StaffManagementPanel(){
           <label className="staff-wide">Residential address<textarea rows={2} value={draft.address} onChange={e=>setDraft(v=>({...v,address:e.target.value}))}/></label>
           <div className="staff-form-actions"><button type="submit" className="button button--primary" disabled={saving}>{saving&&feedback?.scope==='profile'?'Saving…':'Save profile changes'}</button></div>{feedback?.scope==='profile'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.kind==='processing'?'◌ ':feedback.kind==='success'?'✓ ':'! '}{feedback.message}</p>}
         </form>
+        {selected.Staff_Category==='TEACHING'&&<section className="staff-section-divider staff-responsibility-editor">
+          <div><h3>Class management responsibility</h3><p>Review and edit this staff member’s separate class-management assignment. Previous assignments remain in the history.</p></div>
+          {classManagementAssignments.filter(x=>x.Staff_ID===selected.Staff_ID).map(x=><div className="staff-responsibility-record" key={x.Management_Assignment_ID}><strong>{x.Class_Name||x.Class_ID} · {x.Assignment_Status}</strong><span>{x.Academic_Year_Name||x.Academic_Year_ID} · {x.Term_Name||'All Terms'} · {x.Start_Date} to {x.End_Date}</span></div>)}
+          <label><input type="checkbox" checked={Boolean(draft.classManagerEnabled)} onChange={e=>setDraft(v=>({...v,classManagerEnabled:e.target.checked}))}/> Assign as Class Manager</label>
+          {draft.classManagerEnabled&&<div className="academic-form-grid">
+            <label>Class manager class *<select required value={draft.classManagerClassId||''} onChange={e=>setDraft(v=>({...v,classManagerClassId:e.target.value}))}><option value="">Select class</option>{classes.map(x=><option key={x.Class_ID} value={x.Class_ID}>{x.Class_Name}</option>)}</select></label>
+            <label>Academic year *<select required value={draft.classManagerAcademicYearId||''} onChange={e=>{const p=academicPeriod(academicYears,academicTerms,e.target.value,'');setDraft(v=>({...v,classManagerAcademicYearId:e.target.value,classManagerTermId:'',classManagerStartDate:p.start,classManagerEndDate:p.end}));}}><option value="">Select year</option>{academicYears.map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label>
+            <label>Term scope<select value={draft.classManagerTermId||''} onChange={e=>{const p=academicPeriod(academicYears,academicTerms,draft.classManagerAcademicYearId||'',e.target.value);setDraft(v=>({...v,classManagerTermId:e.target.value,classManagerStartDate:p.start,classManagerEndDate:p.end}));}}><option value="">All Terms</option>{academicTerms.filter(x=>x.Academic_Year_ID===draft.classManagerAcademicYearId).map(x=><option key={x.Term_ID} value={x.Term_ID}>{x.Term_Name}</option>)}</select></label>
+            <label>Starts *<input required type="date" value={draft.classManagerStartDate||''} onChange={e=>setDraft(v=>({...v,classManagerStartDate:e.target.value}))}/></label>
+            <label>Ends *<input required type="date" min={draft.classManagerStartDate||undefined} value={draft.classManagerEndDate||''} onChange={e=>setDraft(v=>({...v,classManagerEndDate:e.target.value}))}/></label>
+          </div>}
+          <div><h3>Teaching classes</h3><p>These are preliminary selections, not confirmed subject allocations. Select the classes to retain for the next allocation period.</p></div>
+          {teachingClassSelections.filter(x=>x.Staff_ID===selected.Staff_ID).map(x=><div className="staff-responsibility-record" key={x.Selection_ID}><strong>{x.Class_Name||x.Class_ID} · {x.Selection_Status}</strong><span>{x.Academic_Year_Name||x.Academic_Year_ID} · {x.Term_Name||'All Terms'} · {x.Start_Date} to {x.End_Date}</span></div>)}
+          <div className="academic-form-grid">
+            <label>Teaching academic year *<select value={draft.teachingAcademicYearId||''} onChange={e=>{const p=academicPeriod(academicYears,academicTerms,e.target.value,'');setDraft(v=>({...v,teachingAcademicYearId:e.target.value,teachingTermId:'',teachingStartDate:p.start,teachingEndDate:p.end,teachingClassIds:[]}));}}><option value="">Select year</option>{academicYears.map(x=><option key={x.Academic_Year_ID} value={x.Academic_Year_ID}>{x.Academic_Year_Name}</option>)}</select></label>
+            <label>Term scope<select value={draft.teachingTermId||''} onChange={e=>{const p=academicPeriod(academicYears,academicTerms,draft.teachingAcademicYearId||'',e.target.value);setDraft(v=>({...v,teachingTermId:e.target.value,teachingStartDate:p.start,teachingEndDate:p.end}));}}><option value="">All Terms</option>{academicTerms.filter(x=>x.Academic_Year_ID===draft.teachingAcademicYearId).map(x=><option key={x.Term_ID} value={x.Term_ID}>{x.Term_Name}</option>)}</select></label>
+            <label>Starts *<input type="date" value={draft.teachingStartDate||''} onChange={e=>setDraft(v=>({...v,teachingStartDate:e.target.value}))}/></label>
+            <label>Ends *<input type="date" min={draft.teachingStartDate||undefined} value={draft.teachingEndDate||''} onChange={e=>setDraft(v=>({...v,teachingEndDate:e.target.value}))}/></label>
+          </div>
+          <fieldset className="academic-level-options staff-teaching-class-options"><legend>Selected teaching classes</legend><div className="academic-level-options__grid">{classes.map(x=><label key={x.Class_ID}><input type="checkbox" checked={(draft.teachingClassIds||[]).includes(x.Class_ID)} onChange={e=>setDraft(v=>({...v,teachingClassIds:e.target.checked?[...(v.teachingClassIds||[]),x.Class_ID]:(v.teachingClassIds||[]).filter(id=>id!==x.Class_ID)}))}/>{x.Class_Name}</label>)}</div></fieldset>
+          <div className="staff-form-actions"><button type="button" className="button button--primary" disabled={saving} onClick={()=>void saveResponsibilities()}>{saving&&feedback?.scope==='responsibilities'?'Saving responsibilities…':'Save responsibility changes'}</button></div>
+          {feedback?.scope==='responsibilities'&&<p className={'staff-action-feedback is-'+feedback.kind} role={feedback.kind==='error'?'alert':'status'}>{feedback.message}</p>}
+        </section>}
         <div className="staff-section-divider staff-danger-zone"><h3>Danger Zone</h3><p>Suspension and deactivation affect staff status and teaching assignments. Staff status changes are audited and preserve linked workbook records and history.</p>{selected.Staff_Status==='FORMER'&&<p className="staff-delete-panel">Direct reactivation is disabled for former staff. A formal rehire workflow is required to preserve previous employment history.</p>}</div>
         <form className="staff-inline-form" onSubmit={changeStatus}>
           <label>New status<select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE" disabled={selected.Staff_Status==='FORMER'}>Active</option><option value="ON_LEAVE">On leave</option><option value="SUSPENDED">Suspended</option><option value="INACTIVE">Inactive</option><option value="FORMER">Former staff</option></select></label>
