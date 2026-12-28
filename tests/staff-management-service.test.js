@@ -684,3 +684,46 @@ function createStaffRegistrationFixture(existingManagers=[]){
   fixture.context=vmContext;
   return fixture;
 }
+
+test('preliminary teaching class selections are validated, deduplicated and stored separately from subject allocations',()=>{
+  const schoolClasses=[
+    {Class_ID:'CLS-1',Class_Status:'ACTIVE'},
+    {Class_ID:'CLS-2',Class_Status:'INACTIVE'}
+  ];
+  const years=[{Academic_Year_ID:'AY-1',Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2027-07-31'}];
+  const terms=[{Term_ID:'TERM-1',Academic_Year_ID:'AY-1',Term_Status:'ACTIVE',Start_Date:'2026-09-01',End_Date:'2026-12-20'}];
+  context.readAcademicRows_=(spreadsheet,name)=>({Classes:schoolClasses,Academic_Years:years,Academic_Terms:terms}[name]||[]);
+  context.academicId_=(prefix)=>prefix+'-NEW';
+  const staff={Staff_ID:'STF-1',Staff_Category:'TEACHING',Staff_Status:'ACTIVE'};
+  const result=context.staffPrepareTeachingClassSelections_({schoolId:'SCH-1',spreadsheet:{}},'STF-1',{
+    classIds:['CLS-1','CLS-1'],academicYearId:'AY-1',termId:'TERM-1',
+    startDate:'2026-09-01',endDate:'2026-12-20'
+  },staff,'ADMIN-1');
+  assert.equal(result.length,1,'duplicate class IDs are collapsed');
+  assert.equal(result[0].Selection_ID,'STC-NEW');
+  assert.equal(result[0].Selection_Status,'ACTIVE');
+  assert.equal(result[0].Subject_ID,undefined,'a preliminary class selection is not a subject allocation');
+  assert.throws(()=>context.staffPrepareTeachingClassSelections_({schoolId:'SCH-1',spreadsheet:{}},'STF-2',{
+    classIds:['CLS-1'],academicYearId:'AY-1',startDate:'2026-09-01',endDate:'2027-07-31'
+  },{Staff_Category:'NON_TEACHING'},'ADMIN-1'),e=>e.code==='STAFF_NOT_ASSIGNABLE');
+  assert.throws(()=>context.staffPrepareTeachingClassSelections_({schoolId:'SCH-1',spreadsheet:{}},'STF-1',{
+    classIds:['CLS-2'],academicYearId:'AY-1',startDate:'2026-09-01',endDate:'2027-07-31'
+  },staff,'ADMIN-1'),e=>e.code==='CLASS_NOT_FOUND');
+});
+
+test('Staff Register and Teaching Allocation expose and lock preliminary classes without a separate Class Management card',()=>{
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const allocation=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/TeachingAllocationPanel.tsx'),'utf8');
+  const schema=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
+  assert.match(source,/function staffPrepareTeachingClassSelections_/);
+  assert.match(source,/Staff_Teaching_Class_Selections/);
+  assert.match(source,/teachingClassSelections/);
+  assert.match(panel,/Select teaching classes/);
+  assert.match(panel,/teachingClassIds/);
+  assert.doesNotMatch(panel,/import ClassManagementPanel/);
+  assert.doesNotMatch(panel,/<ClassManagementPanel/);
+  assert.match(allocation,/preliminaryClassIds/);
+  assert.match(allocation,/disabled=\{locked\}/);
+  assert.match(schema,/"Staff_Teaching_Class_Selections": \[/);
+  assert.match(schema,/SCHEMA_VERSION_ = '1\.5\.0'/);
+});
