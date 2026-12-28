@@ -70,6 +70,7 @@ function doGet() {
       'confirmSchoolTeachingAllocationDraft',
       'createSchoolClassManagementAssignment',
       'replaceSchoolClassManagementAssignment',
+      'updateSchoolClassManagementAssignment',
       'endSchoolClassManagementAssignment',
     ],
   });
@@ -246,6 +247,9 @@ function doPost(event) {
           break;
         case 'replaceSchoolClassManagementAssignment':
           data = replaceSchoolClassManagementAssignment_(params);
+          break;
+        case 'updateSchoolClassManagementAssignment':
+          data = updateSchoolClassManagementAssignment_(params);
           break;
         case 'endSchoolClassManagementAssignment':
           data = endSchoolClassManagementAssignment_(params);
