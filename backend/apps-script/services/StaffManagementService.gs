@@ -30,9 +30,7 @@ function staffClassManagementAssignmentIsDisplayable_(assignment, classMap, year
       String(assignment.Assignment_Status || '').toUpperCase() !== 'ACTIVE') return false;
   if (assignment.Term_ID && (!term || String(term.Term_Status).toUpperCase() !== 'ACTIVE' ||
       String(term.Academic_Year_ID) !== String(assignment.Academic_Year_ID))) return false;
-  var startDates = [assignment.Start_Date, term && term.Start_Date, year.Start_Date].filter(Boolean).map(String).sort();
   var endDates = [assignment.End_Date, term && term.End_Date, year.End_Date].filter(Boolean).map(String).sort();
-  var start = startDates.length ? startDates[startDates.length - 1] : '';
   var end = endDates.length ? endDates[0] : '';
   // Future assignments remain visible to administrators before their start date.
   // Active academic records and end dates still bound display eligibility.
