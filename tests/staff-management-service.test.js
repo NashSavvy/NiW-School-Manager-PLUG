@@ -597,9 +597,9 @@ test('staff creation and profile editing enforce the six approved role values sh
 });
 
 test('Staff Register class lists use active classes, academic periods and effective dates',()=>{
-  assert.match(source,/String\(assignedClass\.Class_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
-  assert.match(source,/String\(assignedYear\.Academic_Year_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
-  assert.match(source,/String\(assignedTerm\.Term_Status\)\.toUpperCase\(\) === 'ACTIVE'/);
+  assert.match(source,/String\(schoolClass\.Class_Status\)\.toUpperCase\(\) !== 'ACTIVE'/);
+  assert.match(source,/String\(year\.Academic_Year_Status\)\.toUpperCase\(\) !== 'ACTIVE'/);
+  assert.match(source,/String\(term\.Term_Status\)\.toUpperCase\(\) !== 'ACTIVE'/);
   assert.match(source,/\(!start \|\| start <= currentDate\) && \(!end \|\| end >= currentDate\)/);
 });
 
