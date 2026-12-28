@@ -21,7 +21,7 @@ function staffAssignmentIsEffective_(assignment, classMap, yearMap, termMap, cur
   return (!start || start <= currentDate) && (!end || end >= currentDate);
 }
 
-function staffClassManagementAssignmentIsEffective_(assignment, classMap, yearMap, termMap, currentDate) {
+function staffClassManagementAssignmentIsDisplayable_(assignment, classMap, yearMap, termMap, currentDate) {
   var schoolClass = classMap[String(assignment.Class_ID)] || null;
   var year = yearMap[String(assignment.Academic_Year_ID)] || null;
   var term = assignment.Term_ID ? (termMap[String(assignment.Term_ID)] || null) : null;
@@ -34,7 +34,9 @@ function staffClassManagementAssignmentIsEffective_(assignment, classMap, yearMa
   var endDates = [assignment.End_Date, term && term.End_Date, year.End_Date].filter(Boolean).map(String).sort();
   var start = startDates.length ? startDates[startDates.length - 1] : '';
   var end = endDates.length ? endDates[0] : '';
-  return (!start || start <= currentDate) && (!end || end >= currentDate);
+  // Future assignments remain visible to administrators before their start date.
+  // Active academic records and end dates still bound display eligibility.
+  return (!end || end >= currentDate);
 }
 
 function getSchoolStaffWorkspace_(params) {
@@ -111,21 +113,31 @@ function getSchoolStaffWorkspace_(params) {
     var managerRecords = classManagementAssignments.filter(function (a) {
       return String(a.Staff_ID) === String(x.Staff_ID) &&
         String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
-        staffClassManagementAssignmentIsEffective_(a, classMap, yearMap, termMap, currentDate);
+        staffClassManagementAssignmentIsDisplayable_(a, classMap, yearMap, termMap, currentDate);
     });
     var managerClasses = managerRecords.map(function (a) { return a.Class_Name; }).filter(Boolean).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
-    // The class-management rules allow one current class per staff member.
-    // Flag legacy/inconsistent data rather than displaying a misleading list.
-    x.Class_Manager_Class = managerClasses.length > 1 ? 'Review conflicting assignments' : (managerClasses[0] || '');
+    // A current assignment followed by a future, non-overlapping assignment is
+    // a valid administrative schedule, not a conflict.
+    var managerConflict = managerRecords.some(function (a, i) {
+      return managerRecords.slice(i + 1).some(function (b) {
+        return String(a.Start_Date || '') <= String(b.End_Date || '9999-12-31') &&
+          String(b.Start_Date || '') <= String(a.End_Date || '9999-12-31');
+      });
+    });
+    x.Class_Manager_Class = managerConflict ? 'Review conflicting assignments' : managerClasses.join(', ');
     x.Class_Manager_Classes = x.Class_Manager_Class;
-    var currentManager = managerRecords.length === 1 ? managerRecords[0] : null;
-    x.Class_Manager_Academic_Year = currentManager ? (currentManager.Academic_Year_Name || '') : '';
-    x.Class_Manager_Term = currentManager ? (currentManager.Term_Name || 'All Terms') : '';
-    x.Class_Manager_Start_Date = currentManager ? String(currentManager.Start_Date || '') : '';
-    x.Class_Manager_End_Date = currentManager ? String(currentManager.End_Date || '') : '';
-    x.Class_Manager_Responsibility_Period = currentManager ?
-      [x.Class_Manager_Academic_Year, x.Class_Manager_Term, x.Class_Manager_Start_Date && x.Class_Manager_End_Date ?
-        (x.Class_Manager_Start_Date + ' to ' + x.Class_Manager_End_Date) : ''].filter(Boolean).join(' · ') : '';
+    var managerStates = managerRecords.map(function (a) {
+      return String(a.Start_Date || '') > currentDate ? 'SCHEDULED' : 'ACTIVE';
+    }).filter(function (v, i, arr) { return arr.indexOf(v) === i; });
+    x.Class_Manager_Status = managerStates.join(' / ');
+    x.Class_Manager_Academic_Year = managerRecords.length === 1 ? (managerRecords[0].Academic_Year_Name || '') : '';
+    x.Class_Manager_Term = managerRecords.length === 1 ? (managerRecords[0].Term_Name || 'All Terms') : '';
+    x.Class_Manager_Start_Date = managerRecords.length === 1 ? String(managerRecords[0].Start_Date || '') : '';
+    x.Class_Manager_End_Date = managerRecords.length === 1 ? String(managerRecords[0].End_Date || '') : '';
+    x.Class_Manager_Responsibility_Period = managerRecords.map(function (manager) {
+      return [manager.Academic_Year_Name || '', manager.Term_Name || 'All Terms',
+        manager.Start_Date && manager.End_Date ? manager.Start_Date + ' to ' + manager.End_Date : ''].filter(Boolean).join(' · ');
+    }).filter(Boolean).join('; ');
 
     var confirmedTeachingClasses = assignments.filter(function (a) {
       return String(x.Staff_Status).toUpperCase() === 'ACTIVE' &&
