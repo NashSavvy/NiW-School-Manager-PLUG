@@ -606,9 +606,17 @@ test('Staff Register class lists use active classes, academic periods and effect
   assert.match(source,/String\(schoolClass\.Class_Status\)\.toUpperCase\(\) !== 'ACTIVE'/);
   assert.match(source,/String\(year\.Academic_Year_Status\)\.toUpperCase\(\) !== 'ACTIVE'/);
   assert.match(source,/String\(term\.Term_Status\)\.toUpperCase\(\) !== 'ACTIVE'/);
-  assert.match(source,/\(!start \|\| start <= currentDate\) && \(!end \|\| end >= currentDate\)/);
+  assert.match(source,/return \(!end \|\| end >= currentDate\);/);
 });
 
+
+test('future class-management responsibilities remain visible as scheduled before their start date',()=>{
+  assert.match(source,/function staffClassManagementAssignmentIsDisplayable_/);
+  assert.match(source,/return \(!end \|\| end >= currentDate\);/);
+  assert.match(source,/Class_Manager_Status/);
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  assert.match(panel,/Scheduled/);
+});
 
 test('staff registration can create an initial class manager in the independent ledger atomically',()=>{
   const fixture=createStaffRegistrationFixture();
