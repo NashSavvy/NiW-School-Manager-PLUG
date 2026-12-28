@@ -1282,6 +1282,37 @@ function replaceSchoolClassManagementAssignment_(params) {
   } finally { lock.releaseLock(); }
 }
 
+function updateSchoolClassManagementAssignment_(params) {
+  var id = staffText_(params.assignmentId, 100, 'Select a class-management assignment.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+    var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
+    if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
+    var before = found.values.slice(), original = staffObject_(found.headers, before);
+    if (['ACTIVE','SUSPENDED'].indexOf(String(original.Assignment_Status).toUpperCase()) < 0) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_ACTIVE', 'Only an active or suspended class-management assignment can be edited.');
+    var candidate = staffPrepareClassManagementAssignment_(context, params, original);
+    var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
+    if (existing.some(function (record) { return String(record.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, record, context); })) {
+      throw apiError_('CLASS_MANAGER_CONFLICT', 'The edited responsibility conflicts with another active class manager or responsibility.');
+    }
+    var updated = Object.assign({}, original, candidate, {
+      Management_Assignment_ID:id, Created_At:original.Created_At || candidate.Created_At,
+      Updated_At:new Date().toISOString(), Supersedes_Assignment_ID:original.Supersedes_Assignment_ID || '',
+      Superseded_By:original.Superseded_By || ''
+    });
+    staffWriteRecord_(sheet, found.rowNumber, found.headers, updated);
+    try {
+      writeAcademicAudit_(context, 'UPDATE_CLASS_MANAGER', 'STAFF', 'CLASS_MANAGEMENT_ASSIGNMENT', id, 'Updated class-management responsibility for staff ' + updated.Staff_ID + '.');
+    } catch (error) {
+      sheet.getRange(found.rowNumber,1,1,found.headers.length).setValues([before]);
+      throw error;
+    }
+    return updated;
+  } finally { lock.releaseLock(); }
+}
+
 function endSchoolClassManagementAssignment_(params) {
   var id = staffText_(params.assignmentId, 100, 'Select a class-management assignment.');
   var endDate = staffDate_(params.endDate, 'Enter a valid responsibility end date.');
