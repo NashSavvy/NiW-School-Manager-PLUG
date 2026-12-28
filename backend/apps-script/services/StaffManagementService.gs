@@ -298,6 +298,43 @@ function updateSchoolStaff_(params) {
   } finally { lock.releaseLock(); }
 }
 
+
+function updateSchoolStaffTeachingSelections_(params) {
+  var staffId = staffText_(params.staffId, 100, 'Select a staff member.');
+  var input = params.teachingClasses || {};
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var staff = staffReadRows_(context.spreadsheet, 'Staff', context.schoolId, 'Staff_ID').find(function (x) { return String(x.Staff_ID) === staffId; });
+    if (!staff) throw apiError_('STAFF_NOT_FOUND', 'The staff record could not be found in this school.');
+    if (String(staff.Staff_Category).toUpperCase() !== 'TEACHING') throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only teaching staff can have preliminary teaching classes.');
+    var sheet = context.spreadsheet.getSheetByName('Staff_Teaching_Class_Selections');
+    var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
+    var staffIndex = headers.indexOf('Staff_ID'), schoolIndex = headers.indexOf('School_ID'), statusIndex = headers.indexOf('Selection_Status');
+    if (staffIndex < 0 || schoolIndex < 0 || statusIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The preliminary teaching class worksheet has an incompatible structure.');
+    var snapshots = [], now = new Date().toISOString();
+    for (var i = 1; i < values.length; i++) {
+      if (String(values[i][schoolIndex] || '') === String(context.schoolId) && String(values[i][staffIndex] || '') === staffId && String(values[i][statusIndex] || 'ACTIVE').toUpperCase() === 'ACTIVE') snapshots.push({rowNumber:i+1,values:values[i].slice()});
+    }
+    var created = [];
+    try {
+      snapshots.forEach(function (snapshot) {
+        var record = staffObject_(headers, snapshot.values);
+        record.Selection_Status = 'ENDED'; record.Updated_At = now;
+        staffWriteRecord_(sheet, snapshot.rowNumber, headers, record);
+      });
+      var prepared = staffPrepareTeachingClassSelections_(context, staffId, input, staff, params.firebaseUid);
+      prepared.forEach(function (record) { staffAppendRecord_(context.spreadsheet, 'Staff_Teaching_Class_Selections', record); created.push(record.Selection_ID); });
+      writeAcademicAudit_(context, 'UPDATE_STAFF_TEACHING_CLASSES', 'STAFF', 'STAFF', staffId, 'Updated preliminary teaching class selections for staff member ' + staffId + '.');
+      return {staffId:staffId, selections:prepared, endedCount:snapshots.length};
+    } catch (error) {
+      created.forEach(function (id) { staffDeleteRow_(context.spreadsheet, 'Staff_Teaching_Class_Selections', 'Selection_ID', id, context.schoolId); });
+      snapshots.forEach(function (snapshot) { sheet.getRange(snapshot.rowNumber,1,1,headers.length).setValues([snapshot.values]); });
+      throw error;
+    }
+  } finally { lock.releaseLock(); }
+}
+
 function updateSchoolStaffStatus_(params) {
   var id = staffText_(params.staffId, 100, 'A valid Staff ID is required.');
   var nextStatus = staffText_(params.status, 30, 'Select a staff status.').toUpperCase();
