@@ -733,3 +733,23 @@ test('Staff Register and Teaching Allocation expose and lock preliminary classes
   assert.match(schema,/"Staff_Teaching_Class_Selections": \[/);
   assert.match(schema,/SCHEMA_VERSION_ = '1\.5\.0'/);
 });
+
+
+test('Staff Manage exposes editable class-management and preliminary teaching responsibilities with compact circular class selectors',()=>{
+  const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
+  const styles=fs.readFileSync(path.join(__dirname,'..','frontend/src/styles/school-workspace.css'),'utf8');
+  const service=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/services/StaffManagementService.gs'),'utf8');
+  const routes=fs.readFileSync(path.join(__dirname,'..','api/school-admin/[action].js'),'utf8');
+  assert.match(panel,/Class management responsibility/);
+  assert.match(panel,/Selected teaching classes/);
+  assert.match(panel,/saveResponsibilities/);
+  assert.match(panel,/class-management-update/);
+  assert.match(panel,/staff-teaching-classes/);
+  assert.match(styles,/staff-teaching-class-options .*border-radius:50%/);
+  assert.match(styles,/staff-teaching-class-options .*font-size:10px/);
+  assert.match(service,/function updateSchoolClassManagementAssignment_/);
+  assert.match(service,/function updateSchoolStaffTeachingSelections_/);
+  assert.match(service,/requestedIds\.indexOf\(rowId\) >= 0/);
+  assert.match(routes,/'staff-teaching-classes'/);
+  assert.match(routes,/'class-management-update'/);
+});
