@@ -65,3 +65,47 @@ test('workbook schema failures remain server errors rather than being misreporte
     );
   });
 });
+
+
+test('staff employment date validation is returned as a client error, not service unavailable', async () => {
+  const message = 'The employment end date must be on or after the start date.';
+  await withCentralResponse({ ok: false, code: 'INVALID_EMPLOYMENT_DATES', error: message }, async () => {
+    await assert.rejects(
+      callCentralAppsScript('updateSchoolStaff', { staffId: 'STF-1' }, actor),
+      (error) => {
+        assert.equal(error.code, 'INVALID_EMPLOYMENT_DATES');
+        assert.equal(error.statusCode, 400);
+        assert.equal(error.message, message);
+        return true;
+      }
+    );
+  });
+});
+
+test('stale preliminary teaching selections are returned as a conflict', async () => {
+  const message = 'One or more preliminary teaching class records are no longer active.';
+  await withCentralResponse({ ok: false, code: 'TEACHING_SELECTION_NOT_FOUND', error: message }, async () => {
+    await assert.rejects(
+      callCentralAppsScript('updateSchoolStaffTeachingSelections', { staffId: 'STF-1' }, actor),
+      (error) => {
+        assert.equal(error.code, 'TEACHING_SELECTION_NOT_FOUND');
+        assert.equal(error.statusCode, 409);
+        assert.equal(error.message, message);
+        return true;
+      }
+    );
+  });
+});
+
+test('legacy workbook schema mismatch is reported as a service configuration failure', async () => {
+  await withCentralResponse({ ok: false, code: 'WORKBOOK_SCHEMA_MISMATCH', error: 'The school workbook has an incompatible header row.' }, async () => {
+    await assert.rejects(
+      callCentralAppsScript('updateSchoolStaffTeachingSelections', { staffId: 'STF-1' }, actor),
+      (error) => {
+        assert.equal(error.code, 'WORKBOOK_SCHEMA_MISMATCH');
+        assert.equal(error.statusCode, 503);
+        return true;
+      }
+    );
+  });
+});
