@@ -134,8 +134,7 @@ function getSchoolStaffWorkspace_(params) {
     }).map(function (a) { return a.Class_Name; }).filter(Boolean);
     var preliminaryTeachingClasses = teachingClassSelections.filter(function (selection) {
       return String(selection.Staff_ID) === String(x.Staff_ID) &&
-        String(selection.Selection_Status || 'ACTIVE').toUpperCase() === 'ACTIVE' &&
-        String(selection.Start_Date || '') <= currentDate && String(selection.End_Date || '9999-12-31') >= currentDate;
+        String(selection.Selection_Status || 'ACTIVE').toUpperCase() === 'ACTIVE';
     }).map(function (selection) { return selection.Class_Name; }).filter(Boolean);
     var teachingClasses = confirmedTeachingClasses.concat(preliminaryTeachingClasses).filter(function (v, i, arr) { return v && arr.indexOf(v) === i; });
     x.Teaching_Classes = teachingClasses.join(', ');
