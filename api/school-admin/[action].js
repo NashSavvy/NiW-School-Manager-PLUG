@@ -161,7 +161,7 @@ module.exports = async function schoolAdminAction(req,res){
 
     const staffRoutes = {
       staff: { method: 'GET', scriptAction: 'getSchoolStaffWorkspace', params: () => ({}) },
-      'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
+      'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {}, classManagement: body.classManagement || null, teachingClasses: body.teachingClasses || null }) },
       'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
       'staff-teaching-classes': { method: 'PATCH', scriptAction: 'updateSchoolStaffTeachingSelections', params: (body) => ({ staffId: body.staffId, teachingClasses: body.teachingClasses || {} }) },
       'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
