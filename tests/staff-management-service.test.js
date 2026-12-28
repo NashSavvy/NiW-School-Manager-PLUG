@@ -40,22 +40,26 @@ test('Staff Register separates one class manager from effective subject and rota
   const manager={...active,Assignment_Status:'ACTIVE',Class_ID:'C2'};
   assert.equal(context.staffClassManagementAssignmentIsEffective_(manager,classes,years,terms,'2026-12-27'),true,'class manager assignment is effective without any subject allocation');
   assert.equal(context.staffClassManagementAssignmentIsEffective_({...manager,Assignment_Status:'ENDED'},classes,years,terms,'2026-12-27'),false);
-  assert.match(source,/x\\.Class_Manager_Class = managerClasses\\.length > 1/);
-  assert.match(source,/x\\.Teaching_Classes = teachingClasses\\.join/);
+  assert.ok(source.includes("x.Class_Manager_Class = managerClasses.length > 1"));
+  assert.ok(source.includes("x.Teaching_Classes = teachingClasses.join(', ')"));
 });
+
 
 test('Add Member exposes the approved six roles and class management can be saved independently',()=>{
   const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
   const roles=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'];
   roles.forEach(role=>assert.ok(panel.includes("'" + role + "'"),'missing role: '+role));
-  assert.match(panel,/const STAFF_ROLE_OPTIONS=\\['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other'\\]/);
+  assert.ok(panel.includes("const STAFF_ROLE_OPTIONS=['Administrator','Headteacher','Assistant Headteacher','Teacher','Non-teaching Staff','Other']"));
   assert.match(panel,/Class_Manager_Class/);
   assert.match(panel,/Teaching_Classes/);
+  assert.match(panel,/Class management responsibility/);
+  assert.match(panel,/classManagerEnabled/);
   const classManagement=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/ClassManagementPanel.tsx'),'utf8');
   assert.match(classManagement,/class-management-assign/);
-  assert.match(classManagement,/staffId:form\\.staffId,classId:form\\.classId,academicYearId:form\\.academicYearId/);
+  assert.match(classManagement,/staffId:form\.staffId,classId:form\.classId,academicYearId:form\.academicYearId/);
   assert.doesNotMatch(classManagement,/subjectId|Subject_ID/);
 });
+
 
 test('legacy staff designations display only approved role values',()=>{
   assert.equal(context.staffRoleForDisplay_('Class Teacher','TEACHING'),'Teacher');
@@ -298,7 +302,8 @@ test('class management is implemented as a separate, audited responsibility life
   assert.match(source,/writeAcademicAudit_\(context, 'REPLACE_CLASS_MANAGER'/);
   assert.match(source,/writeAcademicAudit_\(context, 'END_CLASS_MANAGER'/);
   assert.match(source,/Only active teaching staff can be assigned as a class manager/);
-  assert.match(source,/Class_Manager_Classes = classManagementAssignments\.filter/);
+  assert.match(source,/var managerRecords = classManagementAssignments\.filter/);
+  assert.match(source,/x\.Class_Manager_Class = managerClasses\.length > 1/);
 });
 
 test('class management conflicts are based on the same class, academic year and overlapping dates',()=>{
@@ -352,12 +357,13 @@ test('staff leave, suspension and deactivation pause or end independent class-ma
   assert.equal(snapshots.length,1);
 });
 
-test('Staff Management renders independent Class Manager data and Class Management actions',()=>{
+test('Staff Management keeps Class Manager fields but removes the standalone Class Management card',()=>{
   const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
   const component=fs.readFileSync(path.join(__dirname,'..','frontend/src/components/ClassManagementPanel.tsx'),'utf8');
-  assert.match(panel,/ClassManagementPanel/);
+  assert.doesNotMatch(panel,/import ClassManagementPanel/);
+  assert.doesNotMatch(panel,/<ClassManagementPanel/);
   assert.match(panel,/<th>Class manager<\/th>/);
-  assert.match(panel,/x\.Class_Manager_Classes/);
+  assert.match(panel,/staffClassManager\(x\)/);
   assert.match(component,/class-management-assign/);
   assert.match(component,/class-management-replace/);
   assert.match(component,/class-management-end/);
