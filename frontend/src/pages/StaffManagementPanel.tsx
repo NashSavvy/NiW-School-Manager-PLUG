@@ -157,7 +157,6 @@ export default function StaffManagementPanel(){
         const reason='Updated through Staff Register Manage form.';
         if(currentManager&&draft.classManagerEnabled){
           const newStart=draft.classManagerStartDate||'';
-          const previousEnd=new Date(new Date(newStart+'T00:00:00Z').getTime()-86400000).toISOString().slice(0,10);
           await staffApi('/api/school-admin/class-management-update','PATCH',{assignmentId:currentManager.Management_Assignment_ID,staffId:selected.Staff_ID,classId:draft.classManagerClassId,academicYearId:draft.classManagerAcademicYearId,termId:draft.classManagerTermId||'',startDate:newStart,endDate:draft.classManagerEndDate});
         }else if(currentManager){
           const today=dateToday();const endDate=today<currentManager.Start_Date?currentManager.Start_Date:today;
