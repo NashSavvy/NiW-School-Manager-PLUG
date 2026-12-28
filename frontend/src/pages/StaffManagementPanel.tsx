@@ -158,7 +158,7 @@ export default function StaffManagementPanel(){
         if(currentManager&&draft.classManagerEnabled){
           const newStart=draft.classManagerStartDate||'';
           const previousEnd=new Date(new Date(newStart+'T00:00:00Z').getTime()-86400000).toISOString().slice(0,10);
-          await staffApi('/api/school-admin/class-management-replace','PATCH',{assignmentId:currentManager.Management_Assignment_ID,staffId:selected.Staff_ID,classId:draft.classManagerClassId,academicYearId:draft.classManagerAcademicYearId,termId:draft.classManagerTermId||'',startDate:newStart,endDate:previousEnd,newEndDate:draft.classManagerEndDate,reason});
+          await staffApi('/api/school-admin/class-management-update','PATCH',{assignmentId:currentManager.Management_Assignment_ID,staffId:selected.Staff_ID,classId:draft.classManagerClassId,academicYearId:draft.classManagerAcademicYearId,termId:draft.classManagerTermId||'',startDate:newStart,endDate:draft.classManagerEndDate});
         }else if(currentManager){
           const today=dateToday();const endDate=today<currentManager.Start_Date?currentManager.Start_Date:today;
           await staffApi('/api/school-admin/class-management-end','PATCH',{assignmentId:currentManager.Management_Assignment_ID,endDate,reason});
@@ -171,11 +171,11 @@ export default function StaffManagementPanel(){
       const sameGroup=currentGroup?activeSelections.filter(x=>x.Academic_Year_ID===currentGroup.Academic_Year_ID&&String(x.Term_ID||'')===String(currentGroup.Term_ID||'')&&x.Start_Date===currentGroup.Start_Date&&x.End_Date===currentGroup.End_Date):[];
       const oldIds=sameGroup.map(x=>x.Class_ID).sort();const newIds=[...(draft.teachingClassIds||[])].sort();
       const teachingChanged=!currentGroup?newIds.length>0:(currentGroup.Academic_Year_ID!==draft.teachingAcademicYearId||String(currentGroup.Term_ID||'')!==String(draft.teachingTermId||'')||currentGroup.Start_Date!==draft.teachingStartDate||currentGroup.End_Date!==draft.teachingEndDate||JSON.stringify(oldIds)!==JSON.stringify(newIds));
-      if(teachingChanged)await staffApi('/api/school-admin/staff-teaching-classes','PATCH',{staffId:selected.Staff_ID,teachingClasses:{classIds:newIds,academicYearId:draft.teachingAcademicYearId,termId:draft.teachingTermId||'',startDate:draft.teachingStartDate,endDate:draft.teachingEndDate}});
+      if(teachingChanged)await staffApi('/api/school-admin/staff-teaching-classes','PATCH',{staffId:selected.Staff_ID,teachingClasses:{classIds:newIds,selectionIds:sameGroup.map(x=>x.Selection_ID),academicYearId:draft.teachingAcademicYearId,termId:draft.teachingTermId||'',startDate:draft.teachingStartDate,endDate:draft.teachingEndDate}});
       const refreshed=await load(false);const fresh=refreshed?.staff?.find((x:StaffRecord)=>x.Staff_ID===selected.Staff_ID);
       if(!fresh)throw new Error('Responsibility changes were saved, but the staff record could not be verified.');
       setSelected(fresh);setFeedback({kind:'success',scope:'responsibilities',message:'Class-management and preliminary teaching-class responsibilities saved and refreshed.'});
-      openProfile(fresh);
+      setDraft(current=>({...current}));
     }catch(error){setFeedback({kind:'error',scope:'responsibilities',message:error instanceof Error?error.message:'Responsibility changes could not be saved.'});}
     finally{setSaving(false);}
   }
