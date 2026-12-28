@@ -61,6 +61,7 @@ function doGet() {
       'getSchoolStaffWorkspace',
       'createSchoolStaff',
       'updateSchoolStaff',
+      'updateSchoolStaffTeachingSelections',
       'updateSchoolStaffStatus',
       'createSchoolStaffAssignments',
       'endSchoolStaffAssignment',
@@ -217,6 +218,9 @@ function doPost(event) {
           break;
         case 'updateSchoolStaff':
           data = updateSchoolStaff_(params);
+          break;
+        case 'updateSchoolStaffTeachingSelections':
+          data = updateSchoolStaffTeachingSelections_(params);
           break;
         case 'updateSchoolStaffStatus':
           data = updateSchoolStaffStatus_(params);
