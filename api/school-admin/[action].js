@@ -163,6 +163,7 @@ module.exports = async function schoolAdminAction(req,res){
       staff: { method: 'GET', scriptAction: 'getSchoolStaffWorkspace', params: () => ({}) },
       'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {} }) },
       'staff-profile': { method: 'PATCH', scriptAction: 'updateSchoolStaff', params: (body) => ({ staffId: body.staffId, staff: body.staff || {} }) },
+      'staff-teaching-classes': { method: 'PATCH', scriptAction: 'updateSchoolStaffTeachingSelections', params: (body) => ({ staffId: body.staffId, teachingClasses: body.teachingClasses || {} }) },
       'staff-status': { method: 'PATCH', scriptAction: 'updateSchoolStaffStatus', params: (body) => ({ staffId: body.staffId, status: body.status, effectiveDate: body.effectiveDate, reason: body.reason }) },
       'class-management-assign': { method: 'POST', scriptAction: 'createSchoolClassManagementAssignment', params: (body) => ({ staffId: body.staffId, classId: body.classId, academicYearId: body.academicYearId, termId: body.termId || '', startDate: body.startDate, endDate: body.endDate }) },
       'class-management-replace': { method: 'PATCH', scriptAction: 'replaceSchoolClassManagementAssignment', params: (body) => ({ assignmentId: body.assignmentId, staffId: body.staffId, classId: body.classId, academicYearId: body.academicYearId, termId: body.termId || '', startDate: body.startDate, assignmentEndDate: body.newEndDate, endDate: body.endDate, reason: body.reason }) },
