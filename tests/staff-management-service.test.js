@@ -610,6 +610,16 @@ test('Staff Register class lists use active classes, academic periods and effect
 });
 
 
+test('future class-management assignments are displayable before their start date but not after their end date',()=>{
+  const assignment={Class_ID:'C1',Academic_Year_ID:'AY1',Term_ID:'T1',Start_Date:'2027-01-05',End_Date:'2027-04-09',Assignment_Status:'ACTIVE'};
+  const classMap={C1:{Class_Status:'ACTIVE'}};
+  const yearMap={AY1:{Academic_Year_Status:'ACTIVE',Start_Date:'2026-09-08',End_Date:'2027-08-07'}};
+  const termMap={T1:{Term_Status:'ACTIVE',Academic_Year_ID:'AY1',Start_Date:'2027-01-05',End_Date:'2027-04-09'}};
+  assert.equal(context.staffClassManagementAssignmentIsDisplayable_(assignment,classMap,yearMap,termMap,'2026-12-28'),true);
+  assert.equal(context.staffClassManagementAssignmentIsDisplayable_(assignment,classMap,yearMap,termMap,'2027-04-10'),false);
+  assert.equal(context.staffClassManagementAssignmentIsDisplayable_(assignment,{C1:{Class_Status:'INACTIVE'}},yearMap,termMap,'2026-12-28'),false);
+});
+
 test('future class-management responsibilities remain visible as scheduled before their start date',()=>{
   assert.match(source,/function staffClassManagementAssignmentIsDisplayable_/);
   assert.match(source,/return \(!end \|\| end >= currentDate\);/);
