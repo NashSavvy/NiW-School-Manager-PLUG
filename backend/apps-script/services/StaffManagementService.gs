@@ -310,12 +310,18 @@ function updateSchoolStaffTeachingSelections_(params) {
     if (String(staff.Staff_Category).toUpperCase() !== 'TEACHING') throw apiError_('STAFF_NOT_ASSIGNABLE', 'Only teaching staff can have preliminary teaching classes.');
     var sheet = context.spreadsheet.getSheetByName('Staff_Teaching_Class_Selections');
     var headers = staffHeaders_(sheet), values = sheet.getDataRange().getValues();
-    var staffIndex = headers.indexOf('Staff_ID'), schoolIndex = headers.indexOf('School_ID'), statusIndex = headers.indexOf('Selection_Status');
+    var staffIndex = headers.indexOf('Staff_ID'), schoolIndex = headers.indexOf('School_ID'), statusIndex = headers.indexOf('Selection_Status'), selectionIndex = headers.indexOf('Selection_ID');
     if (staffIndex < 0 || schoolIndex < 0 || statusIndex < 0) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH', 'The preliminary teaching class worksheet has an incompatible structure.');
     var snapshots = [], now = new Date().toISOString();
+    var requestedIds = Array.isArray(input.selectionIds) ? input.selectionIds.map(String) : [];
+    var foundIds = [];
     for (var i = 1; i < values.length; i++) {
-      if (String(values[i][schoolIndex] || '') === String(context.schoolId) && String(values[i][staffIndex] || '') === staffId && String(values[i][statusIndex] || 'ACTIVE').toUpperCase() === 'ACTIVE') snapshots.push({rowNumber:i+1,values:values[i].slice()});
+      var rowId = String(values[i][selectionIndex] || '');
+      if (String(values[i][schoolIndex] || '') === String(context.schoolId) && String(values[i][staffIndex] || '') === staffId && String(values[i][statusIndex] || 'ACTIVE').toUpperCase() === 'ACTIVE' && requestedIds.indexOf(rowId) >= 0) {
+        snapshots.push({rowNumber:i+1,values:values[i].slice()}); foundIds.push(rowId);
+      }
     }
+    if (foundIds.length !== requestedIds.length) throw apiError_('TEACHING_SELECTION_NOT_FOUND', 'One or more preliminary teaching class records are no longer active. Refresh the staff profile and try again.');
     var created = [];
     try {
       snapshots.forEach(function (snapshot) {
