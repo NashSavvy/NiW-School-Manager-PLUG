@@ -285,9 +285,7 @@ function submitSchoolStaffAttendance_(params) {
     var sh = submissions;
     var shHeaders = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0]
       .map(function (value) { return String(value || '').trim(); });
-    sh.appendRow(shHeaders.map(function (header) {
-      return Object.prototype.hasOwnProperty.call(record, header) ? record[header] : '';
-    }));
+
 
     var itemHeaders = items.getRange(1, 1, 1, items.getLastColumn()).getDisplayValues()[0]
       .map(function (value) { return String(value || '').trim(); });
@@ -331,6 +329,12 @@ function submitSchoolStaffAttendance_(params) {
         return Object.prototype.hasOwnProperty.call(auditRecord, header) ? auditRecord[header] : '';
       }));
     }
+
+    // Commit marker is written last: incomplete item/audit writes never appear
+    // as a valid PENDING submission in the staff register.
+    sh.appendRow(shHeaders.map(function (header) {
+      return Object.prototype.hasOwnProperty.call(record, header) ? record[header] : '';
+    }));
 
     return {
       submissionId: submissionId,
