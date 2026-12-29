@@ -1939,3 +1939,31 @@
 @media(max-width:1100px){.attendance-view-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:720px){.attendance-manager-explainer{grid-template-columns:1fr}}
 @media(max-width:600px){.attendance-view-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.attendance-manager-toolbar{align-items:stretch;flex-direction:column}}
+
+
+/* Functional Class Manager delegation workspace */
+.class-manager-control{display:grid;gap:14px}
+.class-manager-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.class-manager-summary article{display:grid;gap:5px;padding:12px;border:1px solid #e8ede6;border-radius:8px;background:#fbfcfa}
+.class-manager-summary span{color:#829084;font-size:8px;font-weight:650}
+.class-manager-summary strong{color:#26382b;font-size:19px;font-weight:750}
+.class-manager-status{display:inline-flex;padding:4px 7px;border-radius:20px;background:#eef1ed;color:#58665a;font-size:8px;font-weight:750;letter-spacing:.02em;white-space:nowrap}
+.class-manager-status--active{background:#eaf4e7;color:#3e713c}
+.class-manager-status--scheduled{background:#f3f0e5;color:#8a7138}
+.class-manager-status--suspended{background:#f9ece7;color:#9b543c}
+.class-manager-status--expired,.class-manager-status--ended{background:#f0f1ef;color:#7c847d}
+.class-manager-actions{display:flex;flex-wrap:wrap;gap:5px}
+.class-manager-actions .button{font-size:8px;min-height:26px;padding:4px 8px}
+.class-manager-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;padding:15px;border:1px solid #dfe8dc;border-radius:9px;background:#fbfcfa}
+.class-manager-form>.school-panel-heading,.class-manager-form-note,.class-manager-form-actions{grid-column:1/-1}
+.class-manager-form>.school-panel-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.class-manager-form h3{margin:0;color:#293b2d;font-size:13px}
+.class-manager-form>.school-panel-heading p{margin:4px 0 0;color:#849084;font-size:8px;line-height:1.5}
+.class-manager-form label{display:grid;gap:5px;color:#59695c;font-size:9px;font-weight:650}
+.class-manager-form input,.class-manager-form select{width:100%;min-height:34px;padding:7px 9px;border:1px solid #dce4d9;border-radius:6px;background:#fff;color:#344337;font:inherit;font-size:10px}
+.class-manager-form-note{padding:9px 11px;border-radius:6px;background:#f3f6f0;color:#68766a;font-size:9px;line-height:1.5}
+.class-manager-form-actions{display:flex;justify-content:flex-end}
+.attendance-feedback{padding:9px 11px;border-radius:6px;font-size:9px;line-height:1.5}
+.attendance-feedback--error{border:1px solid #efd5ce;background:#fff7f4;color:#99503d}
+.attendance-feedback--success{border:1px solid #dcebd7;background:#f5faf2;color:#4c7546}
+@media(max-width:640px){.class-manager-summary{grid-template-columns:1fr}.class-manager-form{grid-template-columns:1fr}.class-manager-form>.school-panel-heading,.class-manager-form-note,.class-manager-form-actions{grid-column:1}}
