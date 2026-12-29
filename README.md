@@ -83,6 +83,8 @@ Apps Script is deployed separately from Vercel. Configure its central spreadshee
 13. One school must never discover or access another school's application, identity or records.
 14. NiW Super Administrators can approve/reject; Operations Administrators can only access assigned applications and request clarification.
 15. Firebase identity remains separate from Google Sheets application data.
+16. The School Login experience is planned to route Director, Administrator and Staff users to their respective workspaces after server-side authentication and authorization. Selecting a role is not itself authorization.
+17. Daily class attendance, Student Basic Assessment and permitted report-card entries are staff-facing operational tasks; school administrators supervise and manage delegation, while the Director has a separate oversight and reporting workspace.
 
 ## Current implementation boundaries
 
@@ -91,9 +93,9 @@ Apps Script is deployed separately from Vercel. Configure its central spreadshee
 - Primary school administrator invitation and school portal authentication are not yet implemented.
 - School directory, account suspension and role management screens are planned future central modules.
 - GhanaPostGPS resolver endpoints must be configured with a verified provider before automatic resolution works.
+- Director/Administrator/Staff school-login routing and the full staff operational portal are documented requirements, not claims of completed functionality.
 
 Planet Academy remains operationally separate and has not been modified.
-
 
 ## Approved school workbook and attendance model
 
@@ -102,3 +104,5 @@ Each approved school receives one private Google Drive folder and one independen
 The `School_Attendance_Days` tab is the authoritative register of countable instructional days for each school, academic year and term. Terminal reports display the learner's **Number Attended / Total School Attendance Days**, using the permanent Learner ID. Present and Late count as attended; multiple sessions count once per date; missing attendance entries are flagged as unrecorded, not silently treated as absences. See [docs/attendance-register.md](docs/attendance-register.md).
 
 See [docs/phase-a-b.md](docs/phase-a-b.md) for workbook foundation, provisioning steps, required Apps Script properties and retry behavior.
+
+For the planned school role-selection, Director oversight and Staff operational workflows, see [docs/staff-portal-and-role-routing.md](docs/staff-portal-and-role-routing.md).
