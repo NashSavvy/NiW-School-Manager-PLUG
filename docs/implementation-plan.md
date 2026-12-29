@@ -101,3 +101,43 @@
 - Complete the first administrator Firebase activation and email dispatch integration.
 - Add end-to-end Google Drive/Sheets integration tests and quota/recovery tests.
 - Complete broader school-user authentication, academic/financial operations and tenant-isolation tests.
+
+
+## Staff portal and school role routing — approved planned requirements
+
+See [staff-portal-and-role-routing.md](staff-portal-and-role-routing.md) for the complete product note. The following boundaries are binding during implementation:
+
+### School Login role selection
+- Clicking School Login opens a role-selection step for Director, Administrator or Staff.
+- The user selects one role and clicks **Continue to Sign in** to reach the appropriate sign-in route/workspace.
+- The selection is routing intent only. Server-side authentication must independently verify identity, school membership, role, account status and permissions. Never authorize from a client checkbox or selected role.
+- Keep school/workspace resolution server-side and enforce tenant isolation.
+
+### Staff operational workspace
+- Staff-facing tasks include daily learner attendance marking by the authorised Class Manager, Student Basic Assessment, and permitted academic report-card entries.
+- Surface only tasks within the authenticated staff member's active role, class/subject assignments, school and effective academic period.
+- Reuse the existing authoritative `Class_Management_Assignments` ledger for Class Manager delegation; do not create a duplicate source of truth.
+- Keep Class Manager responsibility distinct from subject-teaching assignments. A person may hold both, but permissions remain explicit and separately scoped.
+- Enforce all assignment, school, class, subject, academic-year/term, effective-date and status checks in backend services.
+- Future assignments do not grant early access. Suspension, ending, withdrawal or expiry revokes access. Reassignment preserves prior records and audit history.
+- Staff ID is a permanent identifier, not a credential. Teaching assignment does not grant finance or general administration permissions.
+
+### School Administrator workspace
+- Administrators configure and supervise school operations, manage staff and academic structures, delegate Class Manager responsibility, monitor attendance completion, review exceptions and take explicitly permitted decisions.
+- For attendance, the Class Manager marks the daily learner register in the Staff interface; the Administrator controls delegation and performs oversight/review, not routine register marking.
+
+### Director oversight workspace
+- Director is the overall school leader with a separate management/oversight workspace.
+- Provide school-wide monitoring, performance/activity dashboards, exception indicators and authorised report exports for decision making.
+- Keep controls deliberately limited and explicitly permissioned; this is not a duplicate unrestricted Administrator workspace.
+- Define the Director control catalogue, report catalogue, data visibility and export permissions before implementation. Audit sensitive views, decisions and exports.
+
+### Sequenced delivery
+1. Complete the current Attendance Management interface review and Class Manager delegation authority layer.
+2. Inspect and verify the existing identity, Staff ID, Class Manager assignment, teaching-assignment, audit and authorization services.
+3. Implement Staff-facing attendance, Student Basic Assessment and report-card entry workflows with backend scope enforcement.
+4. Implement and test School Login role selection and server-verified routing.
+5. Define and implement the Director oversight dashboard, limited controls and permissioned exports.
+6. Run cross-role, cross-school, assignment-effective-date, suspension/revocation, reassignment-history, report and export authorization tests.
+
+These are planned requirements, not a statement that the interfaces or services are already implemented. Keep work in TEST/Preview; no Production deployment, merge or live-data mutation without explicit approval.
