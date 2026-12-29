@@ -147,7 +147,7 @@ function startSchoolStaffInvitation_(params) {
       sheet.getRange(sheet.getLastRow(),14).setValue(String(mailError&&mailError.code||'EMAIL_DELIVERY_FAILED').substring(0,100));
       throw apiError_('STAFF_INVITATION_EMAIL_FAILED','The invitation could not be delivered. The account remains inactive and can be safely retried.');
     }
-    writeAcademicAudit_(context,'STAFF_ACCOUNT_INVITATION_SENT','STAFF','STAFF',staffId,'Sent staff account activation invitation for '+email+' with role '+roleId+'.');\n    return {invitationId:invitationId,staffId:staffId,recipient:email,status:'SENT',expiresAt:expires};
+    try { writeAcademicAudit_(context,'STAFF_ACCOUNT_INVITATION_SENT','STAFF','STAFF',staffId,'Sent staff account activation invitation for '+email+' with role '+roleId+'.'); } catch (auditError) { Logger.log('STAFF_INVITATION_AUDIT_WRITE_FAILED'); }\n    return {invitationId:invitationId,staffId:staffId,recipient:email,status:'SENT',expiresAt:expires};
   } finally { lock.releaseLock(); }
 }
 
@@ -208,7 +208,7 @@ function completeSchoolStaffInvitation_(params) {
       roles.getRange(roleRow,rh.indexOf('Assignment_Status')+1).setValue('PENDING_ACTIVATION');
       throw error;
     }
-    writeAcademicAudit_({spreadsheet:context.spreadsheet,schoolId:String(invite.School_ID),membership:{userId:String(invite.User_ID)}},'STAFF_ACCOUNT_ACTIVATED','STAFF','STAFF',String(invite.Staff_ID),'Staff account activation completed for '+String(invite.Email_Address)+'.');\n    return {activated:true,schoolId:String(invite.School_ID),staffId:String(invite.Staff_ID),userId:String(invite.User_ID)};
+    try { writeAcademicAudit_({spreadsheet:context.spreadsheet,schoolId:String(invite.School_ID),membership:{userId:String(invite.User_ID)}},'STAFF_ACCOUNT_ACTIVATED','STAFF','STAFF',String(invite.Staff_ID),'Staff account activation completed for '+String(invite.Email_Address)+'.'); } catch (auditError) { Logger.log('STAFF_ACTIVATION_AUDIT_WRITE_FAILED'); }\n    return {activated:true,schoolId:String(invite.School_ID),staffId:String(invite.Staff_ID),userId:String(invite.User_ID)};
   } finally { lock.releaseLock(); }
 }
 
