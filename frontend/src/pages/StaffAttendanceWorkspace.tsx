@@ -15,7 +15,7 @@ type RegisterLearner = { learnerId: string; admissionNumber: string; fullName: s
 type RegisterData = {
   assignmentId: string; classId: string; className: string;
   academicYearName: string; termName: string; attendanceDate: string;
-  session: string; existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number } | null; learners: RegisterLearner[];
+  session: string; attendanceReady?: boolean; attendanceBlockReason?: string; existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number } | null; learners: RegisterLearner[];
 };
 type Mark = '' | 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
 type SubmitResult = {
@@ -152,7 +152,8 @@ export default function StaffAttendanceWorkspace() {
                     <tbody>{register.learners.map((learner,index)=><tr key={learner.learnerId}><td><span className="staff-daily-row-number">{index+1}</span>{learner.fullName}</td><td>{learner.admissionNumber||'—'}</td><td><select aria-label={'Attendance status for '+learner.fullName} value={marks[learner.learnerId]||''} onChange={event=>setMark(learner.learnerId,event.target.value as Mark)}><option value="">Not recorded</option><option value="PRESENT">Present</option><option value="LATE">Late</option><option value="ABSENT">Absent</option><option value="EXCUSED">Excused</option></select></td><td><input aria-label={'Optional note for '+learner.fullName} maxLength={500} value={reasons[learner.learnerId]||''} onChange={event=>setReason(learner.learnerId,event.target.value)} placeholder="Optional note"/></td></tr>)}</tbody>
                   </table></div>:
                   <div className="staff-daily-empty"><h2>No active learners found</h2><p>There are no active learner records currently assigned to this class.</p></div>}
-                 <div className="staff-daily-submit-row"><div><strong>{markedCount} marked</strong><span>{unrecordedCount} unrecorded</span></div><button className="button button--primary" type="button" onClick={submitAttendance} disabled={!markedCount||submitBusy||!register.learners.length}>{submitBusy?'Submitting…':'Submit attendance'}</button></div>
+                 {!register.attendanceReady?<div className="form-notice form-notice--error staff-daily-calendar-notice" role="status"><strong>Attendance submission is paused</strong><p>{register.attendanceBlockReason||'The active academic term could not be verified. Contact the school administrator before submitting attendance.'}</p></div>:null}
+                 <div className="staff-daily-submit-row"><div><strong>{markedCount} marked</strong><span>{unrecordedCount} unrecorded</span></div><button className="button button--primary" type="button" onClick={submitAttendance} disabled={!register.attendanceReady||!markedCount||submitBusy||!register.learners.length} aria-busy={submitBusy}>{submitBusy?<><span className="staff-workspace-button-spinner" aria-hidden="true"/>Submitting…</>:'Submit attendance'}</button></div>
                 </>}
              </>:null}
           </>}
