@@ -1981,3 +1981,12 @@
 @keyframes staff-invitation-spin{to{transform:rotate(360deg)}}
 @keyframes staff-invitation-pulse{0%,100%{box-shadow:0 0 0 0 rgba(35,131,77,0)}50%{box-shadow:0 0 0 5px rgba(35,131,77,.12)}}
 @media(prefers-reduced-motion:reduce){.staff-invitation-spinner,.staff-invitation-button.is-sending{animation:none}}
+
+
+/* Compact Class Manager assignment register typography */
+.class-manager-control .attendance-table th,
+.class-manager-control .attendance-table td{font-size:10px}
+.class-manager-control .attendance-table th{padding:9px 10px}
+.class-manager-control .attendance-table td{padding:9px 10px;line-height:1.4}
+.class-manager-control .attendance-table .class-manager-status{font-size:10px}
+.class-manager-control .attendance-table .class-manager-actions .button{font-size:10px}
