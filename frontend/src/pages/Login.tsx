@@ -34,6 +34,7 @@ export default function Login() {
           <button className="button button--primary button--full" type="submit" disabled={busy}>{busy?'Signing in…':'Sign in to school workspace'}</button>
         </form>
         <p className="entry-intro">School access is verified against your active school membership. Contact NiW if your invitation has expired or your School Code is unavailable.</p>
+        <p className="entry-intro">Are you a staff member? <a href="/staff/login">Sign in to the staff portal</a>.</p>
       </section>
       <footer className="entry-footer">NiW School Manager PLUG · Your school, your private workspace</footer>
     </main>
