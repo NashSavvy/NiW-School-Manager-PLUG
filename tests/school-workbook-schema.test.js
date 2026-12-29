@@ -4,7 +4,7 @@ const fs=require('node:fs'); const path=require('node:path'); const vm=require('
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
 test('school workbook schema contains the approved 54 tabs',()=>{
-  assert.equal(contract.version,'1.5.0'); assert.equal(contract.tabCount,54); assert.equal(Object.keys(contract.tabs).length,54);
+  assert.equal(contract.version,'1.6.0'); assert.equal(contract.tabCount,54); assert.equal(Object.keys(contract.tabs).length,54);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
   assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
   assert.ok(contract.tabs.School_Profile.headers.includes('Headteacher_Position'));
@@ -325,15 +325,16 @@ test('workspace navigation places Academics before Staff and Staff no longer own
   assert.match(staff,/Teaching allocation history/);
 });
 
-test('schema 1.4.6 appends class-management audit and scheduled-end fields without reordering legacy data',()=>{
+test('schema 1.6.0 appends Class Manager lifecycle audit fields without reordering legacy data',()=>{
   const schemaSource=fs.readFileSync(path.join(root,'backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   const context=vm.createContext({apiError_:(code,message)=>Object.assign(new Error(message),{code})});
   new vm.Script(schemaSource).runInContext(context);
-  const existing=contract.tabs.Class_Management_Assignments.headers.filter(field=>!['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date'].includes(field));
+  const appendedFields=['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date','Suspension_Reason','Suspended_By','Suspended_At','Resumed_By','Resumed_At'];
+  const existing=contract.tabs.Class_Management_Assignments.headers.filter(field=>!appendedFields.includes(field));
   let appended=[];
   const sheet={getLastColumn:()=>existing.length,getRange:()=>({getDisplayValues:()=>[existing],setValues:rows=>{appended=rows[0];}}),setFrozenRows:()=>{}};
   context.ensureWorkbookHeaderRow_(sheet,contract.tabs.Class_Management_Assignments.headers);
-  assert.deepEqual(appended,['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date']);
+  assert.deepEqual(appended,appendedFields);
   assert.deepEqual(existing,contract.tabs.Class_Management_Assignments.headers.slice(0,existing.length));
 });
 
