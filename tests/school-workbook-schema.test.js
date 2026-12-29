@@ -3,8 +3,8 @@ const test=require('node:test'); const assert=require('node:assert/strict');
 const fs=require('node:fs'); const path=require('node:path'); const vm=require('node:vm');
 const root=path.join(__dirname,'..');
 const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school-workbook.contract.json'),'utf8'));
-test('school workbook schema contains the approved 54 tabs',()=>{
-  assert.equal(contract.version,'1.6.0'); assert.equal(contract.tabCount,54); assert.equal(Object.keys(contract.tabs).length,54);
+test('school workbook schema contains the approved 56 tabs',()=>{
+  assert.equal(contract.version,'1.7.0'); assert.equal(contract.tabCount,56); assert.equal(Object.keys(contract.tabs).length,56);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
   assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
   assert.ok(contract.tabs.School_Profile.headers.includes('Headteacher_Position'));
@@ -105,7 +105,7 @@ test('current workbook schema fast path skips migration; stale version migrates 
   });
   new vm.Script(schemaSource).runInContext(context);
   const headers=['School_ID','Schema_Version'];
-  let version='1.6.0';
+  let version='1.7.0';
   const profile={
     getLastRow:()=>2,getLastColumn:()=>headers.length,
     getRange:(row)=>({getDisplayValues:()=>[headers],getValues:()=>[['SCH-TEST',version]]})
