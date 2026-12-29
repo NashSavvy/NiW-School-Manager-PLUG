@@ -1,84 +1,64 @@
-# TEST Apps Script Update and Verification
+# TEST Apps Script Update — Daily Learner Attendance
 
-**Purpose:** Deploy the School Management backend changes to the existing NiW TEST Apps Script Web App so the matching Vercel Preview can exercise them.
+**Purpose:** Update the existing NiW TEST Apps Script Web App so the matching Vercel Preview can load a class learner register and accept staff attendance submissions.
 
 **Scope:** TEST only. Do not update or deploy the Production Apps Script project.
 
-## 1. Files to replace or add
+## 1. Exact source files
 
-Copy the **complete file contents** from the feature branch. Do not copy selected functions or merge fragments manually.
+Use the complete source files from the active branch:
 
-| Apps Script file | Action | GitHub source |
+| Apps Script file | Action | Source |
 |---|---|---|
-| backend/apps-script/Code.gs | Replace entire file | [Code.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/feature/school-management-workspace/backend/apps-script/Code.gs) |
-| backend/apps-script/config/SchoolWorkbookSchema.gs | Replace entire file | [SchoolWorkbookSchema.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/feature/school-management-workspace/backend/apps-script/config/SchoolWorkbookSchema.gs) |
-| backend/apps-script/services/SchoolManagementService.gs | Add as a new Apps Script file | [SchoolManagementService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/feature/school-management-workspace/backend/apps-script/services/SchoolManagementService.gs) |
-| backend/apps-script/services/SchoolWorkspaceProvisioningService.gs | Replace entire file | [SchoolWorkspaceProvisioningService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/feature/school-management-workspace/backend/apps-script/services/SchoolWorkspaceProvisioningService.gs) |
-| backend/apps-script/services/StaffManagementService.gs | Replace entire file | [StaffManagementService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/feature/school-management-workspace/backend/apps-script/services/StaffManagementService.gs) |
+| `Code.gs` | Replace the complete file | [Code.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/Code.gs) |
+| `SchoolWorkbookSchema.gs` | Replace the complete file | [SchoolWorkbookSchema.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/config/SchoolWorkbookSchema.gs) |
+| `StaffAttendanceAccessService.gs` | Replace the complete file | [StaffAttendanceAccessService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/services/StaffAttendanceAccessService.gs) |
+| `StaffDailyAttendanceService.gs` | Add a new Apps Script file | [StaffDailyAttendanceService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/services/StaffDailyAttendanceService.gs) |
 
-Do not replace unrelated Apps Script files. In particular, AcademicSetupService and its existing academic data services are retained.
+Keep the existing `SchoolStaffInvitationService.gs` and all unrelated service files. Do not paste these files together into one file if the TEST project already has the corresponding separate files.
+
+**Bundle warning:** The repository's older `NIW_APPS_SCRIPT_COPY_PASTE_BUNDLE.txt` was generated from a different branch and does not contain the current staff attendance services. Do not use that old bundle for this update.
 
 ## 2. Before updating TEST
 
-1. Open the existing **TEST** Apps Script project, not Production.
-2. Confirm the current Web App deployment URL matches the URL already configured for the feature branch's Vercel Preview.
-3. Make a backup copy of the TEST school workbook and note the current TEST deployment version.
-4. Confirm the central registry and TEST Workspaces Drive folder are still accessible.
-5. Do not regenerate, replace or disclose any shared secret.
+1. Open the existing TEST Apps Script project, not Production.
+2. Confirm the existing Web App deployment URL is the one configured for this Vercel Preview.
+3. Back up the TEST project and TEST school workbook.
+4. Confirm the Central Registry and TEST Workspaces Drive folder are accessible.
+5. Do not change or regenerate Script Properties or shared secrets.
 
-## 3. Apply the update
+## 3. Apply the source update
 
-1. Replace the complete contents of the four existing files listed above.
-2. Create a new Apps Script file named SchoolManagementService and paste its complete contents.
-3. Save the project.
-4. If Apps Script requests authorisation for the existing Sheets/Drive operations, review and authorise the TEST project.
-5. Create a new version of the existing TEST Web App deployment and update that deployment to the new version. Keep the existing deployment URL and access settings. Do not create or update a Production deployment.
+1. Replace the complete contents of the three existing files listed above.
+2. Add a new file named `StaffDailyAttendanceService.gs` and paste its complete contents.
+3. Save the project and resolve any syntax errors before deployment.
+4. Create a new version of the existing TEST Web App deployment and update that deployment to the new version. Keep its deployment URL and access settings unchanged.
+5. Do not create or update a Production deployment.
 
-The School Management service performs an additive workbook-schema update to version 1.4.8. It adds School_Motto and Headteacher_Position where absent; it does not rebuild the workbook or duplicate Academic Year, Class or Staff records.
+The workbook schema advances additively to version **1.7.0**. It adds:
+- `Attendance_Submissions`
+- `Attendance_Submission_Items`
 
-## 4. Run diagnostics
+Existing `Attendance_Records` are not rewritten. Staff submissions are stored as **PENDING** in the new submission ledger and are not written into the official attendance ledger by this stage.
 
-From the Apps Script editor, run:
+## 4. TEST acceptance
 
-1. runNiWResourceDiagnostics
-2. runNiWSecurityDiagnostics
+Use a staff account with an effective Class Manager assignment.
 
-Expected result: PASS. The security diagnostics should confirm both existing shared secrets are present, valid and different. Do not regenerate either secret to resolve a failed check.
+- Staff can open only a class listed in their server-verified effective assignments.
+- The register shows active learners belonging to that class.
+- Attendance statuses are Present, Late, Absent and Excused.
+- A blank status remains unrecorded; it is never converted to Absent.
+- Submission requires at least one explicitly marked learner.
+- A submitted register is stored with PENDING status.
+- Duplicate submissions for the same school, class, date and session are rejected, including concurrent requests.
+- Reopening the register displays its existing submission status.
+- Unreviewed submissions do not enter `Attendance_Records`.
+- A staff member cannot submit attendance for another class or school by changing request parameters.
+- Staff POST requests require the staff CSRF token.
 
-Share the execution logs if either diagnostic does not pass. Redact any secret values; the diagnostic should report presence/validity without exposing them.
+## 5. Current workflow boundary
 
-## 5. TEST acceptance checklist
-
-After the Apps Script deployment and diagnostics pass, open the latest Preview for feature/school-management-workspace and verify:
-
-### School Management
-- Registration-derived identity, contact, address, district and Head of School details are pre-populated.
-- Headteacher position is transferred/backfilled from the approved application.
-- Motto and logo are available for the administrator to complete.
-- Permitted profile edits save and are audited.
-- School ID, School Code and approved school name remain protected from direct school-admin editing.
-- A valid PNG/JPEG/WebP logo up to 2 MB uploads and retrieves from that school's Crest folder.
-- Invalid file types, oversized files and files outside the school's Crest folder are rejected.
-
-### Academic ownership boundary
-- Existing Academic Years and Classes appear in School Management.
-- Existing records and IDs are reused; no duplicate years or classes are created.
-- Current Academic Period, Academic Terms, Subjects, Class Subject Offerings and General Class and Subjects Overview remain in Academic Management and continue to work.
-
-### Staff Archive
-- Suspended, On Leave, Former Staff and Inactive records appear in the correct archive containers.
-- Staff IDs and status history are retained.
-- The responsible administrator is resolved from that school's School_Users records where possible.
-- Former staff cannot be directly reactivated through an ordinary status change; rehire requires a dedicated history-preserving workflow.
-
-### Tenant isolation
-- Test with two separate TEST schools.
-- Confirm one school cannot read or update the other school's profile, logo, academic records or staff history.
-
-## 6. Important deployment boundary
-
-The Vercel Preview has a branch-specific TEST Apps Script URL configured. Updating the existing TEST Web App deployment to its new version preserves that URL, allowing the Preview to use the updated service.
-
-The Preview build and automated CI checks do not, by themselves, prove that Apps Script has been updated or that the live TEST workbook workflows pass. Do not treat this milestone as Production-ready until the checklist above is completed.
+This stage implements the staff daily register and pending submission ledger. Administrator review/approval, school-day calendar validation and publication into the official attendance ledger remain separate follow-on work. Do not use pending submissions in official reports.
 
 No Production deployment or PR merge is authorised by this guide.
