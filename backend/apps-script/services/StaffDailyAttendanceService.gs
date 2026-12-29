@@ -5,6 +5,15 @@
  * PENDING until a future administrator review action approves them. Therefore
  * this service never writes unreviewed data into the official attendance ledger.
  */
+function staffAttendanceDateText_(value) {
+  if (!value) return '';
+  if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
+    return Utilities.formatDate(value, 'UTC', 'yyyy-MM-dd');
+  }
+  var raw = String(value).trim();
+  return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw : '';
+}
+
 function getSchoolStaffAttendanceRegister_(params) {
   var scope = getSchoolStaffAttendanceContext_({
     firebaseUid: params.firebaseUid,
@@ -60,14 +69,7 @@ function getSchoolStaffAttendanceRegister_(params) {
       return item;
     });
   }
-  function dateText(value) {
-    if (!value) return '';
-    if (Object.prototype.toString.call(value) === '[object Date]' && !isNaN(value.getTime())) {
-      return Utilities.formatDate(value, 'UTC', 'yyyy-MM-dd');
-    }
-    var raw = String(value).trim();
-    return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
-  }
+  function dateText(value) { return staffAttendanceDateText_(value); }
 
   var history = rows(historySheet).filter(function (item) {
     return String(item.Class_ID) === assignment.classId &&
@@ -115,22 +117,27 @@ function getSchoolStaffAttendanceRegister_(params) {
     }
   }
 
-  var submitted = [];
+  var existingSubmission = null;
   var submissionSheet = ss.getSheetByName('Attendance_Submissions');
   if (submissionSheet && submissionSheet.getLastRow() > 1) {
     var submissionRows = submissionSheet.getDataRange().getValues();
     var submissionHeaders = submissionRows[0].map(function (value) { return String(value || '').trim(); });
-    submitted = submissionRows.slice(1).filter(function (row) {
-      return String(row[submissionHeaders.indexOf('School_ID')] || '') === String(params.schoolId) &&
-        String(row[submissionHeaders.indexOf('Class_ID')] || '') === assignment.classId &&
-        String(row[submissionHeaders.indexOf('Attendance_Date')] || '') === today &&
-        String(row[submissionHeaders.indexOf('Session')] || '') === 'FULL_DAY' &&
-        ['PENDING', 'APPROVED'].indexOf(String(row[submissionHeaders.indexOf('Submission_Status')] || '')) >= 0;
-    });
-  }
-  if (submitted.length) {
-    throw apiError_('ATTENDANCE_ALREADY_SUBMITTED',
-      'Attendance for this class has already been submitted for today.');
+    var submissionIndex = function (name) { return submissionHeaders.indexOf(name); };
+    var existingRow = submissionRows.slice(1).filter(function (row) {
+      return String(row[submissionIndex('School_ID')] || '') === String(params.schoolId) &&
+        String(row[submissionIndex('Class_ID')] || '') === assignment.classId &&
+        staffAttendanceDateText_(row[submissionIndex('Attendance_Date')]) === today &&
+        String(row[submissionIndex('Session')] || '') === 'FULL_DAY' &&
+        ['PENDING', 'APPROVED'].indexOf(String(row[submissionIndex('Submission_Status')] || '')) >= 0;
+    })[0];
+    if (existingRow) {
+      existingSubmission = {
+        submissionId: String(existingRow[submissionIndex('Submission_ID')] || ''),
+        submissionStatus: String(existingRow[submissionIndex('Submission_Status')] || ''),
+        recordedCount: Number(existingRow[submissionIndex('Recorded_Count')] || 0),
+        unrecordedCount: Number(existingRow[submissionIndex('Unrecorded_Count')] || 0)
+      };
+    }
   }
 
   return {
@@ -146,6 +153,7 @@ function getSchoolStaffAttendanceRegister_(params) {
     termName: termName,
     attendanceDate: today,
     session: 'FULL_DAY',
+    existingSubmission: existingSubmission,
     learners: learners
   };
 }
@@ -190,6 +198,14 @@ function submitSchoolStaffAttendance_(params) {
     schoolId: params.schoolId,
     assignmentId: assignmentId
   });
+  if (register.existingSubmission) {
+    throw apiError_('ATTENDANCE_ALREADY_SUBMITTED',
+      'Attendance for this class has already been submitted for today.');
+  }
+  if (!register.termId) {
+    throw apiError_('ATTENDANCE_TERM_NOT_FOUND',
+      'No active academic term covers today. Ask the school administrator to verify the academic calendar.');
+  }
   var allowed = {};
   register.learners.forEach(function (item) { allowed[item.learnerId] = true; });
   entries.forEach(function (entry) {
@@ -230,7 +246,7 @@ function submitSchoolStaffAttendance_(params) {
     var duplicate = all.slice(1).some(function (row) {
       return String(row[ix('School_ID')] || '') === String(params.schoolId) &&
         String(row[ix('Class_ID')] || '') === register.classId &&
-        String(row[ix('Attendance_Date')] || '') === register.attendanceDate &&
+        staffAttendanceDateText_(row[ix('Attendance_Date')]) === register.attendanceDate &&
         String(row[ix('Session')] || '') === register.session &&
         ['PENDING', 'APPROVED'].indexOf(String(row[ix('Submission_Status')] || '')) >= 0;
     });
