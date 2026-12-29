@@ -82,7 +82,7 @@ function startSchoolStaffInvitation_(params) {
     userId = 'USR-' + Utilities.getUuid().replace(/-/g,'').substring(0,20).toUpperCase();
   }
 
-  var role = findWorkbookRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId);
+  var role = findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId);
   if (role && String(role.Assignment_Status)==='ACTIVE') {
     throw apiError_('STAFF_ROLE_ALREADY_ACTIVE','The selected staff role is already active.');
   }
@@ -173,7 +173,7 @@ function completeSchoolStaffInvitation_(params) {
     if (!invite||String(invite.Status)!=='SENT'||new Date(String(invite.Expires_At)).getTime()<=Date.now()) {
       throw apiError_('STAFF_INVITATION_INVALID','This staff invitation is invalid, expired or already used.');
     }
-    var context=getSchoolAcademicContext_({schoolId:String(invite.School_ID)});
+    var context=getStaffInvitationWorkspace_(String(invite.School_ID));
     var staff=staffFindRow_(context.spreadsheet.getSheetByName('Staff'),'Staff_ID',String(invite.Staff_ID),String(invite.School_ID));
     if (!staff||String(staff.Staff_Status||'').toUpperCase()!=='ACTIVE'||
         staffEmail_(staff.Email_Address||staff.Email||'')!==String(invite.Email_Address).toLowerCase()) {
@@ -183,7 +183,7 @@ function completeSchoolStaffInvitation_(params) {
     var roles=context.spreadsheet.getSheetByName('User_Role_Assignments');
     var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users, rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
     var user=findWorkbookRecord_(users,uh,'User_ID',String(invite.User_ID));
-    var role=findWorkbookRoleAssignment_(roles,rh,String(invite.User_ID),String(invite.School_ID),String(invite.Role_ID));
+    var role=findStaffRoleAssignment_(roles,rh,String(invite.User_ID),String(invite.School_ID),String(invite.Role_ID));
     if (!user||String(user.School_ID)!==String(invite.School_ID)||
         String(user.Linked_Person_Type)!=='STAFF'||String(user.Linked_Person_ID)!==String(invite.Staff_ID)||
         String(user.Email_Address).toLowerCase()!==String(invite.Email_Address).toLowerCase()||
@@ -270,6 +270,39 @@ function findStaffInvitationByUser_(sheet,schoolId,userId) {
   for(var i=rows.length-1;i>=0;i--) if(String(rows[i][2])===schoolId&&String(rows[i][3])===userId) {
     var out={}; NIW_STAFF_INVITATION_HEADERS_.forEach(function(h,j){out[h]=rows[i][j];});
     out.__rowNumber=i+2; return out;
+  }
+  return null;
+}
+
+/** Opens a school workbook using the trusted central registry, without requiring
+ * an already-authenticated school administrator (needed for invite acceptance). */
+function getStaffInvitationWorkspace_(schoolId) {
+  var central=getCentralRegistryContext_().spreadsheet;
+  var directory=central.getSheetByName('School_Directory');
+  var registry=central.getSheetByName('Workspace_Registry');
+  var school=directory?findCentralRecord_(directory,'School_ID',schoolId):null;
+  var workspace=registry?findCentralRecord_(registry,'School_ID',schoolId):null;
+  if(!school||String(school.Account_Status)!=='ACTIVE'||!workspace||
+     String(workspace.Provisioning_Status)!=='SUCCEEDED'||!workspace.Workbook_ID||
+     String(workspace.Workbook_ID)!==String(school.Workbook_ID||'')) {
+    throw apiError_('STAFF_MEMBERSHIP_INVALID','The staff membership could not be verified.');
+  }
+  var spreadsheet=SpreadsheetApp.openById(String(workspace.Workbook_ID));
+  ensureSchoolWorkbookSchemaForRequest_(spreadsheet,schoolId);
+  return {schoolId:schoolId,spreadsheet:spreadsheet};
+}
+
+/** Exact role lookup; never uses the administrator-only role helper. */
+function findStaffRoleAssignment_(sheet,headers,userId,schoolId,roleId) {
+  if(!sheet||sheet.getLastRow()<2)return null;
+  var rows=sheet.getRange(2,1,sheet.getLastRow()-1,headers.length).getValues();
+  for(var i=0;i<rows.length;i++) {
+    if(String(rows[i][headers.indexOf('User_ID')])===userId &&
+       String(rows[i][headers.indexOf('School_ID')])===schoolId &&
+       String(rows[i][headers.indexOf('Role_ID')])===roleId) {
+      var out={};headers.forEach(function(h,j){out[h]=rows[i][j];});
+      out.__rowNumber=i+2;return out;
+    }
   }
   return null;
 }
