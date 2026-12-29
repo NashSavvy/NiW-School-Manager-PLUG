@@ -158,6 +158,17 @@ module.exports=async function schoolStaffAction(req,res) {
       const user=await verifyStaffSession(req);
       return res.status(200).json({ok:true,user});
     }
+    if(action==='attendance-context') {
+      if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({ok:false,message:'Method not allowed.'});}
+      const user=await verifyStaffSession(req);
+      const data=await callCentralAppsScript('getSchoolStaffAttendanceContext',{
+        firebaseUid:user.uid,schoolId:user.schoolId
+      },systemActor());
+      if(data.staffId!==user.staffId||data.schoolId!==user.schoolId) {
+        const e=new Error('Staff attendance scope could not be verified.');e.statusCode=403;throw e;
+      }
+      return res.status(200).json({ok:true,data});
+    }
     if(action==='logout') {
       if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
       assertStaffCsrf(req);clearStaffCookies(req,res);return res.status(200).json({ok:true});
