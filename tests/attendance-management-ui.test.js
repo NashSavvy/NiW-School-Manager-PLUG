@@ -24,8 +24,10 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
   assert.match(panel, /Excused/);
   assert.match(panel, /Administrator workspace — data connection pending/);
   assert.match(panel, /Teachers assigned as Class Managers complete the daily learner registers from their staff login/);
-  assert.match(panel, /Assign Class Manager/);
-  assert.match(panel, /reassign, suspend, end or withdraw/i);
+  const manager = read('frontend/src/components/ClassManagerControlPanel.tsx');
+  assert.match(manager, /Assign Class Manager/);
+  assert.match(manager, /Replace Class Manager/);
+  assert.match(manager, /End Class Manager responsibility/);
   assert.match(panel, /Attendance mode/);
   assert.match(panel, /Attendance threshold/);
   assert.match(panel, /Allow Late status/);
@@ -40,7 +42,7 @@ test('Class Manager delegation is functional in the administrator attendance wor
 
   assert.match(panel, /import ClassManagerControlPanel/);
   assert.match(panel, /activeView === 'managers' && <ClassManagerControlPanel \/>/);
-  assert.match(manager, /api\\/school-admin\\/staff/);
+  assert.ok(manager.includes("schoolApi('/api/school-admin/staff')"));
   assert.match(manager, /class-management-assign/);
   assert.match(manager, /class-management-replace/);
   assert.match(manager, /class-management-end/);
@@ -65,7 +67,7 @@ test('Learner attendance is explicitly designed for permanent-ID terminal report
   assert.match(panel, /permanent Learner ID/);
   assert.match(panel, /learner’s permanent Learner ID/);
   assert.match(panel, /Number Attended \/ Total School Attendance Days/);
-  assert.match(panel, /Missing attendance is reported as unrecorded, not absent/);
+  assert.match(panel, /missing learner entry is not silently converted into an absence/i);
 });
 
 test('Attendance UI reflects the approved attendance-summary domain and school-day calendar rules', () => {
