@@ -321,12 +321,15 @@ export default function StaffManagementPanel(){
             <label>Staff access role *
               <select value={invitationRole} onChange={event=>setInvitationRole(event.target.value)} required>
                 <option value="">Select least-privilege role</option>
-                <option value="ROLE-CLASS-TEACHER">Class Teacher</option>
-                <option value="ROLE-SUBJECT-TEACHER">Subject Teacher</option>
-                <option value="ROLE-FEE-COLLECTOR">Fee Collector / Bursar</option>
-                <option value="ROLE-ATTENDANCE-OFFICER">Attendance Officer</option>
-                <option value="ROLE-ADMISSIONS-REGISTRAR">Admissions / Registrar</option>
-                <option value="ROLE-AUDITOR-READONLY">Auditor / Read-only</option>
+                {selected.Staff_Category==='TEACHING'?<>
+                  <option value="ROLE-CLASS-TEACHER">Class Teacher</option>
+                  <option value="ROLE-SUBJECT-TEACHER">Subject Teacher</option>
+                </>:<>
+                  <option value="ROLE-FEE-COLLECTOR">Fee Collector / Bursar</option>
+                  <option value="ROLE-ATTENDANCE-OFFICER">Attendance Officer</option>
+                  <option value="ROLE-ADMISSIONS-REGISTRAR">Admissions / Registrar</option>
+                  <option value="ROLE-AUDITOR-READONLY">Auditor / Read-only</option>
+                </>}
               </select>
             </label>
             <div className="staff-form-actions"><button type="button" className="button button--primary" disabled={invitationBusy||saving||selected.Staff_Status!=='ACTIVE'||!selected.Email_Address||!invitationRole} onClick={()=>void inviteSelectedStaff()}>{invitationBusy?'Sending invitation…':'Send staff activation invitation'}</button></div>
