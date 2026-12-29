@@ -253,8 +253,12 @@ export default function SchoolStaffWorkspaceHome() {
 
             <div className="staff-workspace-next-step">
               <strong>Attendance workflow</strong>
-              <p>Your identity and Class Manager scope are connected. The daily learner register will be opened only for effective class assignments; future assignments remain visible but cannot be used early.</p>
-              <span>Next: daily learner register and submission workflow</span>
+              <p>Your identity and Class Manager scope are connected. Open the daily learner register for an effective class assignment. Future assignments remain visible but cannot be used early.</p>
+              {effectiveAssignments.length > 0 ? (
+                <a className="button button--primary" href="/staff/attendance">Open daily learner register</a>
+              ) : (
+                <span>No effective class assignment is available for attendance today.</span>
+              )}
             </div>
           </>
         ) : (
