@@ -95,14 +95,17 @@ async function callCentralAppsScript(action, params, actor) {
       'TEACHING_DRAFT_NOT_CONFIRMABLE', 'TEACHING_DRAFT_VERSION_CONFLICT',
       'TEACHING_DRAFT_REQUIRED', 'TEACHING_SELECTION_NOT_FOUND', 'SUBJECT_NOT_OFFERED'
     ];
+    const attendanceConflictCodes = ['ATTENDANCE_TERM_NOT_FOUND','ATTENDANCE_TERM_AMBIGUOUS','ATTENDANCE_ALREADY_SUBMITTED'];
+    const attendanceForbiddenCodes = ['ATTENDANCE_ASSIGNMENT_NOT_EFFECTIVE','ATTENDANCE_DATE_OUTSIDE_ASSIGNMENT','ATTENDANCE_LEARNER_OUT_OF_SCOPE'];
+    const attendanceInputCodes = ['ATTENDANCE_ENTRIES_REQUIRED','ATTENDANCE_DUPLICATE_LEARNER','INVALID_ATTENDANCE_STATUS','ATTENDANCE_REASON_TOO_LONG'];
     const unavailableCodes = [
       'STAFF_INVITATION_SCHEMA_MISMATCH', 'SCHOOL_ACCESS_SCHEMA_MISSING', 'WORKBOOK_SCHEMA_MISMATCH', 'REGISTRY_NOT_CONFIGURED', 'SCHOOL_WORKSPACE_UNAVAILABLE',
       'SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE', 'SCHOOL_WORKBOOK_SCHEMA_MISMATCH'
     ];
     error.statusCode = notFoundCodes.includes(errorCode) ? 404 :
-      forbiddenCodes.includes(errorCode) ? 403 :
-      invalidInputCodes.includes(errorCode) ? 400 :
-      conflictCodes.includes(errorCode) ? 409 :
+      forbiddenCodes.includes(errorCode) || attendanceForbiddenCodes.includes(errorCode) ? 403 :
+      invalidInputCodes.includes(errorCode) || attendanceInputCodes.includes(errorCode) ? 400 :
+      conflictCodes.includes(errorCode) || attendanceConflictCodes.includes(errorCode) ? 409 :
       errorCode === 'RATE_LIMITED' ? 429 :
       unavailableCodes.includes(errorCode) ? 503 :
       errorCode === 'ACTION_NOT_IMPLEMENTED' ? 501 : 502;
