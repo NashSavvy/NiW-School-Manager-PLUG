@@ -15,7 +15,7 @@ type RegisterLearner = { learnerId: string; admissionNumber: string; fullName: s
 type RegisterData = {
   assignmentId: string; classId: string; className: string;
   academicYearName: string; termName: string; attendanceDate: string;
-  session: string; learners: RegisterLearner[];
+  session: string; existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number } | null; learners: RegisterLearner[];
 };
 type Mark = '' | 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
 type SubmitResult = {
@@ -73,7 +73,17 @@ export default function StaffAttendanceWorkspace() {
     }).then(async response=>{
       const payload=await response.json().catch(()=>({}));
       if(!response.ok||payload.ok!==true||!payload.data)throw new Error(payload.message||'The daily learner register could not be loaded.');
-      if(active)setRegister(payload.data as RegisterData);
+      if(active){
+        const data=payload.data as RegisterData;
+        setRegister(data);
+        if(data.existingSubmission)setSubmitted({
+          submissionId:data.existingSubmission.submissionId,
+          submissionStatus:data.existingSubmission.submissionStatus,
+          learnerCount:data.learners.length,
+          recordedCount:data.existingSubmission.recordedCount,
+          unrecordedCount:data.existingSubmission.unrecordedCount
+        });
+      }
     }).catch(cause=>{
       if(active)setError(cause instanceof Error?cause.message:'Unable to load the learner register.');
     }).finally(()=>{if(active)setRegisterBusy(false);});
@@ -134,7 +144,7 @@ export default function StaffAttendanceWorkspace() {
              register?<>
               <div className="staff-daily-register-meta"><strong>{register.className}</strong><span>{register.academicYearName} · {register.termName}</span><span>{dateLabel(register.attendanceDate)}</span><span>{register.learners.length} learners</span></div>
               {submitted?
-                <div className="staff-daily-success" role="status"><h2>Attendance submitted successfully</h2><p>Submission reference: <strong>{submitted.submissionId}</strong></p><p>{submitted.recordedCount} marked · {submitted.unrecordedCount} unrecorded.</p><strong>Pending school review — these entries are not yet official attendance records.</strong></div>:
+                <div className="staff-daily-success" role="status"><h2>Attendance submitted successfully</h2><p>Submission reference: <strong>{submitted.submissionId}</strong></p><p>{submitted.recordedCount} marked · {submitted.unrecordedCount} unrecorded.</p><strong>{submitted.submissionStatus==='APPROVED'?'Approved attendance record.':'Pending school review — these entries are not yet official attendance records.'}</strong></div>:
                 <>
                  <p className="staff-daily-guidance">Select a status only for learners whose attendance you have verified. Leaving a learner blank keeps that learner unrecorded; the system will not mark them absent automatically.</p>
                  {register.learners.length?
