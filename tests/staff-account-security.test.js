@@ -65,7 +65,9 @@ test('staff session membership is checked against active linked staff record and
   assert.match(service,/staff\.Staff_Category/);
   assert.match(service,/function assertStaffAccessHeaders_/);
   assert.match(service,/function getStaffAccountRecord_/);
-  assert.match(service,/if \(!activeRoles\.length\)/);
+  assert.match(service,/staffCategory!=='TEACHING' && !activeRoles\.length/);
+  assert.match(service,/Teaching staff authenticate as staff identities/);
+  assert.match(service,/Class_Management_Assignments and Teacher_Assignments/);
   assert.match(service,/activeRoleDefinitions\[String\(row\[rh\.indexOf\('Role_ID'\)\]\)\]===true/);
   assert.match(service,/Scope_Type/);
 });
@@ -74,7 +76,20 @@ test('staff account activation is exposed separately from administrator sign-in'
   assert.match(panel,/api\/school-staff\/invite/);
   assert.match(panel,/Send staff activation invitation/);
   assert.match(panel,/selected\.Staff_Category==='TEACHING'/);
+  assert.match(panel,/Teaching staff receive one account invitation/);
+  assert.match(panel,/Class Teacher, Subject Teacher and Rotational Teacher responsibilities are assigned separately/);
+  assert.match(panel,/selected\.Staff_Category==='NON_TEACHING'\?\{roleId:invitationRole\}/);
   assert.match(app,/\/activate-staff-account/);
   assert.match(app,/\/staff\/login/);
   assert.match(app,/\/staff'\) return <SchoolStaffWorkspaceHome/);
+});
+
+
+test('teaching staff invitations activate identity without selecting a single teaching responsibility',()=>{
+  assert.match(service,/isTeachingStaff && roleId/);
+  assert.match(service,/var hasAccountRole = Boolean\(String\(invite\.Role_ID\|\|''\)\)/);
+  assert.match(service,/if \(role\) \{/);
+  assert.match(api,/if\(!staffId\|\|staffId\.length>100\)/);
+  assert.doesNotMatch(panel,/<option value="ROLE-CLASS-TEACHER">Class Teacher<\/option>/);
+  assert.doesNotMatch(panel,/<option value="ROLE-SUBJECT-TEACHER">Subject Teacher<\/option>/);
 });
