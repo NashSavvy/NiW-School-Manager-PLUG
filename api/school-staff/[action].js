@@ -121,7 +121,8 @@ module.exports=async function schoolStaffAction(req,res) {
         throw error;
       }
       try {
-        // Intentionally no niwSchoolAdmin claim or other custom privilege claim.
+        // Staff receives only a staff marker and school binding; never an admin claim.
+        await auth.setCustomUserClaims(created.uid,{niwStaff:true,niwSchoolId:String(invite.schoolId)});
         const result=await callCentralAppsScript('completeSchoolStaffInvitation',{tokenHash:hash,firebaseUid:created.uid},systemActor());
         return res.status(200).json({ok:true,data:{activated:true,staffId:result.staffId,schoolId:result.schoolId}});
       } catch(error) {
