@@ -1,0 +1,64 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+
+const root=path.join(__dirname,'..');
+const read=(name)=>fs.readFileSync(path.join(root,name),'utf8');
+const service=read('backend/apps-script/services/StaffDailyAttendanceService.gs');
+const access=read('backend/apps-script/services/StaffAttendanceAccessService.gs');
+const schema=read('backend/apps-script/config/SchoolWorkbookSchema.gs');
+const code=read('backend/apps-script/Code.gs');
+const api=read('api/school-staff/[action].js');
+const page=read('frontend/src/pages/StaffAttendanceWorkspace.tsx');
+
+test('daily register requires a currently effective server-resolved class manager assignment',()=>{
+  assert.match(service,/getSchoolStaffAttendanceContext_\(\{/);
+  assert.match(service,/effectiveClassAssignments\.filter/);
+  assert.match(service,/ATTENDANCE_ASSIGNMENT_NOT_EFFECTIVE/);
+  assert.match(service,/String\(item\.Learner_Status \|\| ''\)\.toUpperCase\(\) !== 'ACTIVE'/);
+  assert.match(access,/getSchoolStaffMembership_\(\{ firebaseUid: uid, schoolId: schoolId \}\)/);
+});
+
+test('attendance submission validates statuses, learner scope and duplicate class-date-session submissions',()=>{
+  assert.match(service,/\['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'\]/);
+  assert.match(service,/ATTENDANCE_LEARNER_OUT_OF_SCOPE/);
+  assert.match(service,/ATTENDANCE_ALREADY_SUBMITTED/);
+  assert.match(service,/LockService\.getScriptLock\(\)/);
+  assert.match(service,/Submission_Status: 'PENDING'/);
+  assert.match(service,/Attendance_Submission_Items/);
+});
+
+test('unmarked learners are counted as unrecorded and never automatically marked absent',()=>{
+  assert.match(service,/Unrecorded_Count: register\.learners\.length - entries\.length/);
+  assert.match(service,/Unrecorded_Attendance_Days/);
+  assert.doesNotMatch(service,/Attendance_Status:\s*'ABSENT'/);
+  assert.match(page,/Unmarked learners will remain unrecorded/);
+  assert.match(page,/value="">Not recorded/);
+});
+
+test('pending submissions are kept outside the official attendance ledger',()=>{
+  assert.match(schema,/"Attendance_Submissions"/);
+  assert.match(schema,/"Attendance_Submission_Items"/);
+  assert.match(schema,/NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1\.7\.0'/);
+  assert.doesNotMatch(service,/getSheetByName\('Attendance_Records'\)/);
+});
+
+test('staff API protects attendance submission with the staff CSRF check and revalidates session',()=>{
+  assert.match(api,/action==='attendance-register'/);
+  assert.match(api,/action==='attendance-submit'/);
+  assert.match(api,/assertStaffCsrf\(req\)/);
+  assert.match(api,/verifyStaffSession\(req\)/);
+  assert.match(code,/case 'getSchoolStaffAttendanceRegister'/);
+  assert.match(code,/case 'submitSchoolStaffAttendance'/);
+});
+
+test('register UI exposes only explicit attendance statuses and requires a deliberate submit',()=>{
+  assert.match(page,/PRESENT/);
+  assert.match(page,/LATE/);
+  assert.match(page,/ABSENT/);
+  assert.match(page,/EXCUSED/);
+  assert.match(page,/disabled=\{!markedCount/);
+  assert.match(page,/Pending school review/);
+});
