@@ -17,6 +17,10 @@ var NIW_STAFF_ALLOWED_ROLES_ = [
   'ROLE-CLASS-TEACHER','ROLE-SUBJECT-TEACHER','ROLE-FEE-COLLECTOR',
   'ROLE-ATTENDANCE-OFFICER','ROLE-ADMISSIONS-REGISTRAR','ROLE-AUDITOR-READONLY'
 ];
+var NIW_STAFF_NON_TEACHING_ROLES_ = [
+  'ROLE-FEE-COLLECTOR','ROLE-ATTENDANCE-OFFICER',
+  'ROLE-ADMISSIONS-REGISTRAR','ROLE-AUDITOR-READONLY'
+];
 
 function getSchoolStaffInvitationsSheet_() {
   var ss = getCentralRegistryContext_().spreadsheet;
@@ -67,7 +71,7 @@ function startSchoolStaffInvitation_(params) {
   var staffCategory = String(staff.Staff_Category||'').toUpperCase();
   var isTeachingStaff = staffCategory === 'TEACHING';
   if ((isTeachingStaff && roleId) ||
-      (!isTeachingStaff && NIW_STAFF_ALLOWED_ROLES_.indexOf(roleId) < 0)) {
+      (!isTeachingStaff && NIW_STAFF_NON_TEACHING_ROLES_.indexOf(roleId) < 0)) {
     throw apiError_('INVALID_STAFF_INVITATION',isTeachingStaff
       ? 'Teaching staff invitations activate the staff account only. Assign class and subject responsibilities separately.'
       : 'Select an approved non-teaching account role.');
@@ -114,6 +118,7 @@ function startSchoolStaffInvitation_(params) {
     // invitation races that could otherwise create duplicate School_Users rows.
     staff = getStaffAccountRecord_(context.spreadsheet,context.schoolId,staffId);
     if (!staff || String(staff.Staff_Status || '').toUpperCase() !== 'ACTIVE' ||
+        String(staff.Staff_Category||'').toUpperCase() !== staffCategory ||
         staffEmail_(staff.Email_Address || staff.Email || '') !== email) {
       throw apiError_('STAFF_NOT_INVITABLE','The staff record changed and is no longer eligible for invitation.');
     }
@@ -263,7 +268,9 @@ function completeSchoolStaffInvitation_(params) {
         String(user.Email_Address).toLowerCase()!==String(invite.Email_Address).toLowerCase()||
         String(user.Account_Status)!=='INVITED'||String(user.Invitation_Status)!=='PREPARED'||
         String(user.Firebase_UID||'')||
-        (hasAccountRole&&(!role||String(role.Assignment_Status)!=='PENDING_ACTIVATION'||
+        (hasAccountRole&&(String(staff.Staff_Category||'').toUpperCase()!=='NON_TEACHING'||
+          NIW_STAFF_NON_TEACHING_ROLES_.indexOf(String(invite.Role_ID))<0||
+          !role||String(role.Assignment_Status)!=='PENDING_ACTIVATION'||
           String(role.Scope_Type)!=='SCHOOL'||String(role.Scope_ID)!==String(invite.School_ID)||
           !roleDefinition||String(roleDefinition.School_ID)!==String(invite.School_ID)||String(roleDefinition.Role_Status)!=='ACTIVE'))||
         (!hasAccountRole&&String(staff.Staff_Category||'').toUpperCase()!=='TEACHING')) {
