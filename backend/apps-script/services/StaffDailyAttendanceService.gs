@@ -66,7 +66,7 @@ function getSchoolStaffAttendanceRegister_(params) {
       return Utilities.formatDate(value, 'UTC', 'yyyy-MM-dd');
     }
     var raw = String(value).trim();
-    return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw : '';
+    return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
   }
 
   var history = rows(historySheet).filter(function (item) {
