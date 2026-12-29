@@ -28,6 +28,10 @@ test('attendance submission validates statuses, learner scope and duplicate clas
   assert.match(service,/LockService\.getScriptLock\(\)/);
   assert.match(service,/Submission_Status: 'PENDING'/);
   assert.match(service,/Attendance_Submission_Items/);
+  const itemWrite=service.indexOf('items.getRange(items.getLastRow() + 1');
+  const submissionCommit=service.indexOf('sh.appendRow(shHeaders.map');
+  assert.ok(itemWrite>=0 && submissionCommit>itemWrite,'submission header is the final commit marker after detail rows');
+  assert.match(service,/staffAttendanceDateText_\(row\[ix\('Attendance_Date'\)\]\)/);
 });
 
 test('unmarked learners are counted as unrecorded and never automatically marked absent',()=>{
