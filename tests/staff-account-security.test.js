@@ -97,18 +97,22 @@ test('teaching staff invitations activate identity without selecting a single te
 
 test('staff attendance scope is resolved server-side from Firebase identity and effective Class Manager assignments',()=>{
   const staffManagement=fs.readFileSync(path.join(root,'backend/apps-script/services/StaffManagementService.gs'),'utf8');
+  const attendanceAccess=fs.readFileSync(path.join(root,'backend/apps-script/services/StaffAttendanceAccessService.gs'),'utf8');
   const attendanceApi=fs.readFileSync(path.join(root,'api/school-staff/[action].js'),'utf8');
   const workspace=fs.readFileSync(path.join(root,'frontend/src/pages/SchoolStaffWorkspaceHome.tsx'),'utf8');
-  assert.match(staffManagement,/function getSchoolStaffAttendanceContext_\(params\)/);
-  assert.match(staffManagement,/getSchoolStaffMembership_\(\{ schoolId: schoolId, firebaseUid: firebaseUid \}\)/);
-  assert.match(staffManagement,/String\(item\.Staff_ID\) === membership\.staffId/);
-  assert.match(staffManagement,/staffClassManagementAssignmentIsDisplayable_\(item, classMap, yearMap, termMap, today\)/);
-  assert.match(staffManagement,/staffClassManagementAssignmentIsEffective_\(item, classMap, yearMap, termMap, today\)/);
-  assert.match(staffManagement,/canRecordAttendance: effective/);
+  assert.doesNotMatch(staffManagement,/function getSchoolStaffAttendanceContext_\\(params\\)/);
+  assert.match(attendanceAccess,/function getSchoolStaffAttendanceContext_\\(params\\)/);
+  assert.match(attendanceAccess,/getSchoolStaffMembership_\\(\\{ firebaseUid: uid, schoolId: schoolId \\}\\)/);
+  assert.match(attendanceAccess,/String\\(row\\.Staff_ID\\) === membership\\.staffId/);
+  assert.match(attendanceAccess,/effectiveClassAssignments: effective/);
+  assert.match(attendanceAccess,/upcomingClassAssignments: upcoming/);
+  assert.match(attendanceAccess,/accessStatus: effective\\.length/);
+  assert.match(attendanceAccess,/String\\(assignment\\.School_ID\\) !== schoolId/);
+  assert.match(attendanceAccess,/String\\(assignment\\.Staff_ID\\) !== membership\\.staffId/);
   assert.match(attendanceApi,/action==='attendance-context'/);
-  assert.match(attendanceApi,/verifyStaffSession\(req\)/);
-  assert.match(attendanceApi,/data\.staffId!==user\.staffId\|\|data\.schoolId!==user\.schoolId/);
-  assert.match(workspace,/api\/school-staff\/attendance-context/);
+  assert.match(attendanceApi,/verifyStaffSession\\(req\\)/);
+  assert.match(attendanceApi,/data\\.staffId!==user\\.staffId\\|\\|data\\.schoolId!==user\\.schoolId/);
+  assert.match(workspace,/api\\/school-staff\\/attendance-context/);
   assert.match(workspace,/No effective Class Manager assignment/);
   assert.match(workspace,/future assignments remain visible/i);
 });
