@@ -156,3 +156,13 @@
 .staff-daily-success h2{margin:0 0 8px;font-size:18px}
 .staff-daily-footer{margin-top:auto;padding:16px;color:var(--muted,#667085);font-size:11px;text-align:center}
 @media(max-width:680px){.staff-daily-page{padding:12px 10px}.staff-daily-card{padding:18px 14px;margin:14px auto}.staff-daily-heading{display:block}.staff-daily-date{display:block;margin-top:10px}.staff-daily-submit-row{align-items:flex-start;flex-direction:column}.staff-daily-submit-row .button{width:100%}.staff-daily-header-actions{gap:9px}}
+
+
+/* Staff workflow progress feedback */
+.staff-workspace-open-register{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-width:220px}
+.staff-workspace-button-spinner{display:inline-block;width:13px;height:13px;flex:0 0 13px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:niw-staff-spin .7s linear infinite;vertical-align:middle}
+.staff-workspace-open-register:disabled{opacity:.82;cursor:wait}
+.staff-daily-calendar-notice{margin:16px 0;padding:12px 14px}
+.staff-daily-calendar-notice p{margin:5px 0 0}
+@keyframes niw-staff-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.staff-workspace-button-spinner{animation:none;border-right-color:currentColor;border-top-color:transparent}}
