@@ -65,3 +65,22 @@ test('register UI exposes only explicit attendance statuses and requires a delib
   assert.match(page,/disabled=\{!markedCount/);
   assert.match(page,/Pending school review/);
 });
+
+
+test('ISO date strings are parsed correctly and missing or ambiguous terms do not hide the learner roster',()=>{
+  assert.match(service,/return \/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\//);
+  assert.match(service,/attendanceReady: Boolean\(termId\)/);
+  assert.match(service,/attendanceBlockReason: attendanceBlockReason/);
+  assert.doesNotMatch(service,/if \(!termId\)\s*\{\s*throw apiError_\('ATTENDANCE_TERM_NOT_FOUND'/);
+});
+
+test('daily register navigation and attendance submit controls expose accessible progress states',()=>{
+  const home=read('frontend/src/pages/SchoolStaffWorkspaceHome.tsx');
+  const css=read('frontend/src/styles/central.css');
+  assert.match(home,/attendanceOpening/);
+  assert.match(home,/aria-busy=\{attendanceOpening\}/);
+  assert.match(home,/staff-workspace-button-spinner/);
+  assert.match(page,/attendanceReady/);
+  assert.match(page,/aria-busy=\{submitBusy\}/);
+  assert.match(css,/@keyframes niw-staff-spin/);
+});
