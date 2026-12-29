@@ -1990,3 +1990,23 @@
 .class-manager-control .attendance-table td{padding:9px 10px;line-height:1.4}
 .class-manager-control .attendance-table .class-manager-status{font-size:10px}
 .class-manager-control .attendance-table .class-manager-actions .button{font-size:10px}
+
+
+/* Color-coded, animated Class Manager row actions */
+.class-manager-control .class-manager-actions{display:flex;flex-flow:row nowrap;align-items:center;gap:6px;white-space:nowrap}
+.class-manager-control .class-manager-actions .class-manager-action{
+  display:inline-flex;align-items:center;justify-content:center;min-height:28px;
+  padding:5px 10px;border:1px solid transparent;border-radius:6px;
+  color:#fff;font-size:10px;font-weight:700;line-height:1;
+  transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;
+  animation:class-manager-action-in .28s ease both;
+}
+.class-manager-control .class-manager-action--replace{background:#2867a8;border-color:#22598f}
+.class-manager-control .class-manager-action--suspend{background:#bd8424;border-color:#a8721c}
+.class-manager-control .class-manager-action--end{background:#b84a43;border-color:#a33e38}
+.class-manager-control .class-manager-action--resume{background:#36834b;border-color:#2d713f}
+.class-manager-control .class-manager-actions .class-manager-action:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 5px 12px rgba(25,45,30,.18)}
+.class-manager-control .class-manager-actions .class-manager-action:active{transform:scale(.94);filter:brightness(.92);box-shadow:0 1px 3px rgba(25,45,30,.2)}
+.class-manager-control .class-manager-actions .class-manager-action:focus-visible{outline:2px solid #263d2c;outline-offset:2px}
+@keyframes class-manager-action-in{from{opacity:.65;transform:translateY(3px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(prefers-reduced-motion:reduce){.class-manager-control .class-manager-actions .class-manager-action{animation:none;transition:none}}
