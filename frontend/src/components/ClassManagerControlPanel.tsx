@@ -33,7 +33,7 @@ type Workspace = {
   academicTerms: AcademicTerm[];
   classManagementAssignments: ManagerAssignment[];
 };
-type Mode = 'assign' | 'replace' | 'end' | null;
+type Mode = 'assign' | 'replace' | 'end' | 'suspend' | 'resume' | null;
 type FormState = {
   staffId: string;
   classId: string;
@@ -158,6 +158,13 @@ export default function ClassManagerControlPanel() {
     setForm({ ...emptyForm, endDate: item.Start_Date > today() ? item.Start_Date : today(), reason: '' });
     setMode('end');
   }
+  function openTransition(item: ManagerAssignment, transition: 'suspend' | 'resume') {
+    setSelected(item);
+    setError('');
+    setNotice('');
+    setForm({ ...emptyForm, reason: '' });
+    setMode(transition);
+  }
   function closeForm() {
     if (saving) return;
     setMode(null); setSelected(null); setError('');
@@ -196,9 +203,14 @@ export default function ClassManagerControlPanel() {
           assignmentId: selected.Management_Assignment_ID, endDate: form.endDate, reason: form.reason
         });
       }
+      } else if ((mode === 'suspend' || mode === 'resume') && selected) {
+        await schoolApi('/api/school-admin/class-management-' + mode, 'PATCH', {
+          assignmentId: selected.Management_Assignment_ID, reason: form.reason
+        });
+      }
       const refreshed = await load(false);
       if (!refreshed) throw new Error('The action was sent, but the updated assignment could not be verified. Refresh and inspect the register before retrying.');
-      setNotice(mode === 'assign' ? 'Class Manager responsibility assigned and verified.' : mode === 'replace' ? 'Previous responsibility ended and replacement assignment verified.' : 'Class Manager responsibility ended and verified.');
+      setNotice(mode === 'assign' ? 'Class Manager responsibility assigned and verified.' : mode === 'replace' ? 'Previous responsibility ended and replacement assignment verified.' : mode === 'end' ? 'Class Manager responsibility ended and verified.' : mode === 'suspend' ? 'Class Manager responsibility suspended and verified.' : 'Class Manager responsibility resumed and verified.');
       setMode(null); setSelected(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'The Class Manager operation could not be completed.');
@@ -248,6 +260,8 @@ export default function ClassManagerControlPanel() {
                   <td><div className="class-manager-actions">
                     {canChange && <button type="button" className="button button--outline button--small" onClick={() => openReplace(item)}>Replace</button>}
                     {canChange && <button type="button" className="button button--outline button--small" onClick={() => openEnd(item)}>End</button>}
+                    {state === 'ACTIVE' && <button type="button" className="button button--outline button--small" onClick={() => openTransition(item, 'suspend')}>Suspend</button>}
+                    {state === 'SUSPENDED' && <button type="button" className="button button--primary button--small" onClick={() => openTransition(item, 'resume')}>Resume</button>}
                     {!canChange && <span>History only</span>}
                   </div></td>
                 </tr>;
@@ -258,8 +272,10 @@ export default function ClassManagerControlPanel() {
       )}
       {mode && (
         <form className="class-manager-form" onSubmit={submit}>
-          <div className="school-panel-heading"><div><h3>{mode === 'assign' ? 'Assign Class Manager' : mode === 'replace' ? 'Replace Class Manager' : 'End Class Manager responsibility'}</h3><p>{mode === 'replace' ? 'The previous record is retained and closed; a new linked assignment is created.' : mode === 'end' ? 'Ending a responsibility preserves the historical assignment and records the reason.' : 'Create a new responsibility in the existing assignment ledger.'}</p></div><button type="button" className="button button--outline button--small" onClick={closeForm} disabled={saving}>Cancel</button></div>
-          {mode === 'end' ? (
+          <div className="school-panel-heading"><div><h3>{mode === 'assign' ? 'Assign Class Manager' : mode === 'replace' ? 'Replace Class Manager' : mode === 'end' ? 'End Class Manager responsibility' : mode === 'suspend' ? 'Suspend Class Manager responsibility' : 'Resume Class Manager responsibility'}</h3><p>{mode === 'replace' ? 'The previous record is retained and closed; a new linked assignment is created.' : mode === 'end' ? 'Ending a responsibility preserves the historical assignment and records the reason.' : mode === 'suspend' ? 'Pause only this class responsibility. The staff member’s other assignments remain unchanged.' : mode === 'resume' ? 'Restore this responsibility only after the backend confirms there is no overlapping manager.' : 'Create a new responsibility in the existing assignment ledger.'}</p></div><button type="button" className="button button--outline button--small" onClick={closeForm} disabled={saving}>Cancel</button></div>
+          {mode === 'suspend' || mode === 'resume' ? (
+            <label>Reason for {mode === 'suspend' ? 'suspension' : 'resumption'}<input required maxLength={300} value={form.reason} onChange={(event) => update('reason', event.target.value)} placeholder={mode === 'suspend' ? 'Explain why this responsibility is being paused' : 'Explain why this responsibility is being restored'} /></label>
+          ) : mode === 'end' ? (
             <>
               <label>Effective end date<input type="date" required value={form.endDate} min={selected?.Start_Date || undefined} onChange={(event) => update('endDate', event.target.value)} /></label>
               <label>Reason for ending<input required maxLength={300} value={form.reason} onChange={(event) => update('reason', event.target.value)} placeholder="Explain why this responsibility is ending" /></label>
@@ -278,10 +294,10 @@ export default function ClassManagerControlPanel() {
             </>
           )}
           {error && <div className="attendance-feedback attendance-feedback--error" role="alert">{error}</div>}
-          <div className="class-manager-form-actions"><button type="submit" className="button button--primary button--small" disabled={saving}>{saving ? 'Saving…' : mode === 'assign' ? 'Save assignment' : mode === 'replace' ? 'Confirm replacement' : 'End responsibility'}</button></div>
+          <div className="class-manager-form-actions"><button type="submit" className="button button--primary button--small" disabled={saving}>{saving ? 'Saving…' : mode === 'assign' ? 'Save assignment' : mode === 'replace' ? 'Confirm replacement' : mode === 'end' ? 'End responsibility' : mode === 'suspend' ? 'Confirm suspension' : 'Confirm resumption'}</button></div>
         </form>
       )}
-      <div className="attendance-manager-audit"><strong>Audit and access rules</strong><p>Assignment creation, replacement and ending are recorded with the authenticated administrator and timestamp. Backend validation enforces active teaching staff, school-owned classes and academic periods, non-overlapping responsibilities and effective dates. A future assignment is visible to management but cannot grant access before its start date.</p></div>
+      <div className="attendance-manager-audit"><strong>Audit and access rules</strong><p>Assignment creation, replacement, ending, suspension and resumption are recorded with the authenticated administrator, reason and timestamp. Suspension applies only to the selected Class Manager responsibility; resumption rechecks overlap conflicts. Backend validation enforces active teaching staff, school-owned classes and academic periods, non-overlapping responsibilities and effective dates. A future assignment is visible to management but cannot grant access before its start date.</p></div>
     </section>
   );
 }
