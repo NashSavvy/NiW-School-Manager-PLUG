@@ -1,6 +1,7 @@
 import PublicHome from './pages/PublicHome';
 import Register from './pages/Register';
 import Login from './pages/Login';
+import SchoolLoginChoice from './pages/SchoolLoginChoice';
 import CentralLogin from './pages/CentralLogin';
 import ControlCentre from './pages/ControlCentre';
 import ActivateSchoolAdmin from './pages/ActivateSchoolAdmin';
@@ -41,6 +42,7 @@ export default function App() {
   const schoolModuleMatch = path.match(/^\/school\/([^/]+)$/);
   if (schoolModuleMatch) return <SchoolModuleWorkspace moduleKey={schoolModuleMatch[1]} />;
   if (path === '/register') return <Register />;
-  if (path === '/login') return <Login />;
+  if (path === '/login/administrator') return <Login />;
+  if (path === '/login') return <SchoolLoginChoice />;
   return <PublicHome />;
 }
