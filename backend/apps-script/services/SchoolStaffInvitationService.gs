@@ -48,7 +48,7 @@ function startSchoolStaffInvitation_(params) {
   }
 
   var staffSheet = context.spreadsheet.getSheetByName('Staff');
-  var staff = staffFindRow_(staffSheet,'Staff_ID',staffId,context.schoolId);
+  var staff = getStaffAccountRecord_(context.spreadsheet,context.schoolId,staffId);
   if (!staff || String(staff.Staff_Status || '').toUpperCase() !== 'ACTIVE') {
     throw apiError_('STAFF_NOT_INVITABLE','Only an active staff record can receive an account invitation.');
   }
@@ -94,7 +94,7 @@ function startSchoolStaffInvitation_(params) {
     // Re-read all identity-critical records after acquiring the lock. The first
     // validation above is intentionally repeated here to close concurrent
     // invitation races that could otherwise create duplicate School_Users rows.
-    staff = staffFindRow_(staffSheet,'Staff_ID',staffId,context.schoolId);
+    staff = getStaffAccountRecord_(context.spreadsheet,context.schoolId,staffId);
     if (!staff || String(staff.Staff_Status || '').toUpperCase() !== 'ACTIVE' ||
         staffEmail_(staff.Email_Address || staff.Email || '') !== email) {
       throw apiError_('STAFF_NOT_INVITABLE','The staff record changed and is no longer eligible for invitation.');
@@ -220,7 +220,7 @@ function completeSchoolStaffInvitation_(params) {
       throw apiError_('STAFF_INVITATION_INVALID','This staff invitation is invalid, expired or already used.');
     }
     var context=getStaffInvitationWorkspace_(String(invite.School_ID));
-    var staff=staffFindRow_(context.spreadsheet.getSheetByName('Staff'),'Staff_ID',String(invite.Staff_ID),String(invite.School_ID));
+    var staff=getStaffAccountRecord_(context.spreadsheet,String(invite.School_ID),String(invite.Staff_ID));
     if (!staff||String(staff.Staff_Status||'').toUpperCase()!=='ACTIVE'||
         staffEmail_(staff.Email_Address||staff.Email||'')!==String(invite.Email_Address).toLowerCase()) {
       throw apiError_('STAFF_MEMBERSHIP_INVALID','The staff membership could not be verified.');
@@ -283,7 +283,7 @@ function getSchoolStaffMembership_(params) {
       String(user.Account_Status)!=='ACTIVE'||String(user.Invitation_Status)!=='ACCEPTED') {
     throw apiError_('STAFF_MEMBERSHIP_INACTIVE','Staff membership is inactive.');
   }
-  var staff=staffFindRow_(ss.getSheetByName('Staff'),'Staff_ID',String(user.Linked_Person_ID),schoolId);
+  var staff=getStaffAccountRecord_(ss,schoolId,String(user.Linked_Person_ID));
   if (!staff||String(staff.Staff_Status||'').toUpperCase()!=='ACTIVE'||
       staffEmail_(staff.Email_Address||staff.Email||'')!==String(user.Email_Address||'').toLowerCase()) {
     throw apiError_('STAFF_MEMBERSHIP_INACTIVE','The linked staff record is inactive or no longer matches.');
@@ -360,4 +360,15 @@ function findStaffRoleAssignment_(sheet,headers,userId,schoolId,roleId) {
     }
   }
   return null;
+}
+
+/** Return the actual Staff row fields; staffFindRow_ itself returns row metadata. */
+function getStaffAccountRecord_(spreadsheet,schoolId,staffId) {
+  var sheet=spreadsheet.getSheetByName('Staff');
+  if(!sheet) throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE','The Staff worksheet is unavailable.');
+  var found=staffFindRow_(sheet,'Staff_ID',staffId,schoolId);
+  if(!found)return null;
+  var record=staffObject_(found.headers,found.values);
+  record.__rowNumber=found.rowNumber;
+  return record;
 }
