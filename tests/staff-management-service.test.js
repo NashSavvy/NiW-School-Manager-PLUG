@@ -40,7 +40,7 @@ test('Staff Register separates one class manager from effective subject and rota
   const manager={...active,Assignment_Status:'ACTIVE',Class_ID:'C2'};
   assert.equal(context.staffClassManagementAssignmentIsEffective_(manager,classes,years,terms,'2026-12-27'),true,'class manager assignment is effective without any subject allocation');
   assert.equal(context.staffClassManagementAssignmentIsEffective_({...manager,Assignment_Status:'ENDED'},classes,years,terms,'2026-12-27'),false);
-  assert.ok(source.includes("x.Class_Manager_Class = managerClasses.length > 1"));
+  assert.ok(source.includes("x.Class_Manager_Class = managerConflict ? 'Review conflicting assignments' : managerClasses.join(', ');"));
   assert.ok(source.includes("x.Teaching_Classes = teachingClasses.join(', ')"));
 });
 
@@ -303,7 +303,7 @@ test('class management is implemented as a separate, audited responsibility life
   assert.match(source,/writeAcademicAudit_\(context, 'END_CLASS_MANAGER'/);
   assert.match(source,/Only active teaching staff can be assigned as a class manager/);
   assert.match(source,/var managerRecords = classManagementAssignments\.filter/);
-  assert.match(source,/x\.Class_Manager_Class = managerClasses\.length > 1/);
+  assert.match(source,/x\.Class_Manager_Class = managerConflict \?/);
 });
 
 test('class management conflicts are based on the same class, academic year and overlapping dates',()=>{
@@ -625,7 +625,8 @@ test('future class-management responsibilities remain visible as scheduled befor
   assert.match(source,/return \(!end \|\| end >= currentDate\);/);
   assert.match(source,/Class_Manager_Status/);
   const panel=fs.readFileSync(path.join(__dirname,'..','frontend/src/pages/StaffManagementPanel.tsx'),'utf8');
-  assert.match(panel,/Scheduled/);
+  assert.match(panel,/Class_Manager_Status/);
+  assert.match(source,/SCHEDULED/);
 });
 
 test('staff registration can create an initial class manager in the independent ledger atomically',()=>{
