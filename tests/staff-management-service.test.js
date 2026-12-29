@@ -325,7 +325,7 @@ test('class management conflicts are based on the same class, academic year and 
 test('class management schema retains end and replacement audit fields',()=>{
   const schema=fs.readFileSync(path.join(__dirname,'..','backend/apps-script/config/SchoolWorkbookSchema.gs'),'utf8');
   const contract=fs.readFileSync(path.join(__dirname,'..','backend/schemas/school-workbook.contract.json'),'utf8');
-  for(const field of ['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date']){
+  for(const field of ['Ended_By','Ended_At','Supersedes_Assignment_ID','Superseded_By','Scheduled_End_Date','Suspension_Reason','Suspended_By','Suspended_At','Resumed_By','Resumed_At']){
     assert.match(schema,new RegExp('"' + field + '"'));
     assert.match(contract,new RegExp('"' + field + '"'));
   }
@@ -750,7 +750,7 @@ test('Staff Register and Teaching Allocation expose and lock preliminary classes
   assert.match(allocation,/preliminaryClassIds/);
   assert.match(allocation,/disabled=\{locked\}/);
   assert.match(schema,/"Staff_Teaching_Class_Selections": \[/);
-  assert.match(schema,/SCHEMA_VERSION_ = '1\.5\.0'/);
+  assert.match(schema,/SCHEMA_VERSION_ = '1\.6\.0'/);
 });
 
 
