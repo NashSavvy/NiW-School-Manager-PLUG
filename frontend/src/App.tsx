@@ -8,6 +8,7 @@ import ActivateSchoolAdmin from './pages/ActivateSchoolAdmin';
 import ActivateSchoolStaff from './pages/ActivateSchoolStaff';
 import SchoolStaffLogin from './pages/SchoolStaffLogin';
 import SchoolStaffWorkspaceHome from './pages/SchoolStaffWorkspaceHome';
+import StaffAttendanceWorkspace from './pages/StaffAttendanceWorkspace';
 import SchoolWorkspaceHome from './pages/SchoolWorkspaceHome';
 import SchoolModuleWorkspace from './pages/SchoolModuleWorkspace';
 import ApplicationQueue from './pages/ApplicationQueue';
@@ -37,6 +38,7 @@ export default function App() {
   if (path === '/activate-school-admin') return <ActivateSchoolAdmin />;
   if (path === '/activate-staff-account') return <ActivateSchoolStaff />;
   if (path === '/staff/login') return <SchoolStaffLogin />;
+  if (path === '/staff/attendance') return <StaffAttendanceWorkspace />;
   if (path === '/staff') return <SchoolStaffWorkspaceHome />;
   if (path === '/school') return <SchoolWorkspaceHome />;
   const schoolModuleMatch = path.match(/^\/school\/([^/]+)$/);
