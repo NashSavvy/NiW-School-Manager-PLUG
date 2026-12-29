@@ -244,15 +244,15 @@ export default function ClassManagerControlPanel() {
       {loading ? <div className="attendance-calendar-empty"><strong>Loading Class Manager records…</strong></div> : (
         <div className="attendance-table-wrap">
           <table className="attendance-table">
-            <thead><tr>{['Class', 'Assigned staff member', 'Staff ID', 'Academic year / term', 'Effective dates', 'Status', 'Management action'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
+            <thead><tr>{['Staff ID', 'Assigned staff member', 'Class', 'Academic year / term', 'Effective dates', 'Status', 'Management action'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
             <tbody>
               {activeAssignments.length ? activeAssignments.map((item) => {
                 const state = assignmentState(item);
                 const canChange = ['ACTIVE', 'SCHEDULED', 'SUSPENDED'].includes(state);
                 return <tr key={item.Management_Assignment_ID}>
-                  <td>{item.Class_Name || item.Class_ID}</td>
-                  <td>{item.Staff_Name || 'Staff record unavailable'}</td>
                   <td>{item.Staff_ID}</td>
+                  <td>{item.Staff_Name || 'Staff record unavailable'}</td>
+                  <td>{item.Class_Name || item.Class_ID}</td>
                   <td>{item.Academic_Year_Name || item.Academic_Year_ID} / {item.Term_Name || (item.Term_ID ? item.Term_ID : 'All Terms')}</td>
                   <td>{item.Start_Date || '—'} to {item.End_Date || '—'}</td>
                   <td><span className={'class-manager-status class-manager-status--' + state.toLowerCase()}>{state}</span></td>
