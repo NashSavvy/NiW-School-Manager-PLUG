@@ -286,6 +286,9 @@ function getSchoolStaffMembership_(params) {
   var staffSheet=ss.getSheetByName('Staff');
   var roleSheet=ss.getSheetByName('User_Role_Assignments');
   if(!userSheet||!staffSheet||!roleSheet) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
+  assertStaffAccessHeaders_(userSheet,['User_ID','School_ID','Firebase_UID','Email_Address','Linked_Person_Type','Linked_Person_ID','Account_Status','Invitation_Status']);
+  assertStaffAccessHeaders_(staffSheet,['Staff_ID','School_ID','Staff_Category','Email_Address','Staff_Status']);
+  assertStaffAccessHeaders_(roleSheet,['Assignment_ID','School_ID','User_ID','Role_ID','Start_Date','End_Date','Assignment_Status']);
   var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users;
   var user=findWorkbookRecord_(userSheet,uh,'Firebase_UID',uid);
   if (!user||String(user.School_ID)!==schoolId||String(user.Linked_Person_Type)!=='STAFF'||
@@ -380,4 +383,12 @@ function getStaffAccountRecord_(spreadsheet,schoolId,staffId) {
   var record=staffObject_(found.headers,found.values);
   record.__rowNumber=found.rowNumber;
   return record;
+}
+
+/** Fail closed if a security-sensitive worksheet has missing or reordered columns. */
+function assertStaffAccessHeaders_(sheet,required) {
+  var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0]
+    .map(function(value){return String(value||'').trim();});
+  var missing=required.filter(function(header){return actual.indexOf(header)<0;});
+  if(missing.length) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable or incompatible.');
 }
