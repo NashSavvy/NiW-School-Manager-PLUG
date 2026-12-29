@@ -208,7 +208,6 @@ export default function ClassManagerControlPanel() {
   }
 
   const availableTerms = workspace.academicTerms.filter((item) => item.Academic_Year_ID === form.academicYearId);
-  const editing = mode === 'assign' || mode === 'replace';
   return (
     <section className="school-panel attendance-section class-manager-control">
       <div className="school-panel-heading">
