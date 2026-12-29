@@ -49,6 +49,18 @@ test('Class Manager delegation is functional in the administrator attendance wor
   assert.match(manager, /Connected to Staff Management/);
   assert.match(manager, /Confirm replacement/);
   assert.match(manager, /Reason for ending/);
+  assert.match(manager, /class-management-' \+ mode/);
+  assert.match(manager, /Confirm suspension/);
+  assert.match(manager, /Confirm resumption/);
+  assert.match(api, /'class-management-suspend'/);
+  assert.match(api, /'class-management-resume'/);
+  assert.match(staffService, /function transitionSchoolClassManagementAssignment_/);
+  assert.match(staffService, /CLASS_MANAGER_RESUME_CONFLICT/);
+  assert.match(staffService, /SUSPEND_CLASS_MANAGER/);
+  assert.match(staffService, /RESUME_CLASS_MANAGER/);
+  assert.match(dispatcher, /case 'transitionSchoolClassManagementAssignment'/);
+  assert.match(schema, /Suspension_Reason/);
+  assert.match(schema, /Resumed_At/);
   assert.match(api, /'class-management-assign'/);
   assert.match(api, /'class-management-replace'/);
   assert.match(api, /'class-management-end'/);
