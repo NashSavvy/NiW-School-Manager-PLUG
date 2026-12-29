@@ -202,7 +202,6 @@ export default function ClassManagerControlPanel() {
         await schoolApi('/api/school-admin/class-management-end', 'PATCH', {
           assignmentId: selected.Management_Assignment_ID, endDate: form.endDate, reason: form.reason
         });
-      }
       } else if ((mode === 'suspend' || mode === 'resume') && selected) {
         await schoolApi('/api/school-admin/class-management-' + mode, 'PATCH', {
           assignmentId: selected.Management_Assignment_ID, reason: form.reason
