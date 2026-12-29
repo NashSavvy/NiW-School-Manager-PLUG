@@ -106,11 +106,14 @@ export default function StaffManagementPanel(){
 
   function setFormValue<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
   async function inviteSelectedStaff(){
-    if(!selected||!invitationRole)return;
+    if(!selected)return;
+    if(selected.Staff_Category==='NON_TEACHING'&&!invitationRole)return;
     setInvitationBusy(true);setInvitationMessage('');
     try{
-      const result=await staffApi('/api/school-staff/invite','POST',{staffId:selected.Staff_ID,...(selected.Staff_Category==='NON_TEACHING'?{roleId:invitationRole}:{})}) as {recipient:string;expiresAt:string};
-      setInvitationMessage('Invitation sent to '+result.recipient+'. The secure link expires in 72 hours.');
+      const result=await staffApi('/api/school-staff/invite','POST',{staffId:selected.Staff_ID,...(selected.Staff_Category==='NON_TEACHING'?{roleId:invitationRole}:{})}) as {recipient:string;expiresAt:string;status?:string};
+      if(result.status!=='SENT')throw new Error('The invitation email was not confirmed as sent. Please try again or contact NiW support.');
+      const firstName=String(selected.First_Name||selected.Full_Name||'staff member').trim().split(/\\s+/)[0];
+      setInvitationMessage('Invitation successfully sent to '+firstName+'.');
     }catch(error){setInvitationMessage(error instanceof Error?error.message:'The staff invitation could not be sent.');}
     finally{setInvitationBusy(false);}
   }
@@ -329,9 +332,9 @@ export default function StaffManagementPanel(){
                     <option value="ROLE-AUDITOR-READONLY">Auditor / Read-only</option>
                   </select>
                 </label>}
-            <div className="staff-form-actions"><button type="button" className="button button--primary" disabled={invitationBusy||saving||selected.Staff_Status!=='ACTIVE'||!selected.Email_Address||(selected.Staff_Category==='NON_TEACHING'&&!invitationRole)} onClick={()=>void inviteSelectedStaff()}>{invitationBusy?'Sending invitation…':'Send staff activation invitation'}</button></div>
+            <div className="staff-form-actions"><button type="button" className={`button button--primary staff-invitation-button${invitationBusy?' is-sending':''}`} disabled={invitationBusy||saving||selected.Staff_Status!=='ACTIVE'||!selected.Email_Address||(selected.Staff_Category==='NON_TEACHING'&&!invitationRole)} onClick={()=>void inviteSelectedStaff()}>{invitationBusy?<><span className="staff-invitation-spinner" aria-hidden="true"/><span>Sending invitation…</span></>:'Send staff activation invitation'}</button></div>
           </div>
-          {invitationMessage&&<p className="staff-action-feedback" role="status">{invitationMessage}</p>}
+          {invitationMessage&&<p className={`staff-action-feedback staff-invitation-feedback ${invitationMessage.startsWith('Invitation successfully sent')?'is-success':'is-error'}`} role={invitationMessage.startsWith('Invitation successfully sent')?'status':'alert'}>{invitationMessage.startsWith('Invitation successfully sent')&&<span className="staff-invitation-check" aria-hidden="true">✓</span>}{invitationMessage}</p>}
           {!selected.Email_Address&&<p className="staff-delete-panel">Add and save a valid email address before sending an invitation.</p>}
         </section>
         <form className="staff-form-grid" onSubmit={saveProfile}>
