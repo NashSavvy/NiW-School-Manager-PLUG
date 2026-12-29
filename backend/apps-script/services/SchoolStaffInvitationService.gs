@@ -417,7 +417,9 @@ function getStaffAccountRecord_(spreadsheet,schoolId,staffId) {
 
 /** Fail closed if a security-sensitive worksheet has missing or reordered columns. */
 function assertStaffAccessHeaders_(sheet,required) {
-  var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0]
+  var lastColumn=sheet.getLastColumn();
+  if(!lastColumn||lastColumn<required.length) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable or incompatible.');
+  var actual=sheet.getRange(1,1,1,lastColumn).getDisplayValues()[0]
     .map(function(value){return String(value||'').trim();});
   var previous=-1, invalidOrder=required.some(function(header){
     var index=actual.indexOf(header);
