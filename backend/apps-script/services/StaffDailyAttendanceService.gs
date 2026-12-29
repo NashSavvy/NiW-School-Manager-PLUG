@@ -11,7 +11,7 @@ function staffAttendanceDateText_(value) {
     return Utilities.formatDate(value, 'UTC', 'yyyy-MM-dd');
   }
   var raw = String(value).trim();
-  return /^\\d{4}-\\d{2}-\\d{2}$/.test(raw) ? raw : '';
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
 }
 
 function getSchoolStaffAttendanceRegister_(params) {
@@ -97,6 +97,7 @@ function getSchoolStaffAttendanceRegister_(params) {
 
   var termId = assignment.termId || '';
   var termName = assignment.termName || 'All terms';
+  var attendanceBlockReason = '';
   if (!termId) {
     var terms = ss.getSheetByName('Academic_Terms');
     if (terms) {
@@ -107,12 +108,13 @@ function getSchoolStaffAttendanceRegister_(params) {
           (!dateText(item.End_Date) || dateText(item.End_Date) >= today);
       });
       if (termRows.length > 1) {
-        throw apiError_('ATTENDANCE_TERM_AMBIGUOUS',
-          'More than one active academic term covers today. Ask the school administrator to correct the academic calendar.');
+        attendanceBlockReason = 'More than one active academic term covers today. The learner list is available, but attendance submission is paused until the school administrator corrects the academic calendar.';
       }
       if (termRows.length === 1) {
         termId = String(termRows[0].Term_ID || '');
         termName = String(termRows[0].Term_Name || termName);
+      } else if (termRows.length === 0) {
+        attendanceBlockReason = 'No active academic term covers today. The learner list is available, but attendance submission is paused until the school administrator verifies the academic calendar.';
       }
     }
   }
@@ -140,9 +142,8 @@ function getSchoolStaffAttendanceRegister_(params) {
     }
   }
 
-  if (!termId) {
-    throw apiError_('ATTENDANCE_TERM_NOT_FOUND',
-      'No active academic term covers today. Ask the school administrator to verify the academic calendar.');
+  if (!termId && !attendanceBlockReason) {
+    attendanceBlockReason = 'An active academic term could not be verified. Attendance submission is paused until the school administrator verifies the academic calendar.';
   }
 
   return {
@@ -156,6 +157,8 @@ function getSchoolStaffAttendanceRegister_(params) {
     academicYearName: assignment.academicYearName,
     termId: termId,
     termName: termName,
+    attendanceReady: Boolean(termId) && !attendanceBlockReason,
+    attendanceBlockReason: attendanceBlockReason,
     attendanceDate: today,
     session: 'FULL_DAY',
     existingSubmission: existingSubmission,
