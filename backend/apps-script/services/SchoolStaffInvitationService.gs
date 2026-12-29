@@ -48,7 +48,6 @@ function startSchoolStaffInvitation_(params) {
   }
 
   var staffSheet = context.spreadsheet.getSheetByName('Staff');
-  var staffHeaders = staffHeaders_(staffSheet);
   var staff = staffFindRow_(staffSheet,'Staff_ID',staffId,context.schoolId);
   if (!staff || String(staff.Staff_Status || '').toUpperCase() !== 'ACTIVE') {
     throw apiError_('STAFF_NOT_INVITABLE','Only an active staff record can receive an account invitation.');
@@ -72,8 +71,8 @@ function startSchoolStaffInvitation_(params) {
     if (String(existing.Account_Status)==='ACTIVE' && String(existing.Invitation_Status)==='ACCEPTED') {
       throw apiError_('STAFF_ACCOUNT_ALREADY_ACTIVE','This staff member already has an active account.');
     }
-    if (String(existing.Firebase_UID||'')) {
-      throw apiError_('STAFF_IDENTITY_CONFLICT','This staff identity is already bound to a Firebase account.');
+    if (String(existing.Firebase_UID||'') || String(existing.Account_Status)!=='INVITED' || String(existing.Invitation_Status)!=='PREPARED') {
+      throw apiError_('STAFF_IDENTITY_CONFLICT','The existing staff identity is not in a safe, unactivated state.');
     }
     userId = String(existing.User_ID);
   } else {
@@ -86,6 +85,8 @@ function startSchoolStaffInvitation_(params) {
   if (role && String(role.Assignment_Status)==='ACTIVE') {
     throw apiError_('STAFF_ROLE_ALREADY_ACTIVE','The selected staff role is already active.');
   }
+  // Preserve ended/revoked assignment history; only a pending row is reusable.
+  if (role && String(role.Assignment_Status)!=='PENDING_ACTIVATION') role=null;
 
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -141,7 +142,14 @@ function startSchoolStaffInvitation_(params) {
       sendNiWEmail_({
         to:email,
         subject:'Activate your NiW School Manager staff account',
-        textBody:'Hello '+String(staff.First_Name||'')+',\n\nYour school has invited you to activate your NiW staff account. Use this secure link within 72 hours:\n'+activationUrl+'\n\nIf you did not expect this invitation, please ignore this email.\n\nNiW Technologies',
+        textBody:'Hello '+String(staff.First_Name||'')+',
+
+Your school has invited you to activate your NiW staff account. Use this secure link within 72 hours:
+'+activationUrl+'
+
+If you did not expect this invitation, please ignore this email.
+
+NiW Technologies',
         htmlBody:'<p>Hello '+escapeEmailHtml_(String(staff.First_Name||'')) + ',</p><p>Your school has invited you to activate your NiW staff account.</p><p><a href="'+escapeEmailHtml_(activationUrl)+'">Activate your staff account</a></p><p>This link expires in 72 hours and can only be used once.</p><p>If you did not expect this invitation, please ignore this email.</p><p>NiW Technologies</p>'
       });
       sheet.getRange(sheet.getLastRow(),8).setValue('SENT');
@@ -150,7 +158,8 @@ function startSchoolStaffInvitation_(params) {
       sheet.getRange(sheet.getLastRow(),14).setValue(String(mailError&&mailError.code||'EMAIL_DELIVERY_FAILED').substring(0,100));
       throw apiError_('STAFF_INVITATION_EMAIL_FAILED','The invitation could not be delivered. The account remains inactive and can be safely retried.');
     }
-    try { writeAcademicAudit_(context,'STAFF_ACCOUNT_INVITATION_SENT','STAFF','STAFF',staffId,'Sent staff account activation invitation for '+email+' with role '+roleId+'.'); } catch (auditError) { Logger.log('STAFF_INVITATION_AUDIT_WRITE_FAILED'); }\n    return {invitationId:invitationId,staffId:staffId,recipient:email,status:'SENT',expiresAt:expires};
+    try { writeAcademicAudit_(context,'STAFF_ACCOUNT_INVITATION_SENT','STAFF','STAFF',staffId,'Sent staff account activation invitation for '+email+' with role '+roleId+'.'); } catch (auditError) { Logger.log('STAFF_INVITATION_AUDIT_WRITE_FAILED'); }
+    return {invitationId:invitationId,staffId:staffId,recipient:email,status:'SENT',expiresAt:expires};
   } finally { lock.releaseLock(); }
 }
 
@@ -214,7 +223,8 @@ function completeSchoolStaffInvitation_(params) {
       sheet.getRange(invite.__rowNumber,1,1,NIW_STAFF_INVITATION_HEADERS_.length).setValues([invitationSnapshot]);
       throw error;
     }
-    try { writeAcademicAudit_({spreadsheet:context.spreadsheet,schoolId:String(invite.School_ID),membership:{userId:String(invite.User_ID)}},'STAFF_ACCOUNT_ACTIVATED','STAFF','STAFF',String(invite.Staff_ID),'Staff account activation completed for '+String(invite.Email_Address)+'.'); } catch (auditError) { Logger.log('STAFF_ACTIVATION_AUDIT_WRITE_FAILED'); }\n    return {activated:true,schoolId:String(invite.School_ID),staffId:String(invite.Staff_ID),userId:String(invite.User_ID)};
+    try { writeAcademicAudit_({spreadsheet:context.spreadsheet,schoolId:String(invite.School_ID),membership:{userId:String(invite.User_ID)}},'STAFF_ACCOUNT_ACTIVATED','STAFF','STAFF',String(invite.Staff_ID),'Staff account activation completed for '+String(invite.Email_Address)+'.'); } catch (auditError) { Logger.log('STAFF_ACTIVATION_AUDIT_WRITE_FAILED'); }
+    return {activated:true,schoolId:String(invite.School_ID),staffId:String(invite.Staff_ID),userId:String(invite.User_ID)};
   } finally { lock.releaseLock(); }
 }
 
@@ -247,10 +257,15 @@ function getSchoolStaffMembership_(params) {
   var roleSheet=ss.getSheetByName('User_Role_Assignments'), rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
   var roles=roleSheet.getLastRow()>1?roleSheet.getRange(2,1,roleSheet.getLastRow()-1,rh.length).getValues():[];
   var activeRoles=[];
+  var today=new Date();today.setHours(0,0,0,0);
   roles.forEach(function(row){
+    var start=row[rh.indexOf('Start_Date')], end=row[rh.indexOf('End_Date')];
+    var startsAt=start?new Date(start).getTime():0;
+    var endsAt=end?new Date(end).getTime():Number.MAX_SAFE_INTEGER;
     if (String(row[rh.indexOf('User_ID')])===String(user.User_ID)&&
         String(row[rh.indexOf('School_ID')])===schoolId&&
         String(row[rh.indexOf('Assignment_Status')])==='ACTIVE'&&
+        startsAt<=today.getTime()&&endsAt>=today.getTime()&&
         NIW_STAFF_ALLOWED_ROLES_.indexOf(String(row[rh.indexOf('Role_ID')]))>=0) {
       activeRoles.push(String(row[rh.indexOf('Role_ID')]));
     }
@@ -302,7 +317,7 @@ function getStaffInvitationWorkspace_(schoolId) {
 function findStaffRoleAssignment_(sheet,headers,userId,schoolId,roleId) {
   if(!sheet||sheet.getLastRow()<2)return null;
   var rows=sheet.getRange(2,1,sheet.getLastRow()-1,headers.length).getValues();
-  for(var i=0;i<rows.length;i++) {
+  for(var i=rows.length-1;i>=0;i--) {
     if(String(rows[i][headers.indexOf('User_ID')])===userId &&
        String(rows[i][headers.indexOf('School_ID')])===schoolId &&
        String(rows[i][headers.indexOf('Role_ID')])===roleId) {
