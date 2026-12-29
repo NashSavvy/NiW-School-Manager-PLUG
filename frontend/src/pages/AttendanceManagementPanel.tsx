@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import ClassManagerControlPanel from '../components/ClassManagerControlPanel';
 import '../styles/school-workspace.css';
 
 type AttendanceView = 'oversight' | 'managers' | 'staff' | 'calendar' | 'reports' | 'settings';
@@ -107,33 +108,7 @@ export default function AttendanceManagementPanel() {
         </section>
       )}
 
-      {activeView === 'managers' && (
-        <section className="school-panel attendance-section">
-          <div className="school-panel-heading">
-            <div><h2>Class Manager responsibility control</h2><p>Management assigns the class attendance responsibility to an eligible staff member. The assignment determines which class registers appear in that staff member’s login.</p></div>
-            <span className="attendance-connection-state">Assignment service required</span>
-          </div>
-          <div className="attendance-manager-explainer">
-            <div><strong>Management assigns</strong><p>Select a teaching staff member, class, academic year, term scope and effective dates. The assignment is linked to the staff member’s permanent Staff ID.</p></div>
-            <div><strong>Staff login receives the duty</strong><p>Only the currently authorised Class Manager sees the class attendance register and can record or submit attendance for that class.</p></div>
-            <div><strong>Management retains control</strong><p>Reassign, suspend, end or withdraw the responsibility when needed. A replacement takes effect on its approved start date.</p></div>
-          </div>
-          <div className="attendance-manager-toolbar">
-            <div><strong>Class Manager assignments</strong><small>One effective manager per class at a time. Non-overlapping future assignments can be scheduled.</small></div>
-            <button type="button" className="button button--primary button--small" disabled title="Assignment controls will be enabled after the management service is connected.">Assign Class Manager</button>
-          </div>
-          <EmptyRegister
-            columns={['Class', 'Assigned staff member', 'Staff ID', 'Academic year / term', 'Effective dates', 'Assignment status', 'Management action']}
-            title="Class Manager assignments will appear here"
-            message="The assignment ledger will show current, scheduled, suspended and ended responsibilities, including who assigned or changed each responsibility and why."
-          />
-          <div className="attendance-rule-grid">
-            <div><strong>Reassignment is controlled, not overwritten</strong><p>End the previous responsibility with an effective date and reason, then create the replacement assignment. Preserve both records and their history.</p></div>
-            <div><strong>Access follows the effective assignment</strong><p>Future assignments are visible to management but do not grant early access. Ended, suspended, expired or out-of-scope assignments cannot open the class register.</p></div>
-          </div>
-          <div className="attendance-manager-audit"><strong>Required audit trail</strong><p>Class · previous manager · new manager · effective date · academic period · action taken · reason · authorised administrator · timestamp.</p></div>
-        </section>
-      )}
+      {activeView === 'managers' && <ClassManagerControlPanel />}
 
       {activeView === 'staff' && (
         <section className="school-panel attendance-section">
