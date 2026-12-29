@@ -295,7 +295,7 @@ function submitSchoolStaffAttendance_(params) {
       var auditRecord = {
         Log_ID: 'LOG-' + Utilities.getUuid().replace(/-/g, '').substring(0, 16).toUpperCase(),
         School_ID: String(params.schoolId),
-        User_ID: scope.staffId,
+        User_ID: scope.userId || '',
         Action: 'SUBMIT_ATTENDANCE',
         Module: 'ATTENDANCE',
         Entity_Type: 'ATTENDANCE_SUBMISSION',
