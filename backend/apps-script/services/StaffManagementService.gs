@@ -37,6 +37,17 @@ function staffClassManagementAssignmentIsDisplayable_(assignment, classMap, year
   return (!end || end >= currentDate);
 }
 
+function staffClassManagementAssignmentIsEffective_(assignment, classMap, yearMap, termMap, currentDate) {
+  if (!staffClassManagementAssignmentIsDisplayable_(assignment, classMap, yearMap, termMap, currentDate)) return false;
+  var year = yearMap[String(assignment.Academic_Year_ID)] || null;
+  var term = assignment.Term_ID ? (termMap[String(assignment.Term_ID)] || null) : null;
+  var starts = [assignment.Start_Date, term && term.Start_Date, year && year.Start_Date].filter(Boolean).map(String).sort();
+  var ends = [assignment.End_Date, term && term.End_Date, year && year.End_Date].filter(Boolean).map(String).sort();
+  var start = starts.length ? starts[starts.length - 1] : '';
+  var end = ends.length ? ends[0] : '';
+  return (!start || start <= currentDate) && (!end || end >= currentDate);
+}
+
 function getSchoolStaffWorkspace_(params) {
   var context = getSchoolAcademicContext_(params);
   var migrated = staffMigrateLegacyTeachers_(context);
@@ -1260,6 +1271,7 @@ function replaceSchoolClassManagementAssignment_(params) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+    ensureWorkbookHeaderRow_(sheet, NIW_SCHOOL_WORKBOOK_TABS_.Class_Management_Assignments);
     var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
     if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
     var before = found.values.slice(), original = staffObject_(found.headers, before);
