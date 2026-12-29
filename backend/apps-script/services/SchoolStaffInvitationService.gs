@@ -285,10 +285,12 @@ function getSchoolStaffMembership_(params) {
   var userSheet=ss.getSheetByName('School_Users');
   var staffSheet=ss.getSheetByName('Staff');
   var roleSheet=ss.getSheetByName('User_Role_Assignments');
-  if(!userSheet||!staffSheet||!roleSheet) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
+  var roleDefinitions=ss.getSheetByName('Roles');
+  if(!userSheet||!staffSheet||!roleSheet||!roleDefinitions) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
   assertStaffAccessHeaders_(userSheet,['User_ID','School_ID','Firebase_UID','Email_Address','Linked_Person_Type','Linked_Person_ID','Account_Status','Invitation_Status']);
   assertStaffAccessHeaders_(staffSheet,['Staff_ID','School_ID','Staff_Category','Email_Address','Staff_Status']);
-  assertStaffAccessHeaders_(roleSheet,['Assignment_ID','School_ID','User_ID','Role_ID','Start_Date','End_Date','Assignment_Status']);
+  assertStaffAccessHeaders_(roleSheet,['Assignment_ID','School_ID','User_ID','Role_ID','Scope_Type','Scope_ID','Start_Date','End_Date','Assignment_Status']);
+  assertStaffAccessHeaders_(roleDefinitions,['Role_ID','School_ID','Role_Name','Role_Status']);
   var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users;
   var user=findWorkbookRecord_(userSheet,uh,'Firebase_UID',uid);
   if (!user||String(user.School_ID)!==schoolId||String(user.Linked_Person_Type)!=='STAFF'||
@@ -302,6 +304,11 @@ function getSchoolStaffMembership_(params) {
   }
   var rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
   var roles=roleSheet.getLastRow()>1?roleSheet.getRange(2,1,roleSheet.getLastRow()-1,rh.length).getValues():[];
+  var roleDefinitionRows=roleDefinitions.getLastRow()>1?roleDefinitions.getRange(2,1,roleDefinitions.getLastRow()-1,roleDefinitions.getLastColumn()).getValues():[];
+  var activeRoleDefinitions={};
+  roleDefinitionRows.forEach(function(row){
+    if(String(row[0])&&String(row[1])===schoolId&&String(row[5])==='ACTIVE') activeRoleDefinitions[String(row[0])]=true;
+  });
   var activeRoles=[];
   var today=new Date();today.setHours(0,0,0,0);
   roles.forEach(function(row){
@@ -311,7 +318,9 @@ function getSchoolStaffMembership_(params) {
     if (String(row[rh.indexOf('User_ID')])===String(user.User_ID)&&
         String(row[rh.indexOf('School_ID')])===schoolId&&
         String(row[rh.indexOf('Assignment_Status')])==='ACTIVE'&&
+        String(row[rh.indexOf('Scope_Type')])==='SCHOOL'&&String(row[rh.indexOf('Scope_ID')])===schoolId&&
         startsAt<=today.getTime()&&endsAt>=today.getTime()&&
+        activeRoleDefinitions[String(row[rh.indexOf('Role_ID')])]===true&&
         NIW_STAFF_ALLOWED_ROLES_.indexOf(String(row[rh.indexOf('Role_ID')]))>=0) {
       activeRoles.push(String(row[rh.indexOf('Role_ID')]));
     }
