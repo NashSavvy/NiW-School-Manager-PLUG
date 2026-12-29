@@ -193,6 +193,8 @@ function completeSchoolStaffInvitation_(params) {
     }
     var now=new Date().toISOString(), userRow=user.__rowNumber, roleRow=role.__rowNumber;
     var snapshot=users.getRange(userRow,1,1,uh.length).getValues()[0];
+    var roleSnapshot=roles.getRange(roleRow,1,1,rh.length).getValues()[0];
+    var invitationSnapshot=sheet.getRange(invite.__rowNumber,1,1,NIW_STAFF_INVITATION_HEADERS_.length).getValues()[0];
     try {
       users.getRange(userRow,uh.indexOf('Firebase_UID')+1).setValue(uid);
       users.getRange(userRow,uh.indexOf('Account_Status')+1).setValue('ACTIVE');
@@ -205,7 +207,8 @@ function completeSchoolStaffInvitation_(params) {
       sheet.getRange(invite.__rowNumber,13).setValue(uid);
     } catch (error) {
       users.getRange(userRow,1,1,uh.length).setValues([snapshot]);
-      roles.getRange(roleRow,rh.indexOf('Assignment_Status')+1).setValue('PENDING_ACTIVATION');
+      roles.getRange(roleRow,1,1,rh.length).setValues([roleSnapshot]);
+      sheet.getRange(invite.__rowNumber,1,1,NIW_STAFF_INVITATION_HEADERS_.length).setValues([invitationSnapshot]);
       throw error;
     }
     try { writeAcademicAudit_({spreadsheet:context.spreadsheet,schoolId:String(invite.School_ID),membership:{userId:String(invite.User_ID)}},'STAFF_ACCOUNT_ACTIVATED','STAFF','STAFF',String(invite.Staff_ID),'Staff account activation completed for '+String(invite.Email_Address)+'.'); } catch (auditError) { Logger.log('STAFF_ACTIVATION_AUDIT_WRITE_FAILED'); }\n    return {activated:true,schoolId:String(invite.School_ID),staffId:String(invite.Staff_ID),userId:String(invite.User_ID)};
