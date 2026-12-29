@@ -118,9 +118,6 @@ function startSchoolStaffInvitation_(params) {
     if (prior && String(prior.Status)==='SENT' && Date.now()-new Date(String(prior.Created_At)).getTime()<5*60*1000) {
       throw apiError_('RATE_LIMITED','A staff invitation was sent recently. Wait five minutes before sending another.');
     }
-    if (prior && ['PENDING','SENT','ACTIVATING'].indexOf(String(prior.Status))>=0) {
-      sheet.getRange(prior.__rowNumber,8).setValue('REVOKED');
-    }
     var now = new Date().toISOString();
     var expires = new Date(Date.now()+72*60*60*1000).toISOString();
     var invitationId = 'STINV-' + Utilities.getUuid().replace(/-/g,'').toUpperCase();
@@ -186,6 +183,10 @@ function startSchoolStaffInvitation_(params) {
         htmlBody:'<p>Hello '+escapeEmailHtml_(String(staff.First_Name||'')) + ',</p><p>Your school has invited you to activate your NiW staff account.</p><p><a href="'+escapeEmailHtml_(activationUrl)+'">Activate your staff account</a></p><p>This link expires in 72 hours and can only be used once.</p><p>If you did not expect this invitation, please ignore this email.</p><p>NiW Technologies</p>'
       });
       sheet.getRange(sheet.getLastRow(),8).setValue('SENT');
+      // Revoke the previous link only after the replacement email is delivered.
+      if (prior && ['PENDING','SENT','ACTIVATING'].indexOf(String(prior.Status))>=0) {
+        sheet.getRange(prior.__rowNumber,8).setValue('REVOKED');
+      }
     } catch (mailError) {
       sheet.getRange(sheet.getLastRow(),8).setValue('FAILED');
       sheet.getRange(sheet.getLastRow(),14).setValue(String(mailError&&mailError.code||'EMAIL_DELIVERY_FAILED').substring(0,100));
