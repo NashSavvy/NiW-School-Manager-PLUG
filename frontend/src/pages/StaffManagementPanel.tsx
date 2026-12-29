@@ -109,7 +109,7 @@ export default function StaffManagementPanel(){
     if(!selected||!invitationRole)return;
     setInvitationBusy(true);setInvitationMessage('');
     try{
-      const result=await staffApi('/api/school-staff/invite','POST',{staffId:selected.Staff_ID,roleId:invitationRole}) as {recipient:string;expiresAt:string};
+      const result=await staffApi('/api/school-staff/invite','POST',{staffId:selected.Staff_ID,...(selected.Staff_Category==='NON_TEACHING'?{roleId:invitationRole}:{})}) as {recipient:string;expiresAt:string};
       setInvitationMessage('Invitation sent to '+result.recipient+'. The secure link expires in 72 hours.');
     }catch(error){setInvitationMessage(error instanceof Error?error.message:'The staff invitation could not be sent.');}
     finally{setInvitationBusy(false);}
@@ -318,21 +318,18 @@ export default function StaffManagementPanel(){
         <section className="staff-section-divider staff-responsibility-editor">
           <div><h3>Staff account access</h3><p>Send a secure, single-use activation invitation to the email address saved on this staff record. This does not grant school-administrator access.</p></div>
           <div className="academic-form-grid">
-            <label>Staff access role *
-              <select value={invitationRole} onChange={event=>setInvitationRole(event.target.value)} required>
-                <option value="">Select least-privilege role</option>
-                {selected.Staff_Category==='TEACHING'?<>
-                  <option value="ROLE-CLASS-TEACHER">Class Teacher</option>
-                  <option value="ROLE-SUBJECT-TEACHER">Subject Teacher</option>
-                </>:<>
-                  <option value="ROLE-FEE-COLLECTOR">Fee Collector / Bursar</option>
-                  <option value="ROLE-ATTENDANCE-OFFICER">Attendance Officer</option>
-                  <option value="ROLE-ADMISSIONS-REGISTRAR">Admissions / Registrar</option>
-                  <option value="ROLE-AUDITOR-READONLY">Auditor / Read-only</option>
-                </>}
-              </select>
-            </label>
-            <div className="staff-form-actions"><button type="button" className="button button--primary" disabled={invitationBusy||saving||selected.Staff_Status!=='ACTIVE'||!selected.Email_Address||!invitationRole} onClick={()=>void inviteSelectedStaff()}>{invitationBusy?'Sending invitation…':'Send staff activation invitation'}</button></div>
+            {selected.Staff_Category==='TEACHING'
+              ? <p className="staff-account-invitation-note">Teaching staff receive one account invitation. Class Teacher, Subject Teacher and Rotational Teacher responsibilities are assigned separately through Class Management and Teaching Allocations. A teacher may hold several responsibilities at the same time.</p>
+              : <label>Staff access role *
+                  <select value={invitationRole} onChange={event=>setInvitationRole(event.target.value)} required>
+                    <option value="">Select least-privilege role</option>
+                    <option value="ROLE-FEE-COLLECTOR">Fee Collector / Bursar</option>
+                    <option value="ROLE-ATTENDANCE-OFFICER">Attendance Officer</option>
+                    <option value="ROLE-ADMISSIONS-REGISTRAR">Admissions / Registrar</option>
+                    <option value="ROLE-AUDITOR-READONLY">Auditor / Read-only</option>
+                  </select>
+                </label>}
+            <div className="staff-form-actions"><button type="button" className="button button--primary" disabled={invitationBusy||saving||selected.Staff_Status!=='ACTIVE'||!selected.Email_Address||(selected.Staff_Category==='NON_TEACHING'&&!invitationRole)} onClick={()=>void inviteSelectedStaff()}>{invitationBusy?'Sending invitation…':'Send staff activation invitation'}</button></div>
           </div>
           {invitationMessage&&<p className="staff-action-feedback" role="status">{invitationMessage}</p>}
           {!selected.Email_Address&&<p className="staff-delete-panel">Add and save a valid email address before sending an invitation.</p>}
