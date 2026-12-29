@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Brand from '../components/Brand';
 
 type Assignment = {
@@ -7,58 +7,148 @@ type Assignment = {
   termId: string; termName: string; startDate: string; endDate: string;
 };
 type AttendanceContext = {
-  staffId: string; staffName: string; schoolName: string; schoolCode: string;
-  asOfDate: string; accessStatus: string;
+  staffId: string; staffName: string; schoolId: string; schoolName: string;
+  schoolCode: string; asOfDate: string; accessStatus: string;
   effectiveClassAssignments: Assignment[]; upcomingClassAssignments: Assignment[];
 };
+type RegisterLearner = { learnerId: string; admissionNumber: string; fullName: string };
+type RegisterData = {
+  assignmentId: string; classId: string; className: string;
+  academicYearName: string; termName: string; attendanceDate: string;
+  session: string; learners: RegisterLearner[];
+};
+type Mark = '' | 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
+type SubmitResult = {
+  submissionId: string; submissionStatus: string;
+  learnerCount: number; recordedCount: number; unrecordedCount: number;
+};
+
+function readCsrfCookie() {
+  const entry = document.cookie.split('; ').find(value => value.startsWith('niw_staff_csrf='));
+  return entry ? decodeURIComponent(entry.slice('niw_staff_csrf='.length)) : '';
+}
 function dateLabel(value: string) {
   if (!value) return 'Not specified';
-  const date = new Date(value + 'T00:00:00');
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isNaN(date.getTime()) ? value : new Intl.DateTimeFormat('en-GH', {
+    day: '2-digit', month: 'short', year: 'numeric', timeZone: 'UTC'
+  }).format(date);
 }
+
 export default function StaffAttendanceWorkspace() {
   const [context,setContext]=useState<AttendanceContext|null>(null);
+  const [assignmentId,setAssignmentId]=useState('');
+  const [register,setRegister]=useState<RegisterData|null>(null);
+  const [marks,setMarks]=useState<Record<string,Mark>>({});
+  const [reasons,setReasons]=useState<Record<string,string>>({});
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(true);
+  const [registerBusy,setRegisterBusy]=useState(false);
+  const [submitBusy,setSubmitBusy]=useState(false);
+  const [submitted,setSubmitted]=useState<SubmitResult|null>(null);
+
   useEffect(()=>{
     let active=true;
     fetch('/api/school-staff/attendance-context',{credentials:'same-origin',cache:'no-store'})
       .then(async response=>{
         const payload=await response.json().catch(()=>({}));
         if(!response.ok||payload.ok!==true||!payload.data)throw new Error(payload.message||'Attendance access could not be verified.');
-        if(active)setContext(payload.data as AttendanceContext);
+        if(active){
+          const data=payload.data as AttendanceContext;
+          setContext(data);
+          if(data.effectiveClassAssignments.length)setAssignmentId(data.effectiveClassAssignments[0].assignmentId);
+        }
       })
       .catch(cause=>{if(active)setError(cause instanceof Error?cause.message:'Unable to load your attendance access.');})
       .finally(()=>{if(active)setBusy(false);});
     return ()=>{active=false;};
   },[]);
-  async function logout() {
-    const csrf=document.cookie.split('; ').find(value=>value.startsWith('niw_staff_csrf='));
-    const token=csrf?decodeURIComponent(csrf.slice('niw_staff_csrf='.length)):'';
-    const response=await fetch('/api/school-staff/logout',{method:'POST',credentials:'same-origin',headers:{'x-niw-csrf-token':token}});
-    if(response.ok)window.location.assign('/staff/login');
+
+  useEffect(()=>{
+    if(!assignmentId)return;
+    let active=true;
+    setRegisterBusy(true);setError('');setRegister(null);setMarks({});setReasons({});setSubmitted(null);
+    fetch('/api/school-staff/attendance-register?assignmentId='+encodeURIComponent(assignmentId),{
+      credentials:'same-origin',cache:'no-store'
+    }).then(async response=>{
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||payload.ok!==true||!payload.data)throw new Error(payload.message||'The daily learner register could not be loaded.');
+      if(active)setRegister(payload.data as RegisterData);
+    }).catch(cause=>{
+      if(active)setError(cause instanceof Error?cause.message:'Unable to load the learner register.');
+    }).finally(()=>{if(active)setRegisterBusy(false);});
+    return ()=>{active=false;};
+  },[assignmentId]);
+
+  const markedCount=useMemo(()=>Object.values(marks).filter(Boolean).length,[marks]);
+  const unrecordedCount=Math.max(0,(register?.learners.length||0)-markedCount);
+  function setMark(learnerId:string,value:Mark){setMarks(current=>({...current,[learnerId]:value}));}
+  function setReason(learnerId:string,value:string){setReasons(current=>({...current,[learnerId]:value}));}
+
+  async function submitAttendance(){
+    if(!register||!markedCount)return;
+    if(!window.confirm('Submit '+markedCount+' marked learner records for '+register.className+'? Unmarked learners will remain unrecorded.'))return;
+    setSubmitBusy(true);setError('');
+    try{
+      const entries=register.learners.filter(item=>marks[item.learnerId]).map(item=>({
+        learnerId:item.learnerId,status:marks[item.learnerId],reason:(reasons[item.learnerId]||'').trim()
+      }));
+      const response=await fetch('/api/school-staff/attendance-submit',{
+        method:'POST',credentials:'same-origin',
+        headers:{'Content-Type':'application/json','x-niw-csrf-token':readCsrfCookie()},
+        body:JSON.stringify({submission:{assignmentId:register.assignmentId,entries}})
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok||payload.ok!==true||!payload.data)throw new Error(payload.message||'Attendance could not be submitted.');
+      setSubmitted(payload.data as SubmitResult);
+    }catch(cause){
+      setError(cause instanceof Error?cause.message:'Attendance submission failed. Please try again.');
+    }finally{setSubmitBusy(false);}
   }
-  return <main className="staff-attendance-page">
-    <header className="staff-attendance-header"><Brand/><div className="staff-attendance-header-actions"><a href="/staff">My workspace</a><button type="button" className="button button--outline" onClick={logout}>Sign out</button></div></header>
-    <section className="staff-attendance-shell">
-      <div className="staff-attendance-kicker">STAFF WORKSPACE / LEARNER ATTENDANCE</div>
-      <div className="staff-attendance-title-row"><div><h1>Class attendance</h1><p>Only classes assigned to you as an effective Class Manager are shown here.</p></div><span className="staff-attendance-date">{context?dateLabel(context.asOfDate):'Verifying access'}</span></div>
-      {busy?<div className="staff-attendance-state" role="status">Verifying your identity and class responsibilities…</div>:
-       error?<div className="staff-attendance-state is-error" role="alert"><strong>Attendance access unavailable</strong><p>{error}</p><a href="/staff">Return to staff workspace</a></div>:
+
+  async function logout(){
+    const response=await fetch('/api/school-staff/logout',{method:'POST',credentials:'same-origin',
+      headers:{'x-niw-csrf-token':readCsrfCookie()}});
+    if(response.ok)window.location.assign('/staff/login');
+    else setError('Sign out could not be completed. Refresh and try again.');
+  }
+
+  return <main className="entry-page staff-daily-page">
+    <header className="entry-header"><Brand/><div className="staff-daily-header-actions"><a href="/staff">My workspace</a><button className="button button--outline" type="button" onClick={logout}>Sign out</button></div></header>
+    <section className="entry-card staff-daily-card">
+      <div className="entry-step-label">STAFF PORTAL · DAILY LEARNER ATTENDANCE</div>
+      {busy?<div className="staff-daily-state" role="status">Verifying your identity and class responsibilities…</div>:
+       error&&!context?<div className="form-notice form-notice--error" role="alert"><h1>Attendance access unavailable</h1><p>{error}</p><a href="/staff">Return to staff workspace</a></div>:
        context?<>
-        <section className="staff-attendance-profile"><div><span>STAFF ID</span><strong>{context.staffId}</strong></div><div><span>SCHOOL</span><strong>{context.schoolName}</strong><small>{context.schoolCode}</small></div><div><span>ACCESS</span><strong>{context.effectiveClassAssignments.length?'Active class responsibility':'No current class responsibility'}</strong></div></section>
-        <div className="staff-attendance-section-heading"><div><h2>Your assigned classes</h2><p>These assignments are effective today and authorise the class attendance workspace.</p></div><span>{context.effectiveClassAssignments.length} active</span></div>
-        {context.effectiveClassAssignments.length?
-          <div className="staff-attendance-grid">{context.effectiveClassAssignments.map(item=><article className="staff-attendance-class-card" key={item.assignmentId}>
-            <div className="staff-attendance-card-top"><span>CLASS MANAGER</span><span className="staff-attendance-active-dot">ACTIVE</span></div>
-            <h3>{item.className}</h3><p>{item.academicYearName} · {item.termName}</p>
-            <div className="staff-attendance-dates"><span>Effective from</span><strong>{dateLabel(item.startDate)}</strong><span>Assignment ends</span><strong>{dateLabel(item.endDate)}</strong></div>
-            <div className="staff-attendance-register-note"><strong>Daily register is the next attendance stage</strong><small>Your access is verified. Learner marking will be enabled after the register and submission workflow is implemented.</small></div>
-          </article>)}</div>:
-          <div className="staff-attendance-empty"><div className="staff-attendance-empty-icon">✓</div><h3>No active Class Manager assignment</h3><p>{context.upcomingClassAssignments.length?'Your future assignment is recorded but does not grant attendance access before its effective date.':'Ask your school administrator to assign you as Class Manager for the relevant class and academic period.'}</p></div>}
-        {context.upcomingClassAssignments.length>0&&<section className="staff-attendance-upcoming"><h2>Upcoming responsibilities</h2><p>These are visible for planning only. They do not grant attendance access yet.</p>{context.upcomingClassAssignments.map(item=><div key={item.assignmentId}><strong>{item.className}</strong><span>{item.academicYearName} · {item.termName}</span><span>Starts {dateLabel(item.startDate)}</span></div>)}</section>}
+        <div className="staff-daily-heading"><div><h1>Daily learner register</h1><p>Welcome, {context.staffName}. Only your effective Class Manager assignments are available.</p></div><div className="staff-daily-date">{dateLabel(context.asOfDate)}</div></div>
+        <div className="staff-daily-school">{context.schoolName} <span>·</span> {context.schoolCode} <span>·</span> Staff ID: {context.staffId}</div>
+        {!context.effectiveClassAssignments.length?
+          <div className="staff-daily-empty"><h2>No effective class responsibility</h2><p>Future assignments do not grant attendance access before their effective dates.</p></div>:
+          <>
+            <label className="staff-daily-field">Class responsibility
+              <select value={assignmentId} onChange={event=>setAssignmentId(event.target.value)}>
+                {context.effectiveClassAssignments.map(item=><option key={item.assignmentId} value={item.assignmentId}>{item.className} · {item.academicYearName} · {item.termName}</option>)}
+              </select>
+            </label>
+            {registerBusy?<div className="staff-daily-state" role="status">Loading the class learner register…</div>:
+             register?<>
+              <div className="staff-daily-register-meta"><strong>{register.className}</strong><span>{register.academicYearName} · {register.termName}</span><span>{dateLabel(register.attendanceDate)}</span><span>{register.learners.length} learners</span></div>
+              {submitted?
+                <div className="staff-daily-success" role="status"><h2>Attendance submitted successfully</h2><p>Submission reference: <strong>{submitted.submissionId}</strong></p><p>{submitted.recordedCount} marked · {submitted.unrecordedCount} unrecorded.</p><strong>Pending school review — these entries are not yet official attendance records.</strong></div>:
+                <>
+                 <p className="staff-daily-guidance">Select a status only for learners whose attendance you have verified. Leaving a learner blank keeps that learner unrecorded; the system will not mark them absent automatically.</p>
+                 {register.learners.length?
+                  <div className="staff-daily-table-wrap"><table className="staff-daily-table"><thead><tr><th>Learner</th><th>Admission no.</th><th>Attendance status</th><th>Note (optional)</th></tr></thead>
+                    <tbody>{register.learners.map((learner,index)=><tr key={learner.learnerId}><td><span className="staff-daily-row-number">{index+1}</span>{learner.fullName}</td><td>{learner.admissionNumber||'—'}</td><td><select aria-label={'Attendance status for '+learner.fullName} value={marks[learner.learnerId]||''} onChange={event=>setMark(learner.learnerId,event.target.value as Mark)}><option value="">Not recorded</option><option value="PRESENT">Present</option><option value="LATE">Late</option><option value="ABSENT">Absent</option><option value="EXCUSED">Excused</option></select></td><td><input aria-label={'Optional note for '+learner.fullName} maxLength={500} value={reasons[learner.learnerId]||''} onChange={event=>setReason(learner.learnerId,event.target.value)} placeholder="Optional note"/></td></tr>)}</tbody>
+                  </table></div>:
+                  <div className="staff-daily-empty"><h2>No active learners found</h2><p>There are no active learner records currently assigned to this class.</p></div>}
+                 <div className="staff-daily-submit-row"><div><strong>{markedCount} marked</strong><span>{unrecordedCount} unrecorded</span></div><button className="button button--primary" type="button" onClick={submitAttendance} disabled={!markedCount||submitBusy||!register.learners.length}>{submitBusy?'Submitting…':'Submit attendance'}</button></div>
+                </>}
+             </>:null}
+          </>}
+        {error&&context?<div className="form-notice form-notice--error" role="alert">{error}</div>:null}
        </>:null}
     </section>
-    <footer className="staff-attendance-footer">NiW School Manager PLUG · Secure school attendance workspace</footer>
+    <footer className="staff-daily-footer">NiW School Manager PLUG · Your school, your private workspace</footer>
   </main>;
 }
