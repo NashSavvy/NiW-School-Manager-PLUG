@@ -23,7 +23,7 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
   assert.match(panel, /Late/);
   assert.match(panel, /Excused/);
   assert.match(panel, /Administrator workspace — data connection pending/);
-  assert.match(panel, /Teachers assigned as Class Managers complete the daily learner registers from their staff login/);
+  assert.match(panel, /Daily learner attendance marking remains a staff-interface task/);
   const manager = read('frontend/src/components/ClassManagerControlPanel.tsx');
   assert.match(manager, /Assign Class Manager/);
   assert.match(manager, /Replace Class Manager/);
