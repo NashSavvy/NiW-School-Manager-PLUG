@@ -197,3 +197,43 @@ button, input { font: inherit; }
 .school-login-help { margin: 15px 0 0; color: #89958b; font-size: 9px; line-height: 1.6; text-align: center; }
 .school-login-option:focus-visible,.school-login-continue:focus-visible { outline: 3px solid rgba(139,207,117,.45); outline-offset: 2px; }
 @media (max-width: 680px) { .school-login-card { margin: 32px auto 25px; padding: 25px 19px; } .school-login-option { min-height: 88px; padding: 12px; gap: 10px; } }
+
+/* Staff attendance workspace — compact, class-first operational layout. */
+.staff-workspace-page{align-items:stretch}
+.staff-workspace-card{width:min(920px,calc(100vw - 36px));max-width:920px}
+.staff-workspace-loading{display:flex;align-items:center;gap:12px;padding:28px 0;color:var(--muted)}
+.staff-workspace-spinner{width:18px;height:18px;border:2px solid var(--line);border-top-color:var(--green);border-radius:50%;animation:staff-spin .8s linear infinite}
+@keyframes staff-spin{to{transform:rotate(360deg)}}
+.staff-workspace-welcome{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.staff-workspace-welcome h1{margin:0 0 5px;font-size:clamp(23px,3vw,30px);line-height:1.2}
+.staff-workspace-welcome p,.staff-workspace-section-heading p{margin:0;color:var(--muted)}
+.staff-identity-chip{display:grid;gap:3px;padding:10px 13px;background:#f2f5ef;border:1px solid var(--line);border-radius:10px;white-space:nowrap}
+.staff-identity-chip span,.staff-class-level{font-size:10px;font-weight:700;letter-spacing:.09em;color:var(--muted)}
+.staff-identity-chip strong{font-size:12px;color:var(--ink)}
+.staff-workspace-section-heading{padding:24px 0 16px}
+.staff-workspace-section-heading h2{margin:5px 0;font-size:21px}
+.staff-workspace-section-heading p{max-width:680px;font-size:13px}
+.staff-attendance-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.staff-attendance-summary>div{display:grid;gap:4px;padding:13px 15px;background:#f7f8f4;border:1px solid var(--line);border-radius:10px}
+.staff-attendance-summary span{font-size:11px;color:var(--muted)}
+.staff-attendance-summary strong{font-size:20px;color:var(--dark)}
+.staff-attendance-class-list{display:grid;gap:10px}
+.staff-attendance-class{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:15px 17px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.staff-attendance-class-main h3{margin:3px 0;font-size:17px}
+.staff-attendance-class-main p{margin:0;color:var(--muted);font-size:12px}
+.staff-attendance-class-main small{display:block;margin-top:5px;color:var(--muted);font-size:11px}
+.staff-attendance-class-access{display:grid;justify-items:end;gap:5px}
+.staff-access-status{padding:5px 10px;border-radius:20px;font-size:10px;font-weight:800;letter-spacing:.06em}
+.staff-access-status.is-active{background:#e8f4e7;color:#28613a}
+.staff-access-status.is-scheduled{background:#fff3d9;color:#8a641c}
+.staff-access-note{font-size:11px;color:var(--muted);text-align:right}
+.staff-workspace-empty{padding:32px 20px;text-align:center;background:#f8f9f6;border:1px dashed #cfd8ce;border-radius:12px}
+.staff-workspace-empty>span{font-size:28px;color:var(--green)}
+.staff-workspace-empty h3{margin:7px 0;font-size:17px}
+.staff-workspace-empty p{max-width:560px;margin:0 auto;color:var(--muted);font-size:13px}
+.staff-workspace-next-step{display:grid;gap:5px;margin-top:20px;padding:15px 17px;border-left:3px solid var(--gold);background:#faf8f1}
+.staff-workspace-next-step strong{font-size:13px}
+.staff-workspace-next-step p{margin:0;color:var(--muted);font-size:12px}
+.staff-workspace-next-step>span{font-size:11px;font-weight:700;color:var(--green)}
+@media(max-width:620px){.staff-workspace-welcome{display:grid}.staff-identity-chip{justify-self:start}.staff-attendance-summary{grid-template-columns:1fr 1fr}.staff-attendance-class{align-items:flex-start;flex-direction:column}.staff-attendance-class-access{justify-items:start}.staff-access-note{text-align:left}}
+@media(prefers-reduced-motion:reduce){.staff-workspace-spinner{animation:none}}
