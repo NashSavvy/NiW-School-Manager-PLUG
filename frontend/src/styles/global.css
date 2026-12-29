@@ -237,3 +237,50 @@ button, input { font: inherit; }
 .staff-workspace-next-step>span{font-size:11px;font-weight:700;color:var(--green)}
 @media(max-width:620px){.staff-workspace-welcome{display:grid}.staff-identity-chip{justify-self:start}.staff-attendance-summary{grid-template-columns:1fr 1fr}.staff-attendance-class{align-items:flex-start;flex-direction:column}.staff-attendance-class-access{justify-items:start}.staff-access-note{text-align:left}}
 @media(prefers-reduced-motion:reduce){.staff-workspace-spinner{animation:none}}
+
+
+/* Staff attendance workspace — clean, compact and responsive */
+.staff-attendance-page{min-height:100vh;background:#f5f7f5;color:#1d2b25}
+.staff-attendance-header{max-width:1180px;margin:0 auto;padding:22px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #e2e9e3}
+.staff-attendance-header-actions{display:flex;align-items:center;gap:20px}
+.staff-attendance-header-actions a{color:#315b46;text-decoration:none;font-size:13px;font-weight:650}
+.staff-attendance-shell{max-width:1120px;margin:42px auto;padding:0 28px 64px}
+.staff-attendance-kicker{font-size:10px;letter-spacing:.16em;font-weight:750;color:#63816f}
+.staff-attendance-title-row{display:flex;justify-content:space-between;align-items:flex-end;gap:20px;margin:12px 0 28px}
+.staff-attendance-title-row h1{font-size:clamp(28px,4vw,38px);letter-spacing:-.035em;margin:0;color:#1d3026}
+.staff-attendance-title-row p{margin:9px 0 0;color:#68776d;font-size:14px}
+.staff-attendance-date{background:#e8efe9;border:1px solid #dce7de;border-radius:30px;padding:9px 14px;color:#42624d;font-size:12px;font-weight:650;white-space:nowrap}
+.staff-attendance-profile{display:grid;grid-template-columns:1fr 1.4fr 1.2fr;gap:1px;background:#e0e8e1;border:1px solid #e0e8e1;border-radius:13px;overflow:hidden;margin-bottom:36px}
+.staff-attendance-profile>div{background:#fff;padding:17px 20px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.staff-attendance-profile span{font-size:9px;letter-spacing:.13em;color:#7c8b80;font-weight:750}
+.staff-attendance-profile strong{font-size:13px;color:#26392d;overflow-wrap:anywhere}
+.staff-attendance-profile small{font-size:11px;color:#839087}
+.staff-attendance-section-heading{display:flex;justify-content:space-between;align-items:end;margin-bottom:16px}
+.staff-attendance-section-heading h2,.staff-attendance-upcoming h2{font-size:19px;margin:0;color:#25392c}
+.staff-attendance-section-heading p,.staff-attendance-upcoming>p{font-size:12px;color:#78857b;margin:6px 0 0}
+.staff-attendance-section-heading>span{font-size:11px;color:#42664e;background:#e8f1e9;padding:7px 11px;border-radius:20px;font-weight:700}
+.staff-attendance-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(265px,1fr));gap:16px}
+.staff-attendance-class-card{background:#fff;border:1px solid #e1e9e2;border-radius:14px;padding:20px;box-shadow:0 5px 20px rgba(28,53,36,.035)}
+.staff-attendance-card-top{display:flex;justify-content:space-between;align-items:center;font-size:9px;letter-spacing:.1em;color:#7a897e;font-weight:750}
+.staff-attendance-active-dot{color:#2c7144;background:#eaf5ed;padding:5px 8px;border-radius:20px;letter-spacing:.04em}
+.staff-attendance-class-card h3{font-size:24px;letter-spacing:-.025em;margin:16px 0 5px;color:#23372a}
+.staff-attendance-class-card>p{font-size:12px;color:#718075;margin:0 0 18px}
+.staff-attendance-dates{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;border-top:1px solid #edf1ed;padding-top:14px}
+.staff-attendance-dates span{font-size:10px;color:#89958c}
+.staff-attendance-dates strong{font-size:11px;color:#43584a}
+.staff-attendance-register-note{margin-top:17px;background:#f5f8f5;border-left:3px solid #94b59a;padding:11px 12px;display:flex;flex-direction:column;gap:5px}
+.staff-attendance-register-note strong{font-size:11px;color:#395b42}
+.staff-attendance-register-note small{font-size:10px;line-height:1.5;color:#718076}
+.staff-attendance-empty,.staff-attendance-state{background:#fff;border:1px solid #e3eae4;border-radius:14px;padding:36px 24px;text-align:center;color:#66766a}
+.staff-attendance-empty-icon{margin:0 auto 12px;width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#edf4ee;color:#52795b;font-size:18px}
+.staff-attendance-empty h3{margin:0 0 8px;font-size:17px;color:#2c4032}
+.staff-attendance-empty p{max-width:540px;margin:0 auto;font-size:12px;line-height:1.65}
+.staff-attendance-state{margin-top:30px;font-size:13px}
+.staff-attendance-state.is-error{border-color:#f0d8d5;color:#8c3e37}
+.staff-attendance-state p{font-size:12px}
+.staff-attendance-upcoming{margin-top:30px;background:#fff;border:1px solid #e6eae6;border-radius:13px;padding:20px}
+.staff-attendance-upcoming>div{display:grid;grid-template-columns:1fr 1fr auto;gap:12px;padding:12px 0;border-bottom:1px solid #eef1ee;font-size:11px;color:#718075}
+.staff-attendance-upcoming>div:last-child{border-bottom:0}
+.staff-attendance-upcoming strong{color:#304638}
+.staff-attendance-footer{text-align:center;padding:22px;color:#8a968c;font-size:10px;border-top:1px solid #e4eae4}
+@media(max-width:680px){.staff-attendance-header{padding:16px 18px}.staff-attendance-shell{margin:28px auto;padding:0 18px 44px}.staff-attendance-title-row{align-items:flex-start;flex-direction:column}.staff-attendance-profile{grid-template-columns:1fr}.staff-attendance-profile>div{padding:13px 16px}.staff-attendance-upcoming>div{grid-template-columns:1fr;gap:5px}}
