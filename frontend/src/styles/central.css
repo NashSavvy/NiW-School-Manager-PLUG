@@ -121,3 +121,38 @@
 .detail-map-frame { overflow: hidden; margin-top: 12px; border: 1px solid #e0e7dd; border-radius: 7px; background: #eef2eb; }
 .detail-map-frame iframe { display: block; width: 100%; height: 210px; border: 0; }
 .detail-map-caption { padding: 8px 10px; color: #718076; background: #f8faf6; font-size: 8px; }
+
+
+/* Staff daily learner register */
+.staff-daily-page{min-height:100vh;padding:24px 16px;display:flex;flex-direction:column;align-items:center}
+.staff-daily-page .entry-header{width:min(1120px,100%);display:flex;align-items:center;justify-content:space-between;gap:16px}
+.staff-daily-header-actions{display:flex;align-items:center;gap:16px}
+.staff-daily-header-actions a{color:inherit;text-decoration:none;font-size:13px}
+.staff-daily-card{width:min(1120px,100%);margin:24px auto;padding:28px}
+.staff-daily-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;margin:12px 0}
+.staff-daily-heading h1{margin:0 0 6px;font-size:clamp(22px,3vw,30px)}
+.staff-daily-heading p,.staff-daily-guidance{margin:0;color:var(--muted,#667085);font-size:13px;line-height:1.6}
+.staff-daily-date{white-space:nowrap;font-size:13px;font-weight:600}
+.staff-daily-school{font-size:12px;color:var(--muted,#667085);padding:10px 0 18px;border-bottom:1px solid var(--border,#e5e7eb)}
+.staff-daily-field{display:grid;gap:7px;max-width:520px;margin:22px 0;font-size:12px;font-weight:600}
+.staff-daily-field select,.staff-daily-table select,.staff-daily-table input{min-height:38px;border:1px solid var(--border,#d0d5dd);border-radius:7px;padding:7px 10px;background:var(--surface,#fff);color:inherit;font:inherit}
+.staff-daily-register-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 14px;background:var(--surface-subtle,#f8fafc);border-radius:8px;font-size:12px}
+.staff-daily-register-meta strong{font-size:15px}
+.staff-daily-guidance{margin:16px 0}
+.staff-daily-table-wrap{width:100%;overflow-x:auto}
+.staff-daily-table{width:100%;border-collapse:collapse;font-size:12px;min-width:760px}
+.staff-daily-table th,.staff-daily-table td{padding:10px 9px;border-bottom:1px solid var(--border,#e5e7eb);text-align:left;vertical-align:middle}
+.staff-daily-table th{font-size:10px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted,#667085);font-weight:700}
+.staff-daily-table td:first-child{font-weight:600}
+.staff-daily-table select{min-width:132px}
+.staff-daily-table input{min-width:160px;width:100%}
+.staff-daily-row-number{display:inline-flex;width:22px;color:var(--muted,#667085);font-weight:400}
+.staff-daily-submit-row{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border,#e5e7eb)}
+.staff-daily-submit-row>div{display:flex;gap:16px;font-size:12px}
+.staff-daily-submit-row>div span{color:var(--muted,#667085)}
+.staff-daily-state,.staff-daily-empty{padding:24px 12px;text-align:center;color:var(--muted,#667085);font-size:13px}
+.staff-daily-empty h2{font-size:17px;color:inherit}
+.staff-daily-success{margin-top:20px;padding:18px;border:1px solid var(--border,#d0d5dd);border-radius:9px;font-size:13px;line-height:1.6}
+.staff-daily-success h2{margin:0 0 8px;font-size:18px}
+.staff-daily-footer{margin-top:auto;padding:16px;color:var(--muted,#667085);font-size:11px;text-align:center}
+@media(max-width:680px){.staff-daily-page{padding:12px 10px}.staff-daily-card{padding:18px 14px;margin:14px auto}.staff-daily-heading{display:block}.staff-daily-date{display:block;margin-top:10px}.staff-daily-submit-row{align-items:flex-start;flex-direction:column}.staff-daily-submit-row .button{width:100%}.staff-daily-header-actions{gap:9px}}
