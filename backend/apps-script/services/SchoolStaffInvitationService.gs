@@ -165,14 +165,7 @@ function startSchoolStaffInvitation_(params) {
       sendNiWEmail_({
         to:email,
         subject:'Activate your NiW School Manager staff account',
-        textBody:'Hello '+String(staff.First_Name||'')+',
-
-Your school has invited you to activate your NiW staff account. Use this secure link within 72 hours:
-'+activationUrl+'
-
-If you did not expect this invitation, please ignore this email.
-
-NiW Technologies',
+        textBody:'Hello '+String(staff.First_Name||'')+',\n\nYour school has invited you to activate your NiW staff account. Use this secure link within 72 hours:\n'+activationUrl+'\n\nIf you did not expect this invitation, please ignore this email.\n\nNiW Technologies',
         htmlBody:'<p>Hello '+escapeEmailHtml_(String(staff.First_Name||'')) + ',</p><p>Your school has invited you to activate your NiW staff account.</p><p><a href="'+escapeEmailHtml_(activationUrl)+'">Activate your staff account</a></p><p>This link expires in 72 hours and can only be used once.</p><p>If you did not expect this invitation, please ignore this email.</p><p>NiW Technologies</p>'
       });
       sheet.getRange(sheet.getLastRow(),8).setValue('SENT');
