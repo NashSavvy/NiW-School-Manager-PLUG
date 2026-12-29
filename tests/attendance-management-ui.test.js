@@ -15,13 +15,17 @@ test('Attendance has a dedicated routed workspace rather than the generic module
 
 test('Attendance workspace separates learner, staff, calendar and reporting workflows', () => {
   const panel = read('frontend/src/pages/AttendanceManagementPanel.tsx');
-  for (const section of ['Learner attendance', 'Staff attendance', 'School-day calendar', 'Attendance reports', 'Attendance settings']) {
+  for (const section of ['Learner oversight', 'Class Manager control', 'Staff attendance', 'School-day calendar', 'Attendance reports', 'Attendance settings']) {
     assert.ok(panel.includes(section), section + ' workflow must be present');
   }
   assert.match(panel, /Present/);
   assert.match(panel, /Absent/);
   assert.match(panel, /Late/);
   assert.match(panel, /Excused/);
+  assert.match(panel, /Administrator workspace — data connection pending/);
+  assert.match(panel, /Teachers assigned as Class Managers complete the daily learner registers from their staff login/);
+  assert.match(panel, /Assign Class Manager/);
+  assert.match(panel, /reassign, suspend, end or withdraw/i);
   assert.match(panel, /Attendance mode/);
   assert.match(panel, /Attendance threshold/);
   assert.match(panel, /Allow Late status/);
@@ -30,8 +34,8 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
 test('Attendance preview cannot create or modify school records before services are connected', () => {
   const panel = read('frontend/src/pages/AttendanceManagementPanel.tsx');
   assert.match(panel, /Interface ready — data connection pending/);
-  assert.match(panel, /disabled title="Attendance entry will be enabled/);
-  assert.match(panel, /disabled>Submit register/);
+  assert.match(panel, /disabled title="Assignment controls will be enabled/);
+  assert.doesNotMatch(panel, /Mark all present|Submit register/);
   assert.doesNotMatch(panel, /fetch\(|localStorage|SpreadsheetApp|google\.script/);
 });
 
