@@ -15,13 +15,16 @@ test('Attendance has a dedicated routed workspace rather than the generic module
 
 test('Attendance workspace separates learner, staff, calendar and reporting workflows', () => {
   const panel = read('frontend/src/pages/AttendanceManagementPanel.tsx');
-  for (const section of ['Learner attendance', 'Staff attendance', 'School-day calendar', 'Attendance reports']) {
+  for (const section of ['Learner attendance', 'Staff attendance', 'School-day calendar', 'Attendance reports', 'Attendance settings']) {
     assert.ok(panel.includes(section), section + ' workflow must be present');
   }
   assert.match(panel, /Present/);
   assert.match(panel, /Absent/);
   assert.match(panel, /Late/);
   assert.match(panel, /Excused/);
+  assert.match(panel, /Attendance mode/);
+  assert.match(panel, /Attendance threshold/);
+  assert.match(panel, /Allow Late status/);
 });
 
 test('Attendance preview cannot create or modify school records before services are connected', () => {
