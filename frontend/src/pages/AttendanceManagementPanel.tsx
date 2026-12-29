@@ -49,7 +49,7 @@ export default function AttendanceManagementPanel() {
       <div className="school-module-notice attendance-preview-notice">
         <strong><span className="attendance-notice-dot" /> Administrator workspace — data connection pending</strong>
         <span>
-          This area is for school administration, setup, monitoring, review and decisions. Teachers assigned as Class Managers complete the daily learner registers from their staff login. No school records are being loaded, created or changed in this preview.
+          This area is for school administration, setup, monitoring, review and decisions. The Class Manager control now connects to the existing Staff Management assignment ledger. Daily learner attendance marking remains a staff-interface task; register monitoring, calendar, reports and policy sections are still awaiting their own services.
         </span>
       </div>
 
