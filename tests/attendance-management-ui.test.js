@@ -31,12 +31,33 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
   assert.match(panel, /Allow Late status/);
 });
 
-test('Attendance preview cannot create or modify school records before services are connected', () => {
+test('Class Manager delegation is functional in the administrator attendance workspace', () => {
   const panel = read('frontend/src/pages/AttendanceManagementPanel.tsx');
-  assert.match(panel, /Interface ready — data connection pending/);
-  assert.match(panel, /disabled title="Assignment controls will be enabled/);
-  assert.doesNotMatch(panel, /Mark all present|Submit register/);
-  assert.doesNotMatch(panel, /fetch\(|localStorage|SpreadsheetApp|google\.script/);
+  const manager = read('frontend/src/components/ClassManagerControlPanel.tsx');
+  const staffService = read('backend/apps-script/services/StaffManagementService.gs');
+  const api = read('api/school-admin/[action].js');
+  const dispatcher = read('backend/apps-script/Code.gs');
+
+  assert.match(panel, /import ClassManagerControlPanel/);
+  assert.match(panel, /activeView === 'managers' && <ClassManagerControlPanel \/>/);
+  assert.match(manager, /api\\/school-admin\\/staff/);
+  assert.match(manager, /class-management-assign/);
+  assert.match(manager, /class-management-replace/);
+  assert.match(manager, /class-management-end/);
+  assert.match(manager, /Connected to Staff Management/);
+  assert.match(manager, /Confirm replacement/);
+  assert.match(manager, /Reason for ending/);
+  assert.match(api, /'class-management-assign'/);
+  assert.match(api, /'class-management-replace'/);
+  assert.match(api, /'class-management-end'/);
+  assert.match(staffService, /function createSchoolClassManagementAssignment_/);
+  assert.match(staffService, /function replaceSchoolClassManagementAssignment_/);
+  assert.match(staffService, /function endSchoolClassManagementAssignment_/);
+  assert.match(staffService, /staffClassManagementConflicts_/);
+  assert.match(dispatcher, /case 'createSchoolClassManagementAssignment'/);
+  assert.match(dispatcher, /case 'replaceSchoolClassManagementAssignment'/);
+  assert.match(dispatcher, /case 'endSchoolClassManagementAssignment'/);
+  assert.doesNotMatch(panel + manager, /Mark all present|Submit register/);
 });
 
 test('Learner attendance is explicitly designed for permanent-ID terminal report integration', () => {
