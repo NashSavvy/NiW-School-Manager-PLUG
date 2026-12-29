@@ -66,6 +66,8 @@ test('staff session membership is checked against active linked staff record and
   assert.match(service,/function assertStaffAccessHeaders_/);
   assert.match(service,/function getStaffAccountRecord_/);
   assert.match(service,/if \(!activeRoles\.length\)/);
+  assert.match(service,/activeRoleDefinitions\[String\(row\[rh\.indexOf\('Role_ID'\)\]\)\]===true/);
+  assert.match(service,/Scope_Type/);
 });
 
 test('staff account activation is exposed separately from administrator sign-in',()=>{
