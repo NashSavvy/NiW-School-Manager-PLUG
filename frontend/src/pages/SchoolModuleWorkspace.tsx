@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import SchoolWorkspaceNavigation from '../components/SchoolWorkspaceNavigation';
 import LearnerManagementPanel from './LearnerManagementPanel';
 import StaffManagementPanel from './StaffManagementPanel';
+import AttendanceManagementPanel from './AttendanceManagementPanel';
 import SchoolProfilePanel from '../components/SchoolProfilePanel';
 import '../styles/school-workspace.css';
 
@@ -1027,6 +1028,8 @@ export default function SchoolModuleWorkspace({ moduleKey }: { moduleKey: string
                 <AcademicSetupPanel schoolCode={schoolCode} view="school-management" />
               ) : moduleKey === 'academics' ? (
                 <AcademicSetupPanel schoolCode={schoolCode} view="academics" />
+              ) : moduleKey === 'attendance' ? (
+                <AttendanceManagementPanel />
               ) : (
                 <>
               <div className="school-module-breadcrumb">
