@@ -21,6 +21,10 @@
       "destination": "/index.html"
     },
     {
+      "source": "/activate-staff-account",
+      "destination": "/index.html"
+    },
+    {
       "source": "/school/(.*)",
       "destination": "/index.html"
     },
