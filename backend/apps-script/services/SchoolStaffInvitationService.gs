@@ -47,7 +47,6 @@ function startSchoolStaffInvitation_(params) {
     throw apiError_('INVALID_STAFF_INVITATION','The staff invitation request could not be validated.');
   }
 
-  var staffSheet = context.spreadsheet.getSheetByName('Staff');
   var staff = getStaffAccountRecord_(context.spreadsheet,context.schoolId,staffId);
   if (!staff || String(staff.Staff_Status || '').toUpperCase() !== 'ACTIVE') {
     throw apiError_('STAFF_NOT_INVITABLE','Only an active staff record can receive an account invitation.');
@@ -277,8 +276,12 @@ function getSchoolStaffMembership_(params) {
     throw apiError_('STAFF_MEMBERSHIP_NOT_FOUND','Staff membership could not be verified.');
   }
   var ss=SpreadsheetApp.openById(String(workspace.Workbook_ID));
+  var userSheet=ss.getSheetByName('School_Users');
+  var staffSheet=ss.getSheetByName('Staff');
+  var roleSheet=ss.getSheetByName('User_Role_Assignments');
+  if(!userSheet||!staffSheet||!roleSheet) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
   var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users;
-  var user=findWorkbookRecord_(ss.getSheetByName('School_Users'),uh,'Firebase_UID',uid);
+  var user=findWorkbookRecord_(userSheet,uh,'Firebase_UID',uid);
   if (!user||String(user.School_ID)!==schoolId||String(user.Linked_Person_Type)!=='STAFF'||
       String(user.Account_Status)!=='ACTIVE'||String(user.Invitation_Status)!=='ACCEPTED') {
     throw apiError_('STAFF_MEMBERSHIP_INACTIVE','Staff membership is inactive.');
@@ -288,7 +291,7 @@ function getSchoolStaffMembership_(params) {
       staffEmail_(staff.Email_Address||staff.Email||'')!==String(user.Email_Address||'').toLowerCase()) {
     throw apiError_('STAFF_MEMBERSHIP_INACTIVE','The linked staff record is inactive or no longer matches.');
   }
-  var roleSheet=ss.getSheetByName('User_Role_Assignments'), rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
+  var rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
   var roles=roleSheet.getLastRow()>1?roleSheet.getRange(2,1,roleSheet.getLastRow()-1,rh.length).getValues():[];
   var activeRoles=[];
   var today=new Date();today.setHours(0,0,0,0);
