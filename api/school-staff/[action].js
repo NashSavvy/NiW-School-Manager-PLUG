@@ -88,7 +88,7 @@ module.exports=async function schoolStaffAction(req,res) {
       const safeOrigin=origin&&new URL(origin).host===host?origin:protocol+'://'+host;
       const activationUrl=safeOrigin+'/activate-staff-account?token='+encodeURIComponent(rawToken);
       const data=await callCentralAppsScript('startSchoolStaffInvitation',{
-        schoolId:admin.schoolId,staffId,roleId,rawToken,activationUrl,actorEmail:admin.email
+        schoolId:admin.schoolId,firebaseUid:admin.uid,staffId,roleId,rawToken,activationUrl,actorEmail:admin.email
       },systemActor());
       return res.status(201).json({ok:true,data});
     }
