@@ -178,3 +178,22 @@ button, input { font: inherit; }
   border-color: #efd3ce;
 }
 .form-notice h1 { margin-top: 0; }
+
+/* School portal account selection */
+.school-login-card { width: min(560px,100%); margin: 48px auto 35px; background: #fff; border: 1px solid #e1e7e1; border-radius: 13px; padding: 36px; box-shadow: 0 20px 55px rgba(31,57,77,.07); }
+.school-login-card h1 { color: var(--dark); font: 700 28px/1.2 'Source Sans 3',Arial,sans-serif; letter-spacing: -.25px; margin: 12px 0 9px; }
+.school-login-options { display: grid; gap: 11px; margin: 25px 0 18px; }
+.school-login-option { width: 100%; display: flex; align-items: center; gap: 13px; min-height: 92px; padding: 15px; text-align: left; border: 1px solid #e1e7e1; border-radius: 9px; background: #fff; color: var(--ink); cursor: pointer; transition: border-color .16s ease,background .16s ease,box-shadow .16s ease; }
+.school-login-option:hover { border-color: #b9cbb5; background: #fbfcfa; }
+.school-login-option.is-selected { border-color: #6f9b68; background: #f5f9f2; box-shadow: 0 0 0 2px rgba(113,157,104,.12); }
+.school-login-option-icon { width: 42px; height: 42px; flex: 0 0 42px; display: grid; place-items: center; border-radius: 10px; color: #477d4d; background: #eaf3e6; font-size: 20px; }
+.school-login-option-icon--staff { color: #8b713e; background: #f6f0e4; }
+.school-login-option-copy { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
+.school-login-option-copy strong { color: #29382d; font-size: 13px; font-weight: 700; }
+.school-login-option-copy small { color: #758178; font-size: 10px; line-height: 1.55; }
+.school-login-option-check { width: 20px; height: 20px; flex: 0 0 20px; display: grid; place-items: center; border: 1px solid #d8e1d6; border-radius: 50%; color: white; font-size: 11px; }
+.school-login-option.is-selected .school-login-option-check { border-color: var(--green); background: var(--green); }
+.school-login-continue { min-height: 46px; }
+.school-login-help { margin: 15px 0 0; color: #89958b; font-size: 9px; line-height: 1.6; text-align: center; }
+.school-login-option:focus-visible,.school-login-continue:focus-visible { outline: 3px solid rgba(139,207,117,.45); outline-offset: 2px; }
+@media (max-width: 680px) { .school-login-card { margin: 32px auto 25px; padding: 25px 19px; } .school-login-option { min-height: 88px; padding: 12px; gap: 10px; } }
