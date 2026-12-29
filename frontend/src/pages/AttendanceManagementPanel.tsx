@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import '../styles/school-workspace.css';
 
-type AttendanceView = 'learners' | 'staff' | 'calendar' | 'reports';
+type AttendanceView = 'learners' | 'staff' | 'calendar' | 'reports' | 'settings';
 
 const VIEWS: { id: AttendanceView; label: string; description: string }[] = [
   { id: 'learners', label: 'Learner attendance', description: 'Daily class register' },
   { id: 'staff', label: 'Staff attendance', description: 'Staff presence register' },
   { id: 'calendar', label: 'School-day calendar', description: 'Open days and closures' },
-  { id: 'reports', label: 'Attendance reports', description: 'Summaries and trends' }
+  { id: 'reports', label: 'Attendance reports', description: 'Summaries and trends' },
+  { id: 'settings', label: 'Attendance settings', description: 'Rules and permissions' }
 ];
 
 const LEARNER_COLUMNS = ['Learner ID', 'Learner name', 'Class', 'Attendance status', 'Time recorded', 'Recorded by', 'Notes'];
@@ -178,6 +179,29 @@ export default function AttendanceManagementPanel() {
             <div><strong>Countable days</strong><p>Only confirmed open instructional days and approved half days contribute to the attendance denominator.</p></div>
             <div><strong>Non-instructional days</strong><p>Weekends, holidays and closed days are excluded. A class-specific closure can override the school-wide calendar.</p></div>
           </div>
+        </section>
+      )}
+
+      {activeView === 'settings' && (
+        <section className="school-panel attendance-section">
+          <div className="school-panel-heading">
+            <div><h2>Attendance settings and permissions</h2><p>School-wide attendance rules will be configured here and applied consistently across attendance entry and reports.</p></div>
+            <span className="attendance-connection-state">Settings not connected</span>
+          </div>
+          <div className="attendance-settings-grid">
+            <label>Attendance mode<select disabled defaultValue=""><option value="">Select attendance mode</option><option>Daily</option><option>By session</option></select><small>Determines whether a learner is marked once per school day or for each configured session.</small></label>
+            <label>Default attendance session<select disabled defaultValue=""><option value="">Select default session</option><option>Full school day</option><option>Morning</option><option>Afternoon</option></select><small>Used as the default session when a register is opened.</small></label>
+            <label>Attendance threshold (%)<input type="number" min="0" max="100" disabled placeholder="Set school threshold" /><small>Optional threshold used for attendance monitoring and alerts.</small></label>
+          </div>
+          <div className="attendance-settings-toggles">
+            <label><input type="checkbox" disabled /> Allow Late status <small>Enable or disable the Late attendance status.</small></label>
+            <label><input type="checkbox" disabled /> Allow Excused status <small>Enable or disable Excused attendance with a recorded reason.</small></label>
+          </div>
+          <div className="attendance-settings-access">
+            <div><strong>Permission controls</strong><p>Separate permissions will govern viewing, recording, correcting and exporting attendance. Access will be enforced by the backend and restricted to each user’s school and authorised class scope.</p></div>
+            <div><strong>Correction and approval policy</strong><p>Submitted records will be corrected through a traceable revision process. The original entry, revised entry, reason, actor and timestamp will be retained for audit.</p></div>
+          </div>
+          <div className="attendance-settings-footnote">These controls are displayed for workflow review only. No attendance policy or permission setting can be changed until the attendance services are connected.</div>
         </section>
       )}
 
