@@ -24,7 +24,15 @@ function clearStaffCookies(req,res) {
     STAFF_CSRF_COOKIE+'=; Path=/; SameSite=Lax; Max-Age=0'+flag
   ]);
 }
-function assertSchoolAdminCsrf(req) {\n  assertSameOrigin(req);\n  const cookies=parseCookies(req), header=String(req.headers?.['x-niw-csrf-token']||'');\n  if(!cookies.niw_school_csrf||!header||!safeEqual(cookies.niw_school_csrf,header)) {\n    const error=new Error('The security token is missing or invalid. Refresh the page and try again.');\n    error.statusCode=403;throw error;\n  }\n}\nfunction assertStaffCsrf(req) {
+function assertSchoolAdminCsrf(req) {
+  assertSameOrigin(req);
+  const cookies=parseCookies(req), header=String(req.headers?.['x-niw-csrf-token']||'');
+  if(!cookies.niw_school_csrf||!header||!safeEqual(cookies.niw_school_csrf,header)) {
+    const error=new Error('The security token is missing or invalid. Refresh the page and try again.');
+    error.statusCode=403;throw error;
+  }
+}
+function assertStaffCsrf(req) {
   assertSameOrigin(req);
   const cookies=parseCookies(req), header=String(req.headers?.['x-niw-csrf-token']||'');
   if(!cookies[STAFF_CSRF_COOKIE]||!header||!safeEqual(cookies[STAFF_CSRF_COOKIE],header)) {
@@ -76,7 +84,7 @@ module.exports=async function schoolStaffAction(req,res) {
   try {
     if(action==='invite') {
       if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
-      assertSameOrigin(req);
+      assertSchoolAdminCsrf(req);
       const admin=await verifySchoolAdministrator(req);
       const staffId=String(req.body?.staffId||'').trim();
       const roleId=String(req.body?.roleId||'');
