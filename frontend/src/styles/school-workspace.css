@@ -1967,3 +1967,17 @@
 .attendance-feedback--error{border:1px solid #efd5ce;background:#fff7f4;color:#99503d}
 .attendance-feedback--success{border:1px solid #dcebd7;background:#f5faf2;color:#4c7546}
 @media(max-width:640px){.class-manager-summary{grid-template-columns:1fr}.class-manager-form{grid-template-columns:1fr}.class-manager-form>.school-panel-heading,.class-manager-form-note,.class-manager-form-actions{grid-column:1}}
+
+
+/* Staff invitation delivery feedback */
+.staff-invitation-button{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;min-width:230px;transition:transform .18s ease,box-shadow .18s ease,opacity .18s ease}
+.staff-invitation-button:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(20,40,30,.16)}
+.staff-invitation-button.is-sending{cursor:progress;opacity:.92;animation:staff-invitation-pulse 1.35s ease-in-out infinite}
+.staff-invitation-spinner{width:17px;height:17px;flex:0 0 17px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:staff-invitation-spin .75s linear infinite}
+.staff-invitation-feedback{display:flex;align-items:center;gap:.55rem;margin:.65rem 0 0;padding:.7rem .85rem;border-radius:9px;font-weight:600}
+.staff-invitation-feedback.is-success{color:#17643a;background:#eaf7ef;border:1px solid #b9e2c7}
+.staff-invitation-feedback.is-error{color:#9b2c2c;background:#fff1f0;border:1px solid #f0c3bf}
+.staff-invitation-check{display:inline-grid;place-items:center;width:21px;height:21px;flex:0 0 21px;border-radius:50%;color:#fff;background:#23834d;font-size:13px;font-weight:800}
+@keyframes staff-invitation-spin{to{transform:rotate(360deg)}}
+@keyframes staff-invitation-pulse{0%,100%{box-shadow:0 0 0 0 rgba(35,131,77,0)}50%{box-shadow:0 0 0 5px rgba(35,131,77,.12)}}
+@media(prefers-reduced-motion:reduce){.staff-invitation-spinner,.staff-invitation-button.is-sending{animation:none}}
