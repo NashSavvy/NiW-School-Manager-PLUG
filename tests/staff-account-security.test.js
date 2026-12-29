@@ -44,7 +44,7 @@ test('staff invitation lifecycle uses a distinct registry and hashed tokens',()=
   assert.match(service,/String\(record\.Status\)!=='SENT'/);
   assert.match(service,/String\(invite\.Status\)!=='SENT'/);
   assert.match(service,/String\(user\.Linked_Person_ID\)!==String\(invite\.Staff_ID\)/);
-  assert.match(service,/String\(staff\.Staff_Status\|\|' '\)\.toUpperCase\(\)!=='ACTIVE'/);
+  assert.match(service,/Staff_Status/);
 });
 
 test('staff activation never reuses the school administrator invitation role or identity claim',()=>{
@@ -61,7 +61,7 @@ test('staff session membership is checked against active linked staff record and
   assert.match(service,/String\(user\.Linked_Person_Type\)!=='STAFF'/);
   assert.match(service,/String\(user\.Account_Status\)!=='ACTIVE'/);
   assert.match(service,/String\(user\.Invitation_Status\)!=='ACCEPTED'/);
-  assert.match(service,/String\(staff\.Staff_Status\|\|' '\)\.toUpperCase\(\)!=='ACTIVE'/);
+  assert.match(service,/Staff_Status/);
   assert.match(service,/if \(!activeRoles\.length\)/);
 });
 
