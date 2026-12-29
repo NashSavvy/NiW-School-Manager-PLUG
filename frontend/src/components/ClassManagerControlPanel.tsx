@@ -248,9 +248,9 @@ export default function ClassManagerControlPanel() {
             <tbody>
               {activeAssignments.length ? activeAssignments.map((item) => {
                 const effectiveState = assignmentState(item);
-                // Keep the register's assignment label ACTIVE for every active ledger record.
-                // Effective-date checks remain unchanged and continue to govern staff access.
-                const displayState = String(item.Assignment_Status).toUpperCase() === 'ACTIVE' ? 'ACTIVE' : effectiveState;
+                // Display the true effective state, including SCHEDULED for future assignments.
+                // Effective-date checks also continue to govern staff access.
+                const displayState = effectiveState;
                 const canChange = ['ACTIVE', 'SCHEDULED', 'SUSPENDED'].includes(effectiveState);
                 return <tr key={item.Management_Assignment_ID}>
                   <td>{item.Staff_ID}</td>
