@@ -112,7 +112,7 @@ export default function StaffManagementPanel(){
     try{
       const result=await staffApi('/api/school-staff/invite','POST',{staffId:selected.Staff_ID,...(selected.Staff_Category==='NON_TEACHING'?{roleId:invitationRole}:{})}) as {recipient:string;expiresAt:string;status?:string};
       if(result.status!=='SENT')throw new Error('The invitation email was not confirmed as sent. Please try again or contact NiW support.');
-      const firstName=String(selected.First_Name||selected.Full_Name||'staff member').trim().split(/\\s+/)[0];
+      const firstName=String(selected.First_Name||selected.Full_Name||'staff member').trim().split(/\s+/)[0];
       setInvitationMessage('Invitation successfully sent to '+firstName+'.');
     }catch(error){setInvitationMessage(error instanceof Error?error.message:'The staff invitation could not be sent.');}
     finally{setInvitationBusy(false);}
