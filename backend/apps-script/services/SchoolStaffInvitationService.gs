@@ -91,6 +91,29 @@ function startSchoolStaffInvitation_(params) {
   var lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
+    // Re-read all identity-critical records after acquiring the lock. The first
+    // validation above is intentionally repeated here to close concurrent
+    // invitation races that could otherwise create duplicate School_Users rows.
+    staff = staffFindRow_(staffSheet,'Staff_ID',staffId,context.schoolId);
+    if (!staff || String(staff.Staff_Status || '').toUpperCase() !== 'ACTIVE' ||
+        staffEmail_(staff.Email_Address || staff.Email || '') !== email) {
+      throw apiError_('STAFF_NOT_INVITABLE','The staff record changed and is no longer eligible for invitation.');
+    }
+    var lockedIdentity = findWorkbookRecord_(users,uh,'Linked_Person_ID',staffId);
+    if ((!existing && lockedIdentity) ||
+        (existing && (!lockedIdentity || String(lockedIdentity.User_ID)!==userId))) {
+      throw apiError_('STAFF_IDENTITY_CONFLICT','The staff identity changed during invitation preparation. Retry after refreshing the staff record.');
+    }
+    var lockedEmail = findWorkbookRecord_(users,uh,'Email_Address',email);
+    if (!existing && lockedEmail) {
+      throw apiError_('STAFF_EMAIL_ALREADY_LINKED','This email address is already linked to a school account.');
+    }
+    role = findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId);
+    if (role && String(role.Assignment_Status)==='ACTIVE') {
+      throw apiError_('STAFF_ROLE_ALREADY_ACTIVE','The selected staff role is already active.');
+    }
+    if (role && String(role.Assignment_Status)!=='PENDING_ACTIVATION') role=null;
+
     var sheet = getSchoolStaffInvitationsSheet_();
     var prior = findStaffInvitationByUser_(sheet,String(context.schoolId),userId);
     if (prior && String(prior.Status)==='SENT' && Date.now()-new Date(String(prior.Created_At)).getTime()<5*60*1000) {
