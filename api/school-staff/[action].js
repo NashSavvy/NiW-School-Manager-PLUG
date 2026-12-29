@@ -24,7 +24,7 @@ function clearStaffCookies(req,res) {
     STAFF_CSRF_COOKIE+'=; Path=/; SameSite=Lax; Max-Age=0'+flag
   ]);
 }
-function assertStaffCsrf(req) {
+function assertSchoolAdminCsrf(req) {\n  assertSameOrigin(req);\n  const cookies=parseCookies(req), header=String(req.headers?.['x-niw-csrf-token']||'');\n  if(!cookies.niw_school_csrf||!header||!safeEqual(cookies.niw_school_csrf,header)) {\n    const error=new Error('The security token is missing or invalid. Refresh the page and try again.');\n    error.statusCode=403;throw error;\n  }\n}\nfunction assertStaffCsrf(req) {
   assertSameOrigin(req);
   const cookies=parseCookies(req), header=String(req.headers?.['x-niw-csrf-token']||'');
   if(!cookies[STAFF_CSRF_COOKIE]||!header||!safeEqual(cookies[STAFF_CSRF_COOKIE],header)) {
@@ -56,7 +56,7 @@ async function verifyStaffSession(req) {
   let decoded;
   try{decoded=await getFirebaseAdminAuth().verifySessionCookie(cookie,true);}
   catch{const e=new Error('Your staff session has expired. Please sign in again.');e.statusCode=401;throw e;}
-  if(decoded.niwSchoolAdmin===true||!decoded.niwSchoolId||decoded.email_verified!==true) {
+  if(decoded.niwSchoolAdmin===true||decoded.niwStaff!==true||!decoded.niwSchoolId||decoded.email_verified!==true) {
     const e=new Error('This account is not authorised for staff access.');e.statusCode=403;throw e;
   }
   const membership=await callCentralAppsScript('getSchoolStaffMembership',{
@@ -128,11 +128,11 @@ module.exports=async function schoolStaffAction(req,res) {
       if(!idToken||idToken.length>12000||!schoolCode)return res.status(400).json({ok:false,message:'Enter your School Code and sign-in details.'});
       const auth=getFirebaseAdminAuth(), decoded=await auth.verifyIdToken(idToken,true);
       const authTime=Number(decoded.auth_time)*1000;
-      if(!Number.isFinite(authTime)||Date.now()-authTime>5*60*1000||decoded.email_verified!==true||decoded.niwSchoolAdmin===true) {
+      if(!Number.isFinite(authTime)||Date.now()-authTime>5*60*1000||decoded.email_verified!==true||decoded.niwSchoolAdmin===true||decoded.niwStaff!==true||!decoded.niwSchoolId) {
         return res.status(403).json({ok:false,message:'This account is not authorised for staff access.'});
       }
       const membership=await callCentralAppsScript('getSchoolStaffMembership',{
-        firebaseUid:decoded.uid||decoded.sub,schoolId:String(req.body?.schoolId||'')
+        firebaseUid:decoded.uid||decoded.sub,schoolId:String(decoded.niwSchoolId)
       },systemActor());
       if(membership.schoolCode.toUpperCase()!==schoolCode||
          membership.email.toLowerCase()!==String(decoded.email||'').toLowerCase()) {
