@@ -62,6 +62,7 @@ test('staff session membership is checked against active linked staff record and
   assert.match(service,/String\(user\.Account_Status\)!=='ACTIVE'/);
   assert.match(service,/String\(user\.Invitation_Status\)!=='ACCEPTED'/);
   assert.match(service,/Staff_Status/);
+  assert.match(service,/function getStaffAccountRecord_/);
   assert.match(service,/if \(!activeRoles\.length\)/);
 });
 
