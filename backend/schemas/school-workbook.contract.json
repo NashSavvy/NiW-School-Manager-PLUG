@@ -2,12 +2,12 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
   "title": "NiW School Manager PLUG per-school workbook contract",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
   "dateFormat": "YYYY-MM-DD",
   "timestampFormat": "ISO-8601 UTC",
   "moneyStorage": "Amounts are stored as integer Ghana pesewas; user-facing views format to GHS.",
-  "tabCount": 54,
+  "tabCount": 56,
   "tabs": {
     "School_Profile": {
       "headers": [
@@ -953,6 +953,39 @@
         "Updated_At"
       ],
       "primaryKey": "Selection_ID"
+    },
+    "Attendance_Submissions": {
+      "headers": [
+        "Submission_ID",
+        "School_ID",
+        "Class_ID",
+        "Academic_Year_ID",
+        "Term_ID",
+        "Attendance_Date",
+        "Session",
+        "Submission_Status",
+        "Submitted_By",
+        "Submitted_At",
+        "Reviewed_By",
+        "Reviewed_At",
+        "Review_Notes",
+        "Learner_Count",
+        "Recorded_Count",
+        "Unrecorded_Count",
+        "Created_At",
+        "Updated_At"
+      ]
+    },
+    "Attendance_Submission_Items": {
+      "headers": [
+        "Submission_Item_ID",
+        "School_ID",
+        "Submission_ID",
+        "Learner_ID",
+        "Attendance_Status",
+        "Reason",
+        "Created_At"
+      ]
     }
   },
   "attendanceSummary": {
