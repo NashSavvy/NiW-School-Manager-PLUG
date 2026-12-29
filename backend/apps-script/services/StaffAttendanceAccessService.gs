@@ -136,6 +136,7 @@ function getSchoolStaffAttendanceContext_(params) {
 
   return {
     staffId: membership.staffId,
+    userId: membership.userId,
     staffName: String(staff.Full_Name || [staff.First_Name, staff.Middle_Name, staff.Last_Name].filter(Boolean).join(' ')),
     schoolId: schoolId,
     schoolCode: membership.schoolCode,
