@@ -244,6 +244,11 @@ function completeSchoolStaffInvitation_(params) {
     }
     var users=context.spreadsheet.getSheetByName('School_Users');
     var roles=context.spreadsheet.getSheetByName('User_Role_Assignments');
+    var staffSheet=context.spreadsheet.getSheetByName('Staff');
+    if(!users||!roles||!staffSheet) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
+    assertStaffAccessHeaders_(users,['User_ID','School_ID','Firebase_UID','Email_Address','Linked_Person_Type','Linked_Person_ID','Account_Status','Invitation_Status']);
+    assertStaffAccessHeaders_(roles,['Assignment_ID','School_ID','User_ID','Role_ID','Scope_Type','Scope_ID','Start_Date','End_Date','Assignment_Status']);
+    assertStaffAccessHeaders_(staffSheet,['Staff_ID','School_ID','Staff_Category','Email_Address','Staff_Status']);
     var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users, rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
     var user=findWorkbookRecord_(users,uh,'User_ID',String(invite.User_ID));
     var role=findStaffRoleAssignment_(roles,rh,String(invite.User_ID),String(invite.School_ID),String(invite.Role_ID));
@@ -376,7 +381,6 @@ function getStaffInvitationWorkspace_(schoolId) {
     throw apiError_('STAFF_MEMBERSHIP_INVALID','The staff membership could not be verified.');
   }
   var spreadsheet=SpreadsheetApp.openById(String(workspace.Workbook_ID));
-  ensureSchoolWorkbookSchemaForRequest_(spreadsheet,schoolId);
   return {schoolId:schoolId,spreadsheet:spreadsheet};
 }
 
