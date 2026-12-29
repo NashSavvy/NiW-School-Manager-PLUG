@@ -85,6 +85,7 @@ export default function SchoolStaffWorkspaceHome() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
   const [logoutBusy, setLogoutBusy] = useState(false);
+  const [attendanceOpening, setAttendanceOpening] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -135,6 +136,12 @@ export default function SchoolStaffWorkspaceHome() {
     load();
     return () => { active = false; };
   }, []);
+
+  function openDailyRegister() {
+    if (attendanceOpening) return;
+    setAttendanceOpening(true);
+    window.setTimeout(() => window.location.assign('/staff/attendance'), 180);
+  }
 
   async function logout() {
     setLogoutBusy(true);
@@ -255,7 +262,7 @@ export default function SchoolStaffWorkspaceHome() {
               <strong>Attendance workflow</strong>
               <p>Your identity and Class Manager scope are connected. Open the daily learner register for an effective class assignment. Future assignments remain visible but cannot be used early.</p>
               {effectiveAssignments.length > 0 ? (
-                <a className="button button--primary" href="/staff/attendance">Open daily learner register</a>
+                <button className="button button--primary staff-workspace-open-register" type="button" onClick={openDailyRegister} disabled={attendanceOpening} aria-busy={attendanceOpening}>{attendanceOpening?<><span className="staff-workspace-button-spinner" aria-hidden="true"/>Opening daily learner register…</>:"Open daily learner register"}</button>
               ) : (
                 <span>No effective class assignment is available for attendance today.</span>
               )}
