@@ -54,8 +54,7 @@ function startSchoolStaffInvitation_(params) {
   var activationUrl = String(params.activationUrl || '');
   var roleId = String(params.roleId || '');
   if (!staffId || !/^[A-Za-z0-9_-]{40,100}$/.test(rawToken) ||
-      activationUrl.indexOf('https://') !== 0 || activationUrl.length > 2000 ||
-      NIW_STAFF_ALLOWED_ROLES_.indexOf(roleId) < 0) {
+      activationUrl.indexOf('https://') !== 0 || activationUrl.length > 2000) {
     throw apiError_('INVALID_STAFF_INVITATION','The staff invitation request could not be validated.');
   }
 
@@ -65,10 +64,13 @@ function startSchoolStaffInvitation_(params) {
   }
   var email = staffEmail_(staff.Email_Address || staff.Email || '');
   if (!email) throw apiError_('STAFF_EMAIL_REQUIRED','Add a valid email address to the staff record before activation.');
-  var teachingRole = roleId==='ROLE-CLASS-TEACHER' || roleId==='ROLE-SUBJECT-TEACHER';
-  if ((String(staff.Staff_Category).toUpperCase()==='TEACHING' && !teachingRole) ||
-      (String(staff.Staff_Category).toUpperCase()==='NON_TEACHING' && teachingRole)) {
-    throw apiError_('INVALID_STAFF_INVITATION','The selected account role does not match this staff category.');
+  var staffCategory = String(staff.Staff_Category||'').toUpperCase();
+  var isTeachingStaff = staffCategory === 'TEACHING';
+  if ((isTeachingStaff && roleId) ||
+      (!isTeachingStaff && NIW_STAFF_ALLOWED_ROLES_.indexOf(roleId) < 0)) {
+    throw apiError_('INVALID_STAFF_INVITATION',isTeachingStaff
+      ? 'Teaching staff invitations activate the staff account only. Assign class and subject responsibilities separately.'
+      : 'Select an approved non-teaching account role.');
   }
 
   var users = context.spreadsheet.getSheetByName('School_Users');
@@ -97,7 +99,7 @@ function startSchoolStaffInvitation_(params) {
     userId = 'USR-' + Utilities.getUuid().replace(/-/g,'').substring(0,20).toUpperCase();
   }
 
-  var role = findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId);
+  var role = roleId ? findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId) : null;
   if (role && String(role.Assignment_Status)==='ACTIVE') {
     throw apiError_('STAFF_ROLE_ALREADY_ACTIVE','The selected staff role is already active.');
   }
@@ -124,7 +126,7 @@ function startSchoolStaffInvitation_(params) {
     if (lockedEmail && String(lockedEmail.User_ID)!==userId) {
       throw apiError_('STAFF_EMAIL_ALREADY_LINKED','This email address is already linked to a school account.');
     }
-    role = findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId);
+    role = roleId ? findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId) : null;
     if (role && String(role.Assignment_Status)==='ACTIVE') {
       throw apiError_('STAFF_ROLE_ALREADY_ACTIVE','The selected staff role is already active.');
     }
@@ -156,7 +158,7 @@ function startSchoolStaffInvitation_(params) {
         createdUser = true;
       }
 
-      if (!role) {
+      if (roleId && !role) {
         roleAssignmentId = 'URA-'+Utilities.getUuid().replace(/-/g,'').toUpperCase();
         var roleRecord = {
           Assignment_ID:roleAssignmentId,
@@ -168,7 +170,7 @@ function startSchoolStaffInvitation_(params) {
         };
         roles.appendRow(rh.map(function(h){return roleRecord[h]===undefined?'':roleRecord[h];}));
         createdRoleId = roleAssignmentId;
-      } else {
+      } else if (roleId && role) {
         previousRoleSnapshot = roles.getRange(role.__rowNumber,1,1,rh.length).getValues()[0];
         roles.getRange(role.__rowNumber,rh.indexOf('Assignment_Status')+1).setValue('PENDING_ACTIVATION');
       }
@@ -253,34 +255,39 @@ function completeSchoolStaffInvitation_(params) {
     assertStaffAccessHeaders_(staffSheet,['Staff_ID','School_ID','Staff_Category','Email_Address','Staff_Status']);
     var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users, rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
     var user=findWorkbookRecord_(users,uh,'User_ID',String(invite.User_ID));
-    var role=findStaffRoleAssignment_(roles,rh,String(invite.User_ID),String(invite.School_ID),String(invite.Role_ID));
-    var roleDefinition=findWorkbookRecord_(roleDefinitions,NIW_SCHOOL_WORKBOOK_TABS_.Roles,'Role_ID',String(invite.Role_ID));
+    var hasAccountRole = Boolean(String(invite.Role_ID||''));
+    var role=hasAccountRole?findStaffRoleAssignment_(roles,rh,String(invite.User_ID),String(invite.School_ID),String(invite.Role_ID)):null;
+    var roleDefinition=hasAccountRole?findWorkbookRecord_(roleDefinitions,NIW_SCHOOL_WORKBOOK_TABS_.Roles,'Role_ID',String(invite.Role_ID)):null;
     if (!user||String(user.School_ID)!==String(invite.School_ID)||
         String(user.Linked_Person_Type)!=='STAFF'||String(user.Linked_Person_ID)!==String(invite.Staff_ID)||
         String(user.Email_Address).toLowerCase()!==String(invite.Email_Address).toLowerCase()||
         String(user.Account_Status)!=='INVITED'||String(user.Invitation_Status)!=='PREPARED'||
-        String(user.Firebase_UID||'')||!role||String(role.Assignment_Status)!=='PENDING_ACTIVATION'||
-        String(role.Scope_Type)!=='SCHOOL'||String(role.Scope_ID)!==String(invite.School_ID)||
-        !roleDefinition||String(roleDefinition.School_ID)!==String(invite.School_ID)||String(roleDefinition.Role_Status)!=='ACTIVE') {
+        String(user.Firebase_UID||'')||
+        (hasAccountRole&&(!role||String(role.Assignment_Status)!=='PENDING_ACTIVATION'||
+          String(role.Scope_Type)!=='SCHOOL'||String(role.Scope_ID)!==String(invite.School_ID)||
+          !roleDefinition||String(roleDefinition.School_ID)!==String(invite.School_ID)||String(roleDefinition.Role_Status)!=='ACTIVE'))||
+        (!hasAccountRole&&String(staff.Staff_Category||'').toUpperCase()!=='TEACHING')) {
       throw apiError_('STAFF_MEMBERSHIP_INVALID','The staff membership could not be verified.');
     }
-    var now=new Date().toISOString(), userRow=user.__rowNumber, roleRow=role.__rowNumber;
+    var now=new Date().toISOString(), userRow=user.__rowNumber, roleRow=role?role.__rowNumber:0;
     var snapshot=users.getRange(userRow,1,1,uh.length).getValues()[0];
-    var roleSnapshot=roles.getRange(roleRow,1,1,rh.length).getValues()[0];
+    var roleSnapshot=role?roles.getRange(roleRow,1,1,rh.length).getValues()[0]:null;
     var invitationSnapshot=sheet.getRange(invite.__rowNumber,1,1,NIW_STAFF_INVITATION_HEADERS_.length).getValues()[0];
     try {
       users.getRange(userRow,uh.indexOf('Firebase_UID')+1).setValue(uid);
       users.getRange(userRow,uh.indexOf('Account_Status')+1).setValue('ACTIVE');
       users.getRange(userRow,uh.indexOf('Invitation_Status')+1).setValue('ACCEPTED');
       users.getRange(userRow,uh.indexOf('Updated_At')+1).setValue(now);
-      roles.getRange(roleRow,rh.indexOf('Assignment_Status')+1).setValue('ACTIVE');
-      roles.getRange(roleRow,rh.indexOf('Assigned_By')+1).setValue('STAFF_INVITATION');
+      if (role) {
+        roles.getRange(roleRow,rh.indexOf('Assignment_Status')+1).setValue('ACTIVE');
+        roles.getRange(roleRow,rh.indexOf('Assigned_By')+1).setValue('STAFF_INVITATION');
+      }
       sheet.getRange(invite.__rowNumber,8).setValue('ACTIVATED');
       sheet.getRange(invite.__rowNumber,12).setValue(now);
       sheet.getRange(invite.__rowNumber,13).setValue(uid);
     } catch (error) {
       users.getRange(userRow,1,1,uh.length).setValues([snapshot]);
-      roles.getRange(roleRow,1,1,rh.length).setValues([roleSnapshot]);
+      if (roleSnapshot) roles.getRange(roleRow,1,1,rh.length).setValues([roleSnapshot]);
       sheet.getRange(invite.__rowNumber,1,1,NIW_STAFF_INVITATION_HEADERS_.length).setValues([invitationSnapshot]);
       throw error;
     }
@@ -347,10 +354,17 @@ function getSchoolStaffMembership_(params) {
       activeRoles.push(String(row[rh.indexOf('Role_ID')]));
     }
   });
-  if (!activeRoles.length) throw apiError_('STAFF_ROLE_INACTIVE','No active staff role is assigned to this account.');
+  var staffCategory=String(staff.Staff_Category||'').toUpperCase();
+  // Teaching staff authenticate as staff identities; their actual permissions
+  // come from effective Class_Management_Assignments and Teacher_Assignments.
+  // Non-teaching staff still require an explicit least-privilege account role.
+  if (staffCategory!=='TEACHING' && !activeRoles.length) {
+    throw apiError_('STAFF_ROLE_INACTIVE','No active staff role is assigned to this account.');
+  }
   return {uid:uid,userId:String(user.User_ID),schoolId:schoolId,
     schoolCode:String(school.School_Code||''),schoolName:String(school.School_Full_Name||''),
-    email:String(user.Email_Address||''),staffId:String(user.Linked_Person_ID),roles:activeRoles};
+    email:String(user.Email_Address||''),staffId:String(user.Linked_Person_ID),
+    staffCategory:staffCategory,roles:activeRoles};
 }
 
 function findStaffInvitationByHash_(sheet,hash) {
