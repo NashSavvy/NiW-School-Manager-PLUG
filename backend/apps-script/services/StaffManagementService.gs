@@ -1381,6 +1381,7 @@ function transitionSchoolClassManagementAssignment_(params) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+    ensureWorkbookHeaderRow_(sheet, NIW_SCHOOL_WORKBOOK_TABS_.Class_Management_Assignments);
     var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
     if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
     var before = found.values.slice(), record = staffObject_(found.headers, before);
