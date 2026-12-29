@@ -244,19 +244,24 @@ function completeSchoolStaffInvitation_(params) {
     }
     var users=context.spreadsheet.getSheetByName('School_Users');
     var roles=context.spreadsheet.getSheetByName('User_Role_Assignments');
+    var roleDefinitions=context.spreadsheet.getSheetByName('Roles');
     var staffSheet=context.spreadsheet.getSheetByName('Staff');
-    if(!users||!roles||!staffSheet) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
+    if(!users||!roles||!roleDefinitions||!staffSheet) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable.');
     assertStaffAccessHeaders_(users,['User_ID','School_ID','Firebase_UID','Email_Address','Linked_Person_Type','Linked_Person_ID','Account_Status','Invitation_Status']);
     assertStaffAccessHeaders_(roles,['Assignment_ID','School_ID','User_ID','Role_ID','Scope_Type','Scope_ID','Start_Date','End_Date','Assignment_Status']);
+    assertStaffAccessHeaders_(roleDefinitions,['Role_ID','School_ID','Role_Name','Role_Status']);
     assertStaffAccessHeaders_(staffSheet,['Staff_ID','School_ID','Staff_Category','Email_Address','Staff_Status']);
     var uh=NIW_SCHOOL_WORKBOOK_TABS_.School_Users, rh=NIW_SCHOOL_WORKBOOK_TABS_.User_Role_Assignments;
     var user=findWorkbookRecord_(users,uh,'User_ID',String(invite.User_ID));
     var role=findStaffRoleAssignment_(roles,rh,String(invite.User_ID),String(invite.School_ID),String(invite.Role_ID));
+    var roleDefinition=findWorkbookRecord_(roleDefinitions,NIW_SCHOOL_WORKBOOK_TABS_.Roles,'Role_ID',String(invite.Role_ID));
     if (!user||String(user.School_ID)!==String(invite.School_ID)||
         String(user.Linked_Person_Type)!=='STAFF'||String(user.Linked_Person_ID)!==String(invite.Staff_ID)||
         String(user.Email_Address).toLowerCase()!==String(invite.Email_Address).toLowerCase()||
         String(user.Account_Status)!=='INVITED'||String(user.Invitation_Status)!=='PREPARED'||
-        String(user.Firebase_UID||'')||!role||String(role.Assignment_Status)!=='PENDING_ACTIVATION') {
+        String(user.Firebase_UID||'')||!role||String(role.Assignment_Status)!=='PENDING_ACTIVATION'||
+        String(role.Scope_Type)!=='SCHOOL'||String(role.Scope_ID)!==String(invite.School_ID)||
+        !roleDefinition||String(roleDefinition.School_ID)!==String(invite.School_ID)||String(roleDefinition.Role_Status)!=='ACTIVE') {
       throw apiError_('STAFF_MEMBERSHIP_INVALID','The staff membership could not be verified.');
     }
     var now=new Date().toISOString(), userRow=user.__rowNumber, roleRow=role.__rowNumber;
