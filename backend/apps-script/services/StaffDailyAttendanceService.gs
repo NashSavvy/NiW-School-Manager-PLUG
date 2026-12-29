@@ -140,6 +140,11 @@ function getSchoolStaffAttendanceRegister_(params) {
     }
   }
 
+  if (!termId) {
+    throw apiError_('ATTENDANCE_TERM_NOT_FOUND',
+      'No active academic term covers today. Ask the school administrator to verify the academic calendar.');
+  }
+
   return {
     schoolId: scope.schoolId,
     staffId: scope.staffId,
