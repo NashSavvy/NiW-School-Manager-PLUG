@@ -62,7 +62,7 @@ test('register UI exposes only explicit attendance statuses and requires a delib
   assert.match(page,/LATE/);
   assert.match(page,/ABSENT/);
   assert.match(page,/EXCUSED/);
-  assert.match(page,/disabled=\{!markedCount/);
+  assert.match(page,/disabled=\{!register\.attendanceReady\|\|!markedCount/);
   assert.match(page,/Pending school review/);
 });
 
