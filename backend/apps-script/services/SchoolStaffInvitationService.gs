@@ -389,6 +389,10 @@ function getStaffAccountRecord_(spreadsheet,schoolId,staffId) {
 function assertStaffAccessHeaders_(sheet,required) {
   var actual=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0]
     .map(function(value){return String(value||'').trim();});
-  var missing=required.filter(function(header){return actual.indexOf(header)<0;});
-  if(missing.length) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable or incompatible.');
+  var previous=-1, invalidOrder=required.some(function(header){
+    var index=actual.indexOf(header);
+    if(index<0||index<=previous)return true;
+    previous=index;return false;
+  });
+  if(invalidOrder) throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING','The school access tables are unavailable or incompatible.');
 }
