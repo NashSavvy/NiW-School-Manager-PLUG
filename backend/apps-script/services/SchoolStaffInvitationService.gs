@@ -126,41 +126,59 @@ function startSchoolStaffInvitation_(params) {
     var expires = new Date(Date.now()+72*60*60*1000).toISOString();
     var invitationId = 'STINV-' + Utilities.getUuid().replace(/-/g,'').toUpperCase();
 
-    if (!existing) {
-      var record = {
-        User_ID:userId,School_ID:String(context.schoolId),Firebase_UID:'',
-        First_Name:String(staff.First_Name||''),Last_Name:String(staff.Last_Name||''),
-        Email_Address:email,Phone_Number:String(staff.Phone_Number||''),
-        Linked_Person_Type:'STAFF',Linked_Person_ID:staffId,
-        Account_Status:'INVITED',Invitation_Status:'PREPARED',
-        Created_At:now,Updated_At:now
-      };
-      users.appendRow(uh.map(function(h){return record[h]===undefined?'':record[h];}));
-    }
-
-    if (!role) {
-      var roleRecord = {
-        Assignment_ID:'URA-'+Utilities.getUuid().replace(/-/g,'').toUpperCase(),
-        School_ID:String(context.schoolId),User_ID:userId,Role_ID:roleId,
-        Scope_Type:'SCHOOL',Scope_ID:String(context.schoolId),
-        Academic_Year_ID:'',Start_Date:new Date().toISOString().slice(0,10),
-        End_Date:'',Assignment_Status:'PENDING_ACTIVATION',
-        Assigned_By:String(params.actorEmail||'SCHOOL_ADMIN'),Created_At:now
-      };
-      roles.appendRow(rh.map(function(h){return roleRecord[h]===undefined?'':roleRecord[h];}));
-    } else {
-      roles.getRange(role.__rowNumber,rh.indexOf('Assignment_Status')+1).setValue('PENDING_ACTIVATION');
-    }
-
+    var createdUser = false, createdRoleId = '', invitationCreated = false, previousRoleSnapshot = null;
+    var roleAssignmentId = '';
     var hash = bytesToHex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,rawToken,Utilities.Charset.UTF_8));
-    var row = {
-      Invitation_ID:invitationId,Token_Hash:hash,School_ID:String(context.schoolId),
-      User_ID:userId,Staff_ID:staffId,Email_Address:email,Role_ID:roleId,
-      Status:'PENDING',Expires_At:expires,Created_At:now,
-      Created_By:String(params.actorEmail||'SCHOOL_ADMIN'),Activated_At:'',
-      Firebase_UID:'',Last_Error:''
-    };
-    sheet.appendRow(NIW_STAFF_INVITATION_HEADERS_.map(function(h){return row[h]||'';}));
+    try {
+      if (!existing) {
+        var userRecord = {
+          User_ID:userId,School_ID:String(context.schoolId),Firebase_UID:'',
+          First_Name:String(staff.First_Name||''),Last_Name:String(staff.Last_Name||''),
+          Email_Address:email,Phone_Number:String(staff.Phone_Number||''),
+          Linked_Person_Type:'STAFF',Linked_Person_ID:staffId,
+          Account_Status:'INVITED',Invitation_Status:'PREPARED',
+          Created_At:now,Updated_At:now
+        };
+        users.appendRow(uh.map(function(h){return userRecord[h]===undefined?'':userRecord[h];}));
+        createdUser = true;
+      }
+
+      if (!role) {
+        roleAssignmentId = 'URA-'+Utilities.getUuid().replace(/-/g,'').toUpperCase();
+        var roleRecord = {
+          Assignment_ID:roleAssignmentId,
+          School_ID:String(context.schoolId),User_ID:userId,Role_ID:roleId,
+          Scope_Type:'SCHOOL',Scope_ID:String(context.schoolId),
+          Academic_Year_ID:'',Start_Date:new Date().toISOString().slice(0,10),
+          End_Date:'',Assignment_Status:'PENDING_ACTIVATION',
+          Assigned_By:String(params.actorEmail||'SCHOOL_ADMIN'),Created_At:now
+        };
+        roles.appendRow(rh.map(function(h){return roleRecord[h]===undefined?'':roleRecord[h];}));
+        createdRoleId = roleAssignmentId;
+      } else {
+        previousRoleSnapshot = roles.getRange(role.__rowNumber,1,1,rh.length).getValues()[0];
+        roles.getRange(role.__rowNumber,rh.indexOf('Assignment_Status')+1).setValue('PENDING_ACTIVATION');
+      }
+
+      var invitationRecord = {
+        Invitation_ID:invitationId,Token_Hash:hash,School_ID:String(context.schoolId),
+        User_ID:userId,Staff_ID:staffId,Email_Address:email,Role_ID:roleId,
+        Status:'PENDING',Expires_At:expires,Created_At:now,
+        Created_By:String(params.actorEmail||'SCHOOL_ADMIN'),Activated_At:'',
+        Firebase_UID:'',Last_Error:''
+      };
+      sheet.appendRow(NIW_STAFF_INVITATION_HEADERS_.map(function(h){return invitationRecord[h]||'';}));
+      invitationCreated = true;
+    } catch (writeError) {
+      if (invitationCreated) {
+        var createdInvite = findStaffInvitationByHash_(sheet,hash);
+        if (createdInvite) sheet.deleteRow(createdInvite.__rowNumber);
+      }
+      if (createdRoleId) staffDeleteRow_(context.spreadsheet,'User_Role_Assignments','Assignment_ID',createdRoleId,context.schoolId);
+      if (previousRoleSnapshot && role) roles.getRange(role.__rowNumber,1,1,rh.length).setValues([previousRoleSnapshot]);
+      if (createdUser) staffDeleteRow_(context.spreadsheet,'School_Users','User_ID',userId,context.schoolId);
+      throw writeError;
+    }
     try {
       sendNiWEmail_({
         to:email,
