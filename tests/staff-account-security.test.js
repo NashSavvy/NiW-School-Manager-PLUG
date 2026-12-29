@@ -62,6 +62,8 @@ test('staff session membership is checked against active linked staff record and
   assert.match(service,/String\(user\.Account_Status\)!=='ACTIVE'/);
   assert.match(service,/String\(user\.Invitation_Status\)!=='ACCEPTED'/);
   assert.match(service,/Staff_Status/);
+  assert.match(service,/staff\.Staff_Category/);
+  assert.match(service,/function assertStaffAccessHeaders_/);
   assert.match(service,/function getStaffAccountRecord_/);
   assert.match(service,/if \(!activeRoles\.length\)/);
 });
@@ -69,6 +71,7 @@ test('staff session membership is checked against active linked staff record and
 test('staff account activation is exposed separately from administrator sign-in',()=>{
   assert.match(panel,/api\/school-staff\/invite/);
   assert.match(panel,/Send staff activation invitation/);
+  assert.match(panel,/selected\.Staff_Category==='TEACHING'/);
   assert.match(app,/\/activate-staff-account/);
   assert.match(app,/\/staff\/login/);
   assert.match(app,/\/staff'\) return <SchoolStaffWorkspaceHome/);
