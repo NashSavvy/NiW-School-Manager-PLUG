@@ -247,20 +247,23 @@ export default function ClassManagerControlPanel() {
             <thead><tr>{['Staff ID', 'Assigned staff member', 'Class', 'Academic year / term', 'Effective dates', 'Status', 'Management action'].map((label) => <th key={label}>{label}</th>)}</tr></thead>
             <tbody>
               {activeAssignments.length ? activeAssignments.map((item) => {
-                const state = assignmentState(item);
-                const canChange = ['ACTIVE', 'SCHEDULED', 'SUSPENDED'].includes(state);
+                const effectiveState = assignmentState(item);
+                // Keep the register's assignment label ACTIVE for every active ledger record.
+                // Effective-date checks remain unchanged and continue to govern staff access.
+                const displayState = String(item.Assignment_Status).toUpperCase() === 'ACTIVE' ? 'ACTIVE' : effectiveState;
+                const canChange = ['ACTIVE', 'SCHEDULED', 'SUSPENDED'].includes(effectiveState);
                 return <tr key={item.Management_Assignment_ID}>
                   <td>{item.Staff_ID}</td>
                   <td>{item.Staff_Name || 'Staff record unavailable'}</td>
                   <td>{item.Class_Name || item.Class_ID}</td>
                   <td>{item.Academic_Year_Name || item.Academic_Year_ID} / {item.Term_Name || (item.Term_ID ? item.Term_ID : 'All Terms')}</td>
                   <td>{item.Start_Date || '—'} to {item.End_Date || '—'}</td>
-                  <td><span className={'class-manager-status class-manager-status--' + state.toLowerCase()}>{state}</span></td>
+                  <td><span className={'class-manager-status class-manager-status--' + displayState.toLowerCase()}>{displayState}</span></td>
                   <td><div className="class-manager-actions">
-                    {canChange && <button type="button" className="button button--outline button--small" onClick={() => openReplace(item)}>Replace</button>}
-                    {canChange && <button type="button" className="button button--outline button--small" onClick={() => openEnd(item)}>End</button>}
-                    {state === 'ACTIVE' && <button type="button" className="button button--outline button--small" onClick={() => openTransition(item, 'suspend')}>Suspend</button>}
-                    {state === 'SUSPENDED' && <button type="button" className="button button--primary button--small" onClick={() => openTransition(item, 'resume')}>Resume</button>}
+                    {canChange && <button type="button" className="button class-manager-action class-manager-action--replace" onClick={() => openReplace(item)}>Replace</button>}
+                    {effectiveState === 'ACTIVE' && <button type="button" className="button class-manager-action class-manager-action--suspend" onClick={() => openTransition(item, 'suspend')}>Suspend</button>}
+                    {canChange && <button type="button" className="button class-manager-action class-manager-action--end" onClick={() => openEnd(item)}>End</button>}
+                    {effectiveState === 'SUSPENDED' && <button type="button" className="button class-manager-action class-manager-action--resume" onClick={() => openTransition(item, 'resume')}>Resume</button>}
                     {!canChange && <span>History only</span>}
                   </div></td>
                 </tr>;
