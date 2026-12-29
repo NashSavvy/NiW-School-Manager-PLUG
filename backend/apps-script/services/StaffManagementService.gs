@@ -48,69 +48,6 @@ function staffClassManagementAssignmentIsEffective_(assignment, classMap, yearMa
   return (!start || start <= currentDate) && (!end || end >= currentDate);
 }
 
-/**
- * Returns the signed-in staff member's attendance scope.
- * Identity is re-resolved from Firebase UID; no client-supplied Staff ID is trusted.
- * Only effective Class Manager assignments grant daily class-register access.
- */
-function getSchoolStaffAttendanceContext_(params) {
-  var schoolId = String(params.schoolId || '').trim();
-  var firebaseUid = String(params.firebaseUid || '').trim();
-  if (!/^SCH-[0-9]{6}$/.test(schoolId) || !/^[A-Za-z0-9_-]{10,128}$/.test(firebaseUid)) {
-    throw apiError_('STAFF_MEMBERSHIP_NOT_FOUND', 'Staff attendance access could not be verified.');
-  }
-
-  var membership = getSchoolStaffMembership_({ schoolId: schoolId, firebaseUid: firebaseUid });
-  var context = getSchoolAcademicContext_({ schoolId: membership.schoolId });
-  var today = Utilities.formatDate(new Date(), 'UTC', 'yyyy-MM-dd');
-  var assignments = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
-  var classes = readAcademicRows_(context.spreadsheet, 'Classes', context.schoolId);
-  var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
-  var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
-  var classMap = {}, yearMap = {}, termMap = {};
-  classes.forEach(function (item) { classMap[String(item.Class_ID)] = item; });
-  years.forEach(function (item) { yearMap[String(item.Academic_Year_ID)] = item; });
-  terms.forEach(function (item) { termMap[String(item.Term_ID)] = item; });
-
-  var scoped = assignments.filter(function (item) {
-    return String(item.School_ID) === context.schoolId &&
-      String(item.Staff_ID) === membership.staffId &&
-      staffClassManagementAssignmentIsDisplayable_(item, classMap, yearMap, termMap, today);
-  }).map(function (item) {
-    var effective = staffClassManagementAssignmentIsEffective_(item, classMap, yearMap, termMap, today);
-    var schoolClass = classMap[String(item.Class_ID)];
-    var year = yearMap[String(item.Academic_Year_ID)];
-    var term = item.Term_ID ? termMap[String(item.Term_ID)] : null;
-    return {
-      assignmentId: String(item.Management_Assignment_ID || ''),
-      classId: String(item.Class_ID),
-      className: String(schoolClass.Class_Name || ''),
-      educationLevel: String(schoolClass.Education_Level || ''),
-      academicYearId: String(item.Academic_Year_ID),
-      academicYearName: String(year.Academic_Year_Name || ''),
-      termId: String(item.Term_ID || ''),
-      termName: term ? String(term.Term_Name || '') : 'All terms',
-      startDate: String(item.Start_Date || ''),
-      endDate: String(item.End_Date || ''),
-      status: effective ? 'ACTIVE' : 'SCHEDULED',
-      canRecordAttendance: effective
-    };
-  }).sort(function (a, b) {
-    return a.className.localeCompare(b.className) || a.startDate.localeCompare(b.startDate);
-  });
-
-  return {
-    staffId: membership.staffId,
-    schoolId: membership.schoolId,
-    schoolCode: membership.schoolCode,
-    schoolName: membership.schoolName,
-    asOfDate: today,
-    assignments: scoped,
-    activeAssignments: scoped.filter(function (item) { return item.canRecordAttendance; }),
-    scheduledAssignments: scoped.filter(function (item) { return !item.canRecordAttendance; })
-  };
-}
-
 function getSchoolStaffWorkspace_(params) {
   var context = getSchoolAcademicContext_(params);
   var migrated = staffMigrateLegacyTeachers_(context);
