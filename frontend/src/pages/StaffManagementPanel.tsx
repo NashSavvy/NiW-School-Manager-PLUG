@@ -76,6 +76,9 @@ export default function StaffManagementPanel(){
   const [classFilter,setClassFilter]=useState('ALL');
   const [feedback,setFeedback]=useState<Feedback|null>(null);
   const [allocationStaffId,setAllocationStaffId]=useState('');
+  const [invitationRole,setInvitationRole]=useState('');
+  const [invitationBusy,setInvitationBusy]=useState(false);
+  const [invitationMessage,setInvitationMessage]=useState('');
 
   async function load(showLoading=true){
     if(showLoading)setLoading(true);
@@ -102,12 +105,22 @@ export default function StaffManagementPanel(){
 
 
   function setFormValue<K extends keyof FormState>(key:K,value:FormState[K]){setForm(current=>({...current,[key]:value}));}
+  async function inviteSelectedStaff(){
+    if(!selected||!invitationRole)return;
+    setInvitationBusy(true);setInvitationMessage('');
+    try{
+      const result=await staffApi('/api/school-staff/invite','POST',{staffId:selected.Staff_ID,roleId:invitationRole}) as {recipient:string;expiresAt:string};
+      setInvitationMessage('Invitation sent to '+result.recipient+'. The secure link expires in 72 hours.');
+    }catch(error){setInvitationMessage(error instanceof Error?error.message:'The staff invitation could not be sent.');}
+    finally{setInvitationBusy(false);}
+  }
+
   function openProfile(record:StaffRecord){
     const manager=classManagementAssignments.filter(x=>x.Staff_ID===record.Staff_ID&&['ACTIVE','SUSPENDED'].includes(String(x.Assignment_Status).toUpperCase())).sort((a,b)=>String(b.Start_Date).localeCompare(String(a.Start_Date)))[0];
     const selections=teachingClassSelections.filter(x=>x.Staff_ID===record.Staff_ID&&String(x.Selection_Status||'ACTIVE').toUpperCase()==='ACTIVE').sort((a,b)=>String(b.Start_Date).localeCompare(String(a.Start_Date)));
     const selectionGroup=selections[0];
     const grouped=selectionGroup?selections.filter(x=>x.Academic_Year_ID===selectionGroup.Academic_Year_ID&&String(x.Term_ID||'')===String(selectionGroup.Term_ID||'')&&x.Start_Date===selectionGroup.Start_Date&&x.End_Date===selectionGroup.End_Date):[];
-    setSelected(record);setDraft({firstName:record.First_Name||'',middleName:record.Middle_Name||'',lastName:record.Last_Name||'',category:record.Staff_Category,role:record.Role||'',department:record.Department||'',phone:record.Phone_Number||'',email:record.Email_Address||'',address:record.Residential_Address||'',highestQualification:record.Highest_Qualification||'',professionalQualification:record.Professional_Qualification||'',specialisation:record.Specialisation||'',employmentType:record.Employment_Type||'',employmentStartDate:record.Employment_Start_Date||'',employmentEndDate:record.Employment_End_Date||'',classManagerEnabled:Boolean(manager),classManagerClassId:manager?.Class_ID||'',classManagerAcademicYearId:manager?.Academic_Year_ID||'',classManagerTermId:manager?.Term_ID||'',classManagerStartDate:manager?.Start_Date||'',classManagerEndDate:manager?.End_Date||'',teachingClassIds:grouped.map(x=>x.Class_ID),teachingAcademicYearId:selectionGroup?.Academic_Year_ID||'',teachingTermId:selectionGroup?.Term_ID||'',teachingStartDate:selectionGroup?.Start_Date||'',teachingEndDate:selectionGroup?.End_Date||''});
+    setSelected(record);setInvitationRole('');setInvitationMessage('');setDraft({firstName:record.First_Name||'',middleName:record.Middle_Name||'',lastName:record.Last_Name||'',category:record.Staff_Category,role:record.Role||'',department:record.Department||'',phone:record.Phone_Number||'',email:record.Email_Address||'',address:record.Residential_Address||'',highestQualification:record.Highest_Qualification||'',professionalQualification:record.Professional_Qualification||'',specialisation:record.Specialisation||'',employmentType:record.Employment_Type||'',employmentStartDate:record.Employment_Start_Date||'',employmentEndDate:record.Employment_End_Date||'',classManagerEnabled:Boolean(manager),classManagerClassId:manager?.Class_ID||'',classManagerAcademicYearId:manager?.Academic_Year_ID||'',classManagerTermId:manager?.Term_ID||'',classManagerStartDate:manager?.Start_Date||'',classManagerEndDate:manager?.End_Date||'',teachingClassIds:grouped.map(x=>x.Class_ID),teachingAcademicYearId:selectionGroup?.Academic_Year_ID||'',teachingTermId:selectionGroup?.Term_ID||'',teachingStartDate:selectionGroup?.Start_Date||'',teachingEndDate:selectionGroup?.End_Date||''});
     setStatus(record.Staff_Status);setEffectiveDate(dateToday());setStatusReason('');
   }
   function openAddForm(){const year=academicYears.find(item=>item.Is_Current===true||String(item.Is_Current).toUpperCase()==='TRUE')||academicYears[0];setForm({...emptyForm,classManagerAcademicYearId:year?.Academic_Year_ID||'',classManagerStartDate:year?.Start_Date||'',classManagerEndDate:year?.End_Date||'',teachingAcademicYearId:year?.Academic_Year_ID||'',teachingStartDate:year?.Start_Date||'',teachingEndDate:year?.End_Date||''});setShowForm(true);setFeedback(null);}
@@ -302,6 +315,25 @@ export default function StaffManagementPanel(){
     {selected&&<div className="learner-modal-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!saving)setSelected(null);}}>
       <section className="learner-edit-modal staff-profile-modal school-panel" role="dialog" aria-modal="true" aria-labelledby="staff-profile-title">
         <div className="school-panel-heading"><div><h2 id="staff-profile-title">{selected.Full_Name}</h2><p>{selected.Staff_ID} · {selected.Staff_Category==='TEACHING'?'Teaching staff':'Non-teaching staff'}</p></div><button type="button" className="button button--outline button--small" onClick={()=>setSelected(null)} disabled={saving}>Close</button></div>
+        <section className="staff-section-divider staff-responsibility-editor">
+          <div><h3>Staff account access</h3><p>Send a secure, single-use activation invitation to the email address saved on this staff record. This does not grant school-administrator access.</p></div>
+          <div className="academic-form-grid">
+            <label>Staff access role *
+              <select value={invitationRole} onChange={event=>setInvitationRole(event.target.value)} required>
+                <option value="">Select least-privilege role</option>
+                <option value="ROLE-CLASS-TEACHER">Class Teacher</option>
+                <option value="ROLE-SUBJECT-TEACHER">Subject Teacher</option>
+                <option value="ROLE-FEE-COLLECTOR">Fee Collector / Bursar</option>
+                <option value="ROLE-ATTENDANCE-OFFICER">Attendance Officer</option>
+                <option value="ROLE-ADMISSIONS-REGISTRAR">Admissions / Registrar</option>
+                <option value="ROLE-AUDITOR-READONLY">Auditor / Read-only</option>
+              </select>
+            </label>
+            <div className="staff-form-actions"><button type="button" className="button button--primary" disabled={invitationBusy||saving||selected.Staff_Status!=='ACTIVE'||!selected.Email_Address||!invitationRole} onClick={()=>void inviteSelectedStaff()}>{invitationBusy?'Sending invitation…':'Send staff activation invitation'}</button></div>
+          </div>
+          {invitationMessage&&<p className="staff-action-feedback" role="status">{invitationMessage}</p>}
+          {!selected.Email_Address&&<p className="staff-delete-panel">Add and save a valid email address before sending an invitation.</p>}
+        </section>
         <form className="staff-form-grid" onSubmit={saveProfile}>
           <label>First name *<input required value={draft.firstName} onChange={e=>setDraft(v=>({...v,firstName:e.target.value}))}/></label>
           <label>Middle name<input value={draft.middleName} onChange={e=>setDraft(v=>({...v,middleName:e.target.value}))}/></label>
