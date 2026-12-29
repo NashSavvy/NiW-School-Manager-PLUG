@@ -35,6 +35,18 @@ function getSchoolStaffInvitationsSheet_() {
   return sheet;
 }
 
+function getExistingSchoolStaffInvitationsSheet_() {
+  var ss=getCentralRegistryContext_().spreadsheet;
+  var sheet=ss.getSheetByName('School_Staff_Invitations');
+  if(!sheet||sheet.getLastRow()<1) throw apiError_('STAFF_INVITATION_INVALID','This staff invitation is invalid or has expired.');
+  var headers=sheet.getRange(1,1,1,sheet.getLastColumn()).getDisplayValues()[0];
+  if(headers.length!==NIW_STAFF_INVITATION_HEADERS_.length||
+     !NIW_STAFF_INVITATION_HEADERS_.every(function(h,i){return String(headers[i]||'')===h;})) {
+    throw apiError_('STAFF_INVITATION_SCHEMA_MISMATCH','The staff invitation registry requires administrator review.');
+  }
+  return sheet;
+}
+
 function startSchoolStaffInvitation_(params) {
   var context = getSchoolAcademicContext_(params);
   var staffId = cleanText_(params.staffId,100);
@@ -205,7 +217,7 @@ function startSchoolStaffInvitation_(params) {
 function inspectSchoolStaffInvitation_(params) {
   var hash = String(params.tokenHash||'');
   if (!/^[a-f0-9]{64}$/.test(hash)) throw apiError_('STAFF_INVITATION_INVALID','This staff invitation is invalid or has expired.');
-  var sheet = getSchoolStaffInvitationsSheet_();
+  var sheet = getExistingSchoolStaffInvitationsSheet_();
   var record = findStaffInvitationByHash_(sheet,hash);
   if (!record || String(record.Status)!=='SENT' || new Date(String(record.Expires_At)).getTime()<=Date.now()) {
     throw apiError_('STAFF_INVITATION_INVALID','This staff invitation is invalid or has expired.');
@@ -220,7 +232,7 @@ function completeSchoolStaffInvitation_(params) {
   }
   var lock=LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var sheet=getSchoolStaffInvitationsSheet_(), invite=findStaffInvitationByHash_(sheet,hash);
+    var sheet=getExistingSchoolStaffInvitationsSheet_(), invite=findStaffInvitationByHash_(sheet,hash);
     if (!invite||String(invite.Status)!=='SENT'||new Date(String(invite.Expires_At)).getTime()<=Date.now()) {
       throw apiError_('STAFF_INVITATION_INVALID','This staff invitation is invalid, expired or already used.');
     }
