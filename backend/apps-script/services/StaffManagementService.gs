@@ -1359,6 +1359,54 @@ function endSchoolClassManagementAssignment_(params) {
 }
 
 
+/** Suspend or resume one Class Manager assignment without changing staff-wide status. */
+function transitionSchoolClassManagementAssignment_(params) {
+  var id = staffText_(params.assignmentId, 100, 'Select a class-management assignment.');
+  var transition = String(params.transition || '').trim().toUpperCase();
+  var reason = staffText_(params.reason, 300, 'Provide a reason for this Class Manager status change.');
+  if (transition !== 'SUSPEND' && transition !== 'RESUME') throw apiError_('INVALID_CLASS_MANAGER_TRANSITION', 'Choose suspend or resume.');
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Class_Management_Assignments');
+    var found = staffFindRow_(sheet, 'Management_Assignment_ID', id, context.schoolId);
+    if (!found) throw apiError_('CLASS_MANAGEMENT_ASSIGNMENT_NOT_FOUND', 'The class-management assignment could not be found.');
+    var before = found.values.slice(), record = staffObject_(found.headers, before);
+    var today = new Date().toISOString().slice(0, 10), status = String(record.Assignment_Status || '').toUpperCase();
+    var staffFound = staffFindRow_(context.spreadsheet.getSheetByName('Staff'), 'Staff_ID', record.Staff_ID, context.schoolId);
+    if (!staffFound || String(staffObject_(staffFound.headers, staffFound.values).Staff_Status || '').toUpperCase() !== 'ACTIVE') {
+      throw apiError_('CLASS_MANAGER_STAFF_NOT_ACTIVE', 'Only an active staff member can hold or resume Class Manager responsibility.');
+    }
+    if ((record.Start_Date && today < String(record.Start_Date)) || (record.End_Date && today > String(record.End_Date))) {
+      throw apiError_('CLASS_MANAGER_OUTSIDE_EFFECTIVE_DATES', 'This assignment is not currently within its effective dates.');
+    }
+    var now = new Date().toISOString(), actor = String(params.firebaseUid || 'SCHOOL_ADMIN');
+    if (transition === 'SUSPEND') {
+      if (status !== 'ACTIVE') throw apiError_('CLASS_MANAGER_NOT_ACTIVE', 'Only an active Class Manager assignment can be suspended.');
+      record.Assignment_Status = 'SUSPENDED'; record.Suspension_Reason = reason;
+      record.Suspended_By = actor; record.Suspended_At = now;
+    } else {
+      if (status !== 'SUSPENDED') throw apiError_('CLASS_MANAGER_NOT_SUSPENDED', 'Only a suspended Class Manager assignment can be resumed.');
+      var candidate = Object.assign({}, record, { Assignment_Status: 'ACTIVE' });
+      var existing = readAcademicRows_(context.spreadsheet, 'Class_Management_Assignments', context.schoolId);
+      if (existing.some(function (other) { return String(other.Management_Assignment_ID) !== id && staffClassManagementConflicts_(candidate, other, context); })) {
+        throw apiError_('CLASS_MANAGER_RESUME_CONFLICT', 'This class or staff member now has another overlapping Class Manager responsibility. Resolve the conflict before resuming.');
+      }
+      record.Assignment_Status = 'ACTIVE'; record.Resumed_By = actor; record.Resumed_At = now;
+    }
+    record.Updated_At = now;
+    staffWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    try {
+      writeAcademicAudit_(context, transition === 'SUSPEND' ? 'SUSPEND_CLASS_MANAGER' : 'RESUME_CLASS_MANAGER', 'STAFF', 'CLASS_MANAGEMENT_ASSIGNMENT', id,
+        (transition === 'SUSPEND' ? 'Suspended' : 'Resumed') + ' Class Manager responsibility. Reason: ' + reason);
+    } catch (error) {
+      staffWriteRecord_(sheet, found.rowNumber, found.headers, staffObject_(found.headers, before));
+      throw error;
+    }
+    return record;
+  } finally { lock.releaseLock(); }
+}
+
 /** Validate and prepare preliminary class selections without creating subject permissions. */
 function staffPrepareTeachingClassSelections_(context, staffId, input, staffRecord, firebaseUid) {
   if (!input || !Array.isArray(input.classIds) || !input.classIds.length) return [];
