@@ -35,6 +35,10 @@ function doGet() {
       'inspectSchoolAdminInvitation',
       'completeSchoolAdminInvitation',
       'getSchoolAdminMembership',
+      'startSchoolStaffInvitation',
+      'inspectSchoolStaffInvitation',
+      'completeSchoolStaffInvitation',
+      'getSchoolStaffMembership',
       'getSchoolDashboardSummary',
       'getSchoolManagementWorkspace',
       'updateSchoolProfile',
@@ -142,6 +146,18 @@ function doPost(event) {
           break;
         case 'getSchoolAdminMembership':
           data = getSchoolAdminMembership_(params);
+          break;
+        case 'startSchoolStaffInvitation':
+          data = startSchoolStaffInvitation_(params);
+          break;
+        case 'inspectSchoolStaffInvitation':
+          data = inspectSchoolStaffInvitation_(params);
+          break;
+        case 'completeSchoolStaffInvitation':
+          data = completeSchoolStaffInvitation_(params);
+          break;
+        case 'getSchoolStaffMembership':
+          data = getSchoolStaffMembership_(params);
           break;
         case 'getSchoolDashboardSummary':
           data = getSchoolDashboardSummary_(params);
