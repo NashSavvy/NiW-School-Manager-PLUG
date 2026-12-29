@@ -169,6 +169,32 @@ module.exports=async function schoolStaffAction(req,res) {
       }
       return res.status(200).json({ok:true,data});
     }
+    if(action==='attendance-register') {
+      if(req.method!=='GET'){res.setHeader('Allow','GET');return res.status(405).json({ok:false,message:'Method not allowed.'});}
+      const user=await verifyStaffSession(req);
+      const assignmentId=String(req.query?.assignmentId||'');
+      if(!assignmentId||assignmentId.length>120)return res.status(400).json({ok:false,message:'Select an assigned class.'});
+      const data=await callCentralAppsScript('getSchoolStaffAttendanceRegister',{
+        firebaseUid:user.uid,schoolId:user.schoolId,assignmentId
+      },systemActor());
+      if(data.staffId!==user.staffId||data.schoolId!==user.schoolId) {
+        const e=new Error('Staff attendance scope could not be verified.');e.statusCode=403;throw e;
+      }
+      return res.status(200).json({ok:true,data});
+    }
+    if(action==='attendance-submit') {
+      if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
+      assertStaffCsrf(req);
+      const user=await verifyStaffSession(req);
+      const submission=req.body?.submission||{};
+      const data=await callCentralAppsScript('submitSchoolStaffAttendance',{
+        firebaseUid:user.uid,schoolId:user.schoolId,submission
+      },systemActor());
+      if(!data.submissionId||data.submissionStatus!=='PENDING') {
+        const e=new Error('Attendance submission could not be verified.');e.statusCode=502;throw e;
+      }
+      return res.status(201).json({ok:true,data});
+    }
     if(action==='logout') {
       if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({ok:false,message:'Method not allowed.'});}
       assertStaffCsrf(req);clearStaffCookies(req,res);return res.status(200).json({ok:true});
