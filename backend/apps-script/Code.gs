@@ -39,6 +39,7 @@ function doGet() {
       'inspectSchoolStaffInvitation',
       'completeSchoolStaffInvitation',
       'getSchoolStaffMembership',
+      'getSchoolStaffAttendanceContext',
       'getSchoolDashboardSummary',
       'getSchoolManagementWorkspace',
       'updateSchoolProfile',
@@ -158,6 +159,9 @@ function doPost(event) {
           break;
         case 'getSchoolStaffMembership':
           data = getSchoolStaffMembership_(params);
+          break;
+        case 'getSchoolStaffAttendanceContext':
+          data = getSchoolStaffAttendanceContext_(params);
           break;
         case 'getSchoolDashboardSummary':
           data = getSchoolDashboardSummary_(params);
