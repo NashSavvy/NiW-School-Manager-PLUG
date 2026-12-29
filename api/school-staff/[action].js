@@ -88,7 +88,7 @@ module.exports=async function schoolStaffAction(req,res) {
       const admin=await verifySchoolAdministrator(req);
       const staffId=String(req.body?.staffId||'').trim();
       const roleId=String(req.body?.roleId||'');
-      if(!staffId||staffId.length>100||!roleId)return res.status(400).json({ok:false,message:'Select a staff record and an approved role.'});
+      if(!staffId||staffId.length>100)return res.status(400).json({ok:false,message:'Select a staff record.'});
       const rawToken=randomBytes(32).toString('base64url');
       const origin=String(req.headers?.origin||'');
       const host=String(req.headers?.host||'');
