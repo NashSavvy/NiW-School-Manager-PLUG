@@ -39,6 +39,7 @@ test('Class Manager delegation is functional in the administrator attendance wor
   const staffService = read('backend/apps-script/services/StaffManagementService.gs');
   const api = read('api/school-admin/[action].js');
   const dispatcher = read('backend/apps-script/Code.gs');
+  const schema = read('backend/apps-script/config/SchoolWorkbookSchema.gs');
 
   assert.match(panel, /import ClassManagerControlPanel/);
   assert.match(panel, /activeView === 'managers' && <ClassManagerControlPanel \/>/);
