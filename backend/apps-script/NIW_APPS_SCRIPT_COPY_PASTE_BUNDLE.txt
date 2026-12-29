@@ -1,6 +1,8 @@
-/* NIW SCHOOL MANAGER PLUG — COMPLETE APPS SCRIPT COPY/PASTE BUNDLE
- * Source branch: feature/school-management-workspace
- * Generated from the 15 Apps Script .gs source files in this branch.
+/* LEGACY NIW SCHOOL MANAGER PLUG APPS SCRIPT BUNDLE — DO NOT DEPLOY
+ * This bundle is stale and was generated from feature/school-management-workspace.
+ * It does not contain the current staff identity, attendance access or daily register services.
+ * Use docs/apps-script-test-deployment.md for the exact TEST source-file update instead.
+ * The source below is retained for historical reference only.
  * Paste the complete contents into ONE .gs file in the SAME TEST Apps Script project.
  * Keep appsscript.json settings unchanged; this bundle contains .gs source only.
  * Do not create a new deployment or change Script Properties/secrets.
