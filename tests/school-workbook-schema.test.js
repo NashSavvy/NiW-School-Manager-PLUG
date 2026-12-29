@@ -6,7 +6,7 @@ const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school
 test('school workbook schema contains the approved 56 tabs',()=>{
   assert.equal(contract.version,'1.7.0'); assert.equal(contract.tabCount,56); assert.equal(Object.keys(contract.tabs).length,56);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
-  assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
+  assert.ok(contract.tabs.Attendance_Submissions); assert.ok(contract.tabs.Attendance_Submission_Items);\n  assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
   assert.ok(contract.tabs.School_Profile.headers.includes('Headteacher_Position'));
 });
 
@@ -68,7 +68,7 @@ test('all worksheet headers are unique',()=>{
   for(const [name,table] of Object.entries(contract.tabs)) assert.equal(new Set(table.headers).size,table.headers.length,name+' has duplicate headers');
 });
 test('Apps Script files parse and the Apps Script tab map matches the JSON contract',()=>{
-  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs','backend/apps-script/services/SchoolManagementService.gs','backend/apps-script/services/AcademicSetupService.gs']) {
+  for(const file of ['backend/apps-script/Code.gs','backend/apps-script/config/SchoolWorkbookSchema.gs','backend/apps-script/repositories/WorkspaceProvisioningRepository.gs','backend/apps-script/services/SchoolWorkspaceProvisioningService.gs','backend/apps-script/services/LearnerManagementService.gs','backend/apps-script/services/StaffManagementService.gs','backend/apps-script/services/StaffAttendanceAccessService.gs','backend/apps-script/services/StaffDailyAttendanceService.gs','backend/apps-script/services/SchoolManagementService.gs','backend/apps-script/services/AcademicSetupService.gs']) {
     const source=fs.readFileSync(path.join(root,file),'utf8');
     assert.doesNotThrow(()=>new vm.Script(source),file+' must parse');
   }
