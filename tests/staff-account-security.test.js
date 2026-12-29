@@ -110,5 +110,5 @@ test('staff attendance scope is resolved server-side from Firebase identity and 
   assert.match(attendanceApi,/data\.staffId!==user\.staffId\|\|data\.schoolId!==user\.schoolId/);
   assert.match(workspace,/api\/school-staff\/attendance-context/);
   assert.match(workspace,/No effective Class Manager assignment/);
-  assert.match(workspace,/Future assignments remain visible/);
+  assert.match(workspace,/future assignments remain visible/i);
 });
