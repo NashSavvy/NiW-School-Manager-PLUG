@@ -72,6 +72,7 @@ function doGet() {
       'replaceSchoolClassManagementAssignment',
       'updateSchoolClassManagementAssignment',
       'endSchoolClassManagementAssignment',
+      'transitionSchoolClassManagementAssignment',
     ],
   });
 }
@@ -253,6 +254,9 @@ function doPost(event) {
           break;
         case 'endSchoolClassManagementAssignment':
           data = endSchoolClassManagementAssignment_(params);
+          break;
+        case 'transitionSchoolClassManagementAssignment':
+          data = transitionSchoolClassManagementAssignment_(params);
           break;
 
 
