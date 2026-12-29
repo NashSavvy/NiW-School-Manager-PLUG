@@ -105,7 +105,7 @@ function startSchoolStaffInvitation_(params) {
       throw apiError_('STAFF_IDENTITY_CONFLICT','The staff identity changed during invitation preparation. Retry after refreshing the staff record.');
     }
     var lockedEmail = findWorkbookRecord_(users,uh,'Email_Address',email);
-    if (!existing && lockedEmail) {
+    if (lockedEmail && String(lockedEmail.User_ID)!==userId) {
       throw apiError_('STAFF_EMAIL_ALREADY_LINKED','This email address is already linked to a school account.');
     }
     role = findStaffRoleAssignment_(roles,rh,userId,String(context.schoolId),roleId);
