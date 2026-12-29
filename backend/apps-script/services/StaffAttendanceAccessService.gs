@@ -36,7 +36,7 @@ function getSchoolStaffAttendanceContext_(params) {
     throw apiError_('SCHOOL_ACCESS_SCHEMA_MISSING', 'The attendance access tables are unavailable.');
   }
 
-  assertStaffAccessHeaders_(staffSheet, ['Staff_ID','School_ID','Staff_Status','Full_Name']);
+  assertStaffAccessHeaders_(staffSheet, ['Staff_ID','School_ID','Full_Name','Staff_Status']);
   assertStaffAccessHeaders_(assignmentSheet, ['Management_Assignment_ID','School_ID','Staff_ID','Class_ID','Academic_Year_ID','Term_ID','Start_Date','End_Date','Assignment_Status']);
   assertStaffAccessHeaders_(classSheet, ['Class_ID','School_ID','Class_Name','Class_Status']);
   assertStaffAccessHeaders_(yearSheet, ['Academic_Year_ID','School_ID','Academic_Year_Name','Start_Date','End_Date','Academic_Year_Status']);
