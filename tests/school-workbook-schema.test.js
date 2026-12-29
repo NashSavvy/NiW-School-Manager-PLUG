@@ -6,7 +6,8 @@ const contract=JSON.parse(fs.readFileSync(path.join(root,'backend/schemas/school
 test('school workbook schema contains the approved 56 tabs',()=>{
   assert.equal(contract.version,'1.7.0'); assert.equal(contract.tabCount,56); assert.equal(Object.keys(contract.tabs).length,56);
   assert.ok(contract.tabs.Data_Import_Rows); assert.ok(contract.tabs.School_Attendance_Days); assert.ok(contract.tabs.Learner_Term_Comments); assert.ok(contract.tabs.Academic_Year_Rollover_Log);
-  assert.ok(contract.tabs.Attendance_Submissions); assert.ok(contract.tabs.Attendance_Submission_Items);\n  assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
+  assert.ok(contract.tabs.Attendance_Submissions); assert.ok(contract.tabs.Attendance_Submission_Items);
+  assert.ok(contract.tabs.School_Profile.headers.includes('School_Motto'));
   assert.ok(contract.tabs.School_Profile.headers.includes('Headteacher_Position'));
 });
 
