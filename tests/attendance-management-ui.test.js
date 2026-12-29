@@ -92,3 +92,21 @@ test('Attendance UI reflects the approved attendance-summary domain and school-d
   const schema = read('backend/apps-script/config/SchoolWorkbookSchema.gs');
   assert.match(schema, /School_Attendance_Days/);
 });
+
+
+test('Staff workspace consumes the exact attendance-context API contract without blank-screen field errors', () => {
+  const workspace = read('frontend/src/pages/SchoolStaffWorkspaceHome.tsx');
+  const api = read('api/school-staff/[action].js');
+  const service = read('backend/apps-script/services/StaffAttendanceAccessService.gs');
+
+  assert.match(api, /return res\.status\(200\)\.json\(\{ok:true,data\}\)/);
+  assert.match(service, /effectiveClassAssignments:\s*effective/);
+  assert.match(service, /upcomingClassAssignments:\s*upcoming/);
+  assert.match(workspace, /effectiveClassAssignments/);
+  assert.match(workspace, /upcomingClassAssignments/);
+  assert.match(workspace, /parseAttendanceContext\(contextPayload\.data, sessionUser\)/);
+  assert.match(workspace, /data\.staffId !== user\.staffId/);
+  assert.match(workspace, /data\.schoolId !== user\.schoolId/);
+  assert.match(workspace, /Staff workspace could not be displayed/);
+  assert.doesNotMatch(workspace, /scope\.activeAssignments|scope\.scheduledAssignments|scope\.assignments/);
+});
