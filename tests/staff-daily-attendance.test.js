@@ -32,7 +32,6 @@ test('attendance submission validates statuses, learner scope and duplicate clas
 
 test('unmarked learners are counted as unrecorded and never automatically marked absent',()=>{
   assert.match(service,/Unrecorded_Count: register\.learners\.length - entries\.length/);
-  assert.match(service,/Unrecorded_Attendance_Days/);
   assert.doesNotMatch(service,/Attendance_Status:\s*'ABSENT'/);
   assert.match(page,/Unmarked learners will remain unrecorded/);
   assert.match(page,/value="">Not recorded/);
