@@ -92,6 +92,9 @@ function startSchoolStaffInvitation_(params) {
   try {
     var sheet = getSchoolStaffInvitationsSheet_();
     var prior = findStaffInvitationByUser_(sheet,String(context.schoolId),userId);
+    if (prior && String(prior.Status)==='SENT' && Date.now()-new Date(String(prior.Created_At)).getTime()<5*60*1000) {
+      throw apiError_('RATE_LIMITED','A staff invitation was sent recently. Wait five minutes before sending another.');
+    }
     if (prior && ['PENDING','SENT','ACTIVATING'].indexOf(String(prior.Status))>=0) {
       sheet.getRange(prior.__rowNumber,8).setValue('REVOKED');
     }
