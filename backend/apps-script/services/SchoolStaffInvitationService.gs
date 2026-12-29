@@ -53,6 +53,11 @@ function startSchoolStaffInvitation_(params) {
   }
   var email = staffEmail_(staff.Email_Address || staff.Email || '');
   if (!email) throw apiError_('STAFF_EMAIL_REQUIRED','Add a valid email address to the staff record before activation.');
+  var teachingRole = roleId==='ROLE-CLASS-TEACHER' || roleId==='ROLE-SUBJECT-TEACHER';
+  if ((String(staff.Staff_Category).toUpperCase()==='TEACHING' && !teachingRole) ||
+      (String(staff.Staff_Category).toUpperCase()==='NON_TEACHING' && teachingRole)) {
+    throw apiError_('INVALID_STAFF_INVITATION','The selected account role does not match this staff category.');
+  }
 
   var users = context.spreadsheet.getSheetByName('School_Users');
   var roles = context.spreadsheet.getSheetByName('User_Role_Assignments');
