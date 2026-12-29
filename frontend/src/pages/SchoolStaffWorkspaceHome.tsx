@@ -3,7 +3,7 @@ import Brand from '../components/Brand';
 
 type StaffSession = {
   email: string; schoolName: string; schoolCode: string; staffId: string;
-  roles: string[]; userId: string;
+  userId: string;
 };
 
 function readCsrfCookie() {
@@ -53,9 +53,12 @@ export default function SchoolStaffWorkspaceHome() {
             <dl>
               <dt>Staff ID</dt><dd>{user.staffId}</dd>
               <dt>Account</dt><dd>{user.email}</dd>
-              <dt>Verified role(s)</dt><dd>{user.roles.join(', ')}</dd>
             </dl>
-            <div className="form-notice"><strong>Access verification complete.</strong><p>Your staff identity and school membership are verified. Staff modules will be displayed only when their server-side assignment checks are connected.</p></div>
+            <div className="entry-actions" style={{ marginTop: 28 }}>
+              <button className="button button--primary button--large" type="button" disabled title="Staff workspace launch will be enabled when production is ready">
+                Launch Workspace
+              </button>
+            </div>
           </>:null}
       </section>
       <footer className="entry-footer">NiW School Manager PLUG · Your school, your private workspace</footer>
