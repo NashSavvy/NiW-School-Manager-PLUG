@@ -35,16 +35,28 @@ test('attendance submission validates statuses, learner scope and duplicate clas
 });
 
 test('unmarked learners are counted as unrecorded and never automatically marked absent',()=>{
-  assert.match(service,/Unrecorded_Count: register\.learners\.length - entries\.length/);
+  assert.match(service,/Unrecorded_Count: register\.learners\.length - markedEntries\.length/);
   assert.doesNotMatch(service,/Attendance_Status:\s*'ABSENT'/);
   assert.match(page,/Unmarked learners will remain unrecorded/);
   assert.match(page,/value="">Not recorded/);
 });
 
+test('returned registers restore prior marks and require a full-class resubmission with correction flags',()=>{
+  assert.match(service,/existingSubmission\.entries = itemValues/);
+  assert.match(service,/correctionLearnerIds/);
+  assert.match(service,/Correction_Flag/);
+  assert.match(service,/Parent_Submission_ID/);
+  assert.match(service,/entries\.length !== register\.learners\.length/);
+  assert.match(service,/Attendance_Status: String\(entry\.status \|\| ''\)\.toUpperCase\(\)/);
+  assert.match(service,/markedEntries=entries\.filter/);
+  assert.match(page,/setMarks\(Object\.fromEntries\(previousEntries/);
+  assert.match(page,/register\.learners\.map\(item=>\(\{/);
+  assert.match(page,/disabled=\{locked\}/);
+});
 test('pending submissions are kept outside the official attendance ledger',()=>{
   assert.match(schema,/"Attendance_Submissions"/);
   assert.match(schema,/"Attendance_Submission_Items"/);
-  assert.match(schema,/NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1\.7\.0'/);
+  assert.match(schema,/NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1\.8\.0'/);
   assert.doesNotMatch(service.split('function getSchoolAttendanceReviewWorkspace_')[0],/getSheetByName\('Attendance_Records'\)/);
 });
 
@@ -97,6 +109,8 @@ test('administrator attendance review is school-scoped, locked, duplicate-safe a
   assert.match(service,/APPROVE_ATTENDANCE/);
   assert.match(service,/RETURN_ATTENDANCE/);
   assert.match(service,/ATTENDANCE_REVIEW_REASON_REQUIRED/);
+  assert.match(service,/correctionItems=Array\.isArray\(params\.correctionItems\)/);
+  assert.match(service,/ATTENDANCE_CORRECTION_LEARNER_INVALID/);
   assert.match(adminApi,/'attendance-review'/);
   assert.match(adminApi,/'attendance-review-decision'/);
   assert.match(adminApi,/assertSchoolCsrf\(req\)/);
