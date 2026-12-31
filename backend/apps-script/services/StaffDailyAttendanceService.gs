@@ -452,8 +452,17 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
       return {submissionId:id,status:'APPROVED',officialRecordsCreated:rowsToWrite.length,reviewedAt:now};
     }
     sh.getRange(target,s.ix('Submission_Status')+1).setValue('RETURNED');sh.getRange(target,s.ix('Reviewed_By')+1).setValue(reviewer);sh.getRange(target,s.ix('Reviewed_At')+1).setValue(now);sh.getRange(target,s.ix('Review_Notes')+1).setValue(reason);if(s.ix('Updated_At')>=0)sh.getRange(target,s.ix('Updated_At')+1).setValue(now);
-    var auditSheet=ss.getSheetByName('School_Audit_Logs');
-    if(auditSheet&&auditSheet.getLastColumn()>0){var auditHeaders=auditSheet.getRange(1,1,1,auditSheet.getLastColumn()).getDisplayValues()[0].map(function(v){return String(v||'').trim();});var auditRecord={Log_ID:'LOG-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase(),School_ID:String(context.schoolId),User_ID:reviewer,Action:'RETURN_ATTENDANCE',Module:'ATTENDANCE',Entity_Type:'ATTENDANCE_SUBMISSION',Entity_ID:id,Timestamp:now,Change_Summary:'Returned attendance submission for correction: '+reason,Outcome:'SUCCESS',Request_ID:''};auditSheet.appendRow(auditHeaders.map(function(h){return Object.prototype.hasOwnProperty.call(auditRecord,h)?auditRecord[h]:'';}));}
+    try {
+      var auditSheet=ss.getSheetByName('School_Audit_Logs');
+      if(auditSheet&&auditSheet.getLastColumn()>0){var auditHeaders=auditSheet.getRange(1,1,1,auditSheet.getLastColumn()).getDisplayValues()[0].map(function(v){return String(v||'').trim();});var auditRecord={Log_ID:'LOG-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase(),School_ID:String(context.schoolId),User_ID:reviewer,Action:'RETURN_ATTENDANCE',Module:'ATTENDANCE',Entity_Type:'ATTENDANCE_SUBMISSION',Entity_ID:id,Timestamp:now,Change_Summary:'Returned attendance submission for correction: '+reason,Outcome:'SUCCESS',Request_ID:''};auditSheet.appendRow(auditHeaders.map(function(h){return Object.prototype.hasOwnProperty.call(auditRecord,h)?auditRecord[h]:'';}));}
+    } catch (auditError) {
+      sh.getRange(target,s.ix('Submission_Status')+1).setValue('PENDING');
+      sh.getRange(target,s.ix('Reviewed_By')+1).setValue('');
+      sh.getRange(target,s.ix('Reviewed_At')+1).setValue('');
+      sh.getRange(target,s.ix('Review_Notes')+1).setValue('');
+      if(updateIndex>=0)sh.getRange(target,updateIndex+1).setValue(String(row[s.ix('Updated_At')]||''));
+      throw auditError;
+    }
     return {submissionId:id,status:'RETURNED',reviewedAt:now};
   }finally{lock.releaseLock();}
 }
