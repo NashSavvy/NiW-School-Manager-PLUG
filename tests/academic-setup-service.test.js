@@ -676,3 +676,21 @@ test('academic year and term replacements are exposed only through authenticated
   assert.match(centralSource, /case 'updateSchoolAcademicYear':\s*data = updateSchoolAcademicYear_\(params\);/);
   assert.match(centralSource, /case 'updateSchoolAcademicTerm':\s*data = updateSchoolAcademicTerm_\(params\);/);
 });
+
+
+test('academic configuration tables expose inline Edit and Replace panels with no reset action', () => {
+  const frontend = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'pages', 'SchoolModuleWorkspace.tsx'), 'utf8');
+  const styles = fs.readFileSync(path.join(__dirname, '..', 'frontend', 'src', 'styles', 'school-workspace.css'), 'utf8');
+  assert.match(frontend, /Edit academic year/);
+  assert.match(frontend, /Replace academic year/);
+  assert.match(frontend, /Edit academic term/);
+  assert.match(frontend, /Replace term name/);
+  assert.match(frontend, /api\/school-admin\/academic-year', 'PATCH'/);
+  assert.match(frontend, /api\/school-admin\/academic-term', 'PATCH'/);
+  assert.match(frontend, /Current saved values:/);
+  assert.match(frontend, /Reason for correction/);
+  assert.match(frontend, /Cancel academic year edit/);
+  assert.match(frontend, /Cancel academic term edit/);
+  assert.match(styles, /\.academic-edit-form/);
+  assert.doesNotMatch(frontend, /reset academic year|reset academic term/i);
+});

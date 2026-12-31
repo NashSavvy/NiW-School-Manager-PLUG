@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import SchoolWorkspaceNavigation from '../components/SchoolWorkspaceNavigation';
 import LearnerManagementPanel from './LearnerManagementPanel';
 import StaffManagementPanel from './StaffManagementPanel';
@@ -198,6 +198,11 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
   const [selectedClassGroups, setSelectedClassGroups] = useState<string[]>([]);
   const [yearForm, setYearForm] = useState({ name: '', startDate: '', endDate: '' });
   const [termForm, setTermForm] = useState({ academicYearId: '', name: '', order: '1', startDate: '', endDate: '' });
+  const [editingYearId, setEditingYearId] = useState('');
+  const [yearEditForm, setYearEditForm] = useState({ name: '', startDate: '', endDate: '', reason: '' });
+  const [editingTermId, setEditingTermId] = useState('');
+  const [termEditForm, setTermEditForm] = useState({ name: '', order: '1', startDate: '', endDate: '', reason: '' });
+
   const [currentForm, setCurrentForm] = useState({ academicYearId: '', termId: '' });
   const [classOfferingForm, setClassOfferingForm] = useState({classId:'',academicYearId:'',termId:'ALL',subjectIds:[] as string[],isCompulsory:true});
   const [overviewYearId, setOverviewYearId] = useState('');
@@ -264,11 +269,11 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
     }
   }
 
-  async function submit(url: string, method: string, body: Record<string, unknown>, success: string): Promise<boolean> {
+  async function submit(url: string, method: string, body: Record<string, unknown>, success: string, processingMessage = 'Saving your changes…'): Promise<boolean> {
     setSaving(true);
     setOperation(success);
     setBulkProgress(null);
-    setFeedback({ status: 'processing', title: success, message: 'Saving your changes…' });
+    setFeedback({ status: 'processing', title: success, message: processingMessage });
     try {
       await academicRequest(url, method, body);
       const verified = await refresh();
@@ -673,8 +678,70 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
               <button className="button button--primary" type="submit" disabled={saving}>Add academic year</button>
             </form>
             <div className="school-module-table-wrap"><table className="school-module-table">
-              <thead><tr><th>Academic year</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
-              <tbody>{data.academicYears.length ? data.academicYears.map((item) => <tr key={item.Academic_Year_ID}><td>{item.Academic_Year_Name}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Academic_Year_Status}</td></tr>) : <tr><td colSpan={4}>No academic years configured yet.</td></tr>}</tbody>
+              <thead><tr><th>Academic year</th><th>Start</th><th>End</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>{data.academicYears.length ? data.academicYears.map((item) => (
+                <Fragment key={item.Academic_Year_ID}>
+                  <tr>
+                    <td>{item.Academic_Year_Name}</td>
+                    <td>{item.Start_Date}</td>
+                    <td>{item.End_Date}</td>
+                    <td>{item.Academic_Year_Status || 'Unknown'}</td>
+                    <td>
+                      <button type="button" className="button button--outline button--small academic-edit-trigger"
+                        aria-label={'Edit academic year ' + item.Academic_Year_Name} title="Edit academic year"
+                        disabled={saving}
+                        onClick={() => {
+                          if (editingYearId === item.Academic_Year_ID) {
+                            setEditingYearId('');
+                          } else {
+                            setEditingYearId(item.Academic_Year_ID);
+                            setYearEditForm({ name: item.Academic_Year_Name, startDate: item.Start_Date, endDate: item.End_Date, reason: '' });
+                          }
+                        }}>✎</button>
+                    </td>
+                  </tr>
+                  {editingYearId === item.Academic_Year_ID && (
+                    <tr>
+                      <td colSpan={5} className="academic-edit-panel-cell">
+                        <form className="academic-form-grid academic-edit-form" onSubmit={(event) => {
+                          event.preventDefault();
+                          void (async () => {
+                            const saved = await submit('/api/school-admin/academic-year', 'PATCH', {
+                              academicYearId: item.Academic_Year_ID,
+                              academicYear: { name: yearEditForm.name, startDate: yearEditForm.startDate, endDate: yearEditForm.endDate },
+                              reason: yearEditForm.reason
+                            }, 'Academic year replaced.', 'Checking dependent records and replacing the academic year…');
+                            if (saved) setEditingYearId('');
+                          })();
+                        }}>
+                          <div className="academic-edit-reference">Current saved values: {item.Academic_Year_Name} · {item.Start_Date} to {item.End_Date}</div>
+                          <label>Replace academic year
+                            <input required maxLength={40} value={yearEditForm.name} onChange={(event) => setYearEditForm({ ...yearEditForm, name: event.target.value })} />
+                          </label>
+                          <label>Replace start date
+                            <input required type="date" value={yearEditForm.startDate} onChange={(event) => setYearEditForm({ ...yearEditForm, startDate: event.target.value })} />
+                          </label>
+                          <label>Replace end date
+                            <input required type="date" min={yearEditForm.startDate || undefined} value={yearEditForm.endDate} onChange={(event) => setYearEditForm({ ...yearEditForm, endDate: event.target.value })} />
+                          </label>
+                          <label>Status
+                            <input readOnly value={item.Academic_Year_Status || 'Unknown'} aria-label="Academic year status (read only)" />
+                          </label>
+                          <label className="academic-edit-reason">Reason for correction
+                            <textarea required maxLength={500} rows={2} value={yearEditForm.reason} placeholder="Explain why this academic-year correction is required."
+                              onChange={(event) => setYearEditForm({ ...yearEditForm, reason: event.target.value })} />
+                          </label>
+                          <div className="academic-edit-actions">
+                            <button className="button button--primary" type="submit" disabled={saving || !yearEditForm.reason.trim()}>Replace</button>
+                            <button className="button button--outline academic-edit-cancel" type="button" disabled={saving}
+                              aria-label="Cancel academic year edit" title="Cancel" onClick={() => setEditingYearId('')}>×</button>
+                          </div>
+                        </form>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              )) : <tr><td colSpan={5}>No academic years configured yet.</td></tr>}</tbody>
             </table></div>
           </div>
 
@@ -697,8 +764,80 @@ function AcademicSetupPanel({ schoolCode, view = 'academics' }: { schoolCode: st
               <button className="button button--primary" type="submit" disabled={saving || !data.academicYears.length}>Add academic term</button>
             </form>
             <div className="school-module-table-wrap"><table className="school-module-table">
-              <thead><tr><th>Term</th><th>Academic year</th><th>Start</th><th>End</th><th>Status</th></tr></thead>
-              <tbody>{data.academicTerms.length ? data.academicTerms.map((item) => <tr key={item.Term_ID}><td>{item.Term_Name}</td><td>{data.academicYears.find((year) => year.Academic_Year_ID === item.Academic_Year_ID)?.Academic_Year_Name || '—'}</td><td>{item.Start_Date}</td><td>{item.End_Date}</td><td>{item.Term_Status}</td></tr>) : <tr><td colSpan={5}>No terms configured yet.</td></tr>}</tbody>
+              <thead><tr><th>Term</th><th>Academic year</th><th>Start</th><th>End</th><th>Status</th><th>Action</th></tr></thead>
+              <tbody>{data.academicTerms.length ? data.academicTerms.map((item) => {
+                const parentYear = data.academicYears.find((year) => year.Academic_Year_ID === item.Academic_Year_ID);
+                return (
+                  <Fragment key={item.Term_ID}>
+                    <tr>
+                      <td>{item.Term_Name}</td>
+                      <td>{parentYear?.Academic_Year_Name || '—'}</td>
+                      <td>{item.Start_Date}</td>
+                      <td>{item.End_Date}</td>
+                      <td>{item.Term_Status || 'Unknown'}</td>
+                      <td>
+                        <button type="button" className="button button--outline button--small academic-edit-trigger"
+                          aria-label={'Edit term ' + item.Term_Name} title="Edit academic term"
+                          disabled={saving}
+                          onClick={() => {
+                            if (editingTermId === item.Term_ID) {
+                              setEditingTermId('');
+                            } else {
+                              setEditingTermId(item.Term_ID);
+                              setTermEditForm({ name: item.Term_Name, order: String(item.Term_Order), startDate: item.Start_Date, endDate: item.End_Date, reason: '' });
+                            }
+                          }}>✎</button>
+                      </td>
+                    </tr>
+                    {editingTermId === item.Term_ID && (
+                      <tr>
+                        <td colSpan={6} className="academic-edit-panel-cell">
+                          <form className="academic-form-grid academic-edit-form" onSubmit={(event) => {
+                            event.preventDefault();
+                            void (async () => {
+                              const saved = await submit('/api/school-admin/academic-term', 'PATCH', {
+                                termId: item.Term_ID,
+                                term: { name: termEditForm.name, order: Number(termEditForm.order), startDate: termEditForm.startDate, endDate: termEditForm.endDate },
+                                reason: termEditForm.reason
+                              }, 'Academic term replaced.', 'Checking dependent records and replacing the academic term…');
+                              if (saved) setEditingTermId('');
+                            })();
+                          }}>
+                            <div className="academic-edit-reference">Current saved values: {item.Term_Name} · {item.Start_Date} to {item.End_Date}</div>
+                            <label>Academic year
+                              <input readOnly value={parentYear?.Academic_Year_Name || 'Unknown'} aria-label="Academic year (read only)" />
+                            </label>
+                            <label>Replace term name
+                              <input required maxLength={40} value={termEditForm.name} onChange={(event) => setTermEditForm({ ...termEditForm, name: event.target.value })} />
+                            </label>
+                            <label>Replace term order
+                              <input required type="number" min="1" max="20" step="1" value={termEditForm.order} onChange={(event) => setTermEditForm({ ...termEditForm, order: event.target.value })} />
+                            </label>
+                            <label>Replace start date
+                              <input required type="date" value={termEditForm.startDate} onChange={(event) => setTermEditForm({ ...termEditForm, startDate: event.target.value })} />
+                            </label>
+                            <label>Replace end date
+                              <input required type="date" min={termEditForm.startDate || undefined} value={termEditForm.endDate} onChange={(event) => setTermEditForm({ ...termEditForm, endDate: event.target.value })} />
+                            </label>
+                            <label>Status
+                              <input readOnly value={item.Term_Status || 'Unknown'} aria-label="Academic term status (read only)" />
+                            </label>
+                            <label className="academic-edit-reason">Reason for correction
+                              <textarea required maxLength={500} rows={2} value={termEditForm.reason} placeholder="Explain why this academic-term correction is required."
+                                onChange={(event) => setTermEditForm({ ...termEditForm, reason: event.target.value })} />
+                            </label>
+                            <div className="academic-edit-actions">
+                              <button className="button button--primary" type="submit" disabled={saving || !termEditForm.reason.trim()}>Replace</button>
+                              <button className="button button--outline academic-edit-cancel" type="button" disabled={saving}
+                                aria-label="Cancel academic term edit" title="Cancel" onClick={() => setEditingTermId('')}>×</button>
+                            </div>
+                          </form>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                );
+              }) : <tr><td colSpan={6}>No terms configured yet.</td></tr>}</tbody>
             </table></div>
           </div>
         </div>
