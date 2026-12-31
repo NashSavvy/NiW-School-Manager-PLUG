@@ -125,13 +125,21 @@ function getSchoolStaffAttendanceRegister_(params) {
     var submissionRows = submissionSheet.getDataRange().getValues();
     var submissionHeaders = submissionRows[0].map(function (value) { return String(value || '').trim(); });
     var submissionIndex = function (name) { return submissionHeaders.indexOf(name); };
-    var existingRow = submissionRows.slice(1).filter(function (row) {
+    var existingRows = submissionRows.slice(1).filter(function (row) {
       return String(row[submissionIndex('School_ID')] || '') === String(params.schoolId) &&
         String(row[submissionIndex('Class_ID')] || '') === assignment.classId &&
         staffAttendanceDateText_(row[submissionIndex('Attendance_Date')]) === today &&
         String(row[submissionIndex('Session')] || '') === 'FULL_DAY' &&
         ['PENDING', 'APPROVED', 'RETURNED'].indexOf(String(row[submissionIndex('Submission_Status')] || '')) >= 0;
-    })[0];
+    });
+    existingRows.sort(function (a, b) {
+      var aStatus = String(a[submissionIndex('Submission_Status')] || '').toUpperCase();
+      var bStatus = String(b[submissionIndex('Submission_Status')] || '').toUpperCase();
+      var priority = function (status) { return status === 'PENDING' ? 3 : status === 'APPROVED' ? 2 : 1; };
+      if (priority(aStatus) !== priority(bStatus)) return priority(bStatus) - priority(aStatus);
+      return String(b[submissionIndex('Submitted_At')] || '').localeCompare(String(a[submissionIndex('Submitted_At')] || ''));
+    });
+    var existingRow = existingRows[0] || null;
     if (existingRow) {
       existingSubmission = {
         submissionId: String(existingRow[submissionIndex('Submission_ID')] || ''),
