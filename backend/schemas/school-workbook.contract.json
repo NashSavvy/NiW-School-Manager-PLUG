@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://niw.example/schemas/school-workbook.schema.json",
   "title": "NiW School Manager PLUG per-school workbook contract",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "tenantBoundary": "One workbook belongs to exactly one immutable School_ID. All normal data access is through authenticated backend services; workbook IDs are never client-selectable.",
   "dateFormat": "YYYY-MM-DD",
   "timestampFormat": "ISO-8601 UTC",
@@ -973,7 +973,9 @@
         "Recorded_Count",
         "Unrecorded_Count",
         "Created_At",
-        "Updated_At"
+        "Updated_At",
+        "Parent_Submission_ID",
+        "Revision_Number"
       ]
     },
     "Attendance_Submission_Items": {
@@ -984,7 +986,9 @@
         "Learner_ID",
         "Attendance_Status",
         "Reason",
-        "Created_At"
+        "Created_At",
+        "Correction_Flag",
+        "Correction_Reason"
       ]
     }
   },
