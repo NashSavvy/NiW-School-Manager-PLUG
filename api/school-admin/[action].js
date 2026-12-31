@@ -76,10 +76,20 @@ module.exports = async function schoolAdminAction(req,res){
         scriptAction: 'createSchoolAcademicYear',
         params: (body) => ({ academicYear: body.academicYear || {} })
       },
+      'academic-year': {
+        method: 'PATCH',
+        scriptAction: 'updateSchoolAcademicYear',
+        params: (body) => ({ academicYearId: body.academicYearId, academicYear: body.academicYear || {}, reason: body.reason })
+      },
       'academic-terms': {
         method: 'POST',
         scriptAction: 'createSchoolAcademicTerm',
         params: (body) => ({ term: body.term || {} })
+      },
+      'academic-term': {
+        method: 'PATCH',
+        scriptAction: 'updateSchoolAcademicTerm',
+        params: (body) => ({ termId: body.termId, term: body.term || {}, reason: body.reason })
       },
       'academic-current': {
         method: 'PATCH',

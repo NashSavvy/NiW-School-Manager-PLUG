@@ -49,7 +49,9 @@ function doGet() {
       'uploadSchoolCrest',
       'getSchoolAcademicWorkspace',
       'createSchoolAcademicYear',
+      'updateSchoolAcademicYear',
       'createSchoolAcademicTerm',
+      'updateSchoolAcademicTerm',
       'setSchoolCurrentAcademicPeriod',
       'createSchoolClass',
       'updateSchoolClassStatus',
@@ -192,8 +194,14 @@ function doPost(event) {
         case 'createSchoolAcademicYear':
           data = createSchoolAcademicYear_(params);
           break;
+        case 'updateSchoolAcademicYear':
+          data = updateSchoolAcademicYear_(params);
+          break;
         case 'createSchoolAcademicTerm':
           data = createSchoolAcademicTerm_(params);
+          break;
+        case 'updateSchoolAcademicTerm':
+          data = updateSchoolAcademicTerm_(params);
           break;
         case 'setSchoolCurrentAcademicPeriod':
           data = setSchoolCurrentAcademicPeriod_(params);

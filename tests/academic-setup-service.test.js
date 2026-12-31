@@ -49,6 +49,11 @@ function makeContext() {
       'Start_Date', 'End_Date', 'Term_Status', 'Is_Current', 'Score_Entry_Status',
       'Created_At', 'Updated_At'
     ]),
+    School_Calendar: makeSheet(['Calendar_Event_ID','School_ID','Academic_Year_ID','Term_ID','Event_Title','Event_Type','Start_Date','End_Date','Applies_To','Description','Event_Status','Created_By','Created_At']),
+    School_Attendance_Days: makeSheet(['School_Attendance_Day_ID','School_ID','Academic_Year_ID','Term_ID','Attendance_Date','Attendance_Scope_Type','Scope_ID','Day_Status','Is_Countable_Day']),
+    Attendance_Records: makeSheet(['Attendance_ID','School_ID','Learner_ID','Class_ID','Academic_Year_ID','Term_ID','Attendance_Date','Session','Attendance_Status']),
+    Attendance_Submissions: makeSheet(['Submission_ID','School_ID','Class_ID','Academic_Year_ID','Term_ID','Attendance_Date','Session','Submission_Status']),
+
     Subjects: makeSheet(['Subject_ID','School_ID','Subject_Code','Subject_Name','Education_Level','Subject_Category','Display_Order','Subject_Status','Created_At','Updated_At','Applicable_Education_Levels']),
     Class_Subjects: makeSheet(['Class_Subject_ID','School_ID','Class_ID','Subject_ID','Academic_Year_ID','Is_Compulsory','Status','Term_ID']),
     Assessment_Schemes: makeSheet(['Scheme_ID','School_ID','Academic_Year_ID','Education_Level','Class_ID','Subject_ID','Scheme_Name','Maximum_Total','Calculation_Method','Scheme_Status','Created_At','Updated_At']),
@@ -190,6 +195,69 @@ test('sets exactly one current year and term and audits the change', () => {
   assert.equal(sheets.Academic_Years.values[1][6], true);
   assert.equal(sheets.Academic_Terms.values[1][8], true);
   assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'SET_CURRENT_ACADEMIC_PERIOD');
+});
+
+test('updates an academic year in place, preserves its ID and current flag, and audits the reason', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const year = vm.runInContext("createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})", context);
+  vm.runInContext("setAcademicCurrentFlag_(SpreadsheetApp.openById('test-workbook').getSheetByName('Academic_Years'),'Academic_Year_ID','" + year.Academic_Year_ID + "','" + schoolId + "','Is_Current')", context);
+  const result = vm.runInContext("updateSchoolAcademicYear_({academicYearId:'" + year.Academic_Year_ID + "',academicYear:{name:'2026/2027 Revised',startDate:'2026-08-25',endDate:'2027-08-15'},reason:'Corrected dates from approved calendar',schoolId:'" + schoolId + "'})", context);
+  assert.equal(result.Academic_Year_ID, year.Academic_Year_ID);
+  assert.equal(result.Academic_Year_Name, '2026/2027 Revised');
+  assert.equal(result.Start_Date, '2026-08-25');
+  assert.equal(result.Is_Current, true);
+  assert.equal(sheets.Academic_Years.values.length, 2);
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'UPDATE_ACADEMIC_YEAR');
+  assert.match(sheets.School_Audit_Logs.values.at(-1)[8], /Corrected dates/);
+});
+
+test('blocks academic-year date changes that exclude existing terms or attendance dates', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const year = vm.runInContext("createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})", context);
+  const term = vm.runInContext("createSchoolAcademicTerm_({term:{academicYearId:'" + year.Academic_Year_ID + "',name:'First Term',order:1,startDate:'2026-09-01',endDate:'2026-12-20'}})", context);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicYear_({academicYearId:'" + year.Academic_Year_ID + "',academicYear:{name:'2026/2027',startDate:'2026-10-01',endDate:'2027-07-31'},reason:'Correction'})", context), /exclude .*academic term/i);
+  sheets.Academic_Terms.values[1][5] = '2026-10-01';
+  sheets.Attendance_Records.appendRow(['ATT-1',schoolId,'LRN-1','CLS-1',year.Academic_Year_ID,term.Term_ID,'2026-09-15','FULL_DAY','PRESENT']);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicYear_({academicYearId:'" + year.Academic_Year_ID + "',academicYear:{name:'2026/2027',startDate:'2026-10-01',endDate:'2027-07-31'},reason:'Correction'})", context), /attendance record/i);
+  assert.equal(sheets.Academic_Years.values[1][3], '2026-09-01');
+});
+
+test('rejects academic-year overlap and cross-school edits', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const first = vm.runInContext("createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})", context);
+  vm.runInContext("createSchoolAcademicYear_({academicYear:{name:'2027/2028',startDate:'2027-08-01',endDate:'2028-07-31'}})", context);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicYear_({academicYearId:'" + first.Academic_Year_ID + "',academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-08-15'},reason:'Correction'})", context), /overlap/i);
+  sheets.Academic_Years.appendRow(['AY-OTHER','SCH-000002','Other','2025-09-01','2026-07-31','ACTIVE',false,'','']);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicYear_({academicYearId:'AY-OTHER',academicYear:{name:'Other',startDate:'2025-09-01',endDate:'2026-07-31'},reason:'Correction'})", context), /could not be found/i);
+});
+
+test('updates a term in place and rejects dates that conflict with existing attendance', () => {
+  const { context, sheets, schoolId } = makeContext();
+  const year = vm.runInContext("createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})", context);
+  const term = vm.runInContext("createSchoolAcademicTerm_({term:{academicYearId:'" + year.Academic_Year_ID + "',name:'First Term',order:1,startDate:'2026-09-01',endDate:'2026-12-20'}})", context);
+  vm.runInContext("setAcademicCurrentFlag_(SpreadsheetApp.openById('test-workbook').getSheetByName('Academic_Terms'),'Term_ID','" + term.Term_ID + "','" + schoolId + "','Is_Current')", context);
+  const updated = vm.runInContext("updateSchoolAcademicTerm_({termId:'" + term.Term_ID + "',term:{name:'First Term Revised',order:1,startDate:'2026-09-05',endDate:'2026-12-22'},reason:'Corrected term dates'})", context);
+  assert.equal(updated.Term_ID, term.Term_ID);
+  assert.equal(updated.Academic_Year_ID, year.Academic_Year_ID);
+  assert.equal(updated.Term_Name, 'First Term Revised');
+  assert.equal(updated.Is_Current, true);
+  assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'UPDATE_ACADEMIC_TERM');
+  sheets.Attendance_Records.appendRow(['ATT-2',schoolId,'LRN-1','CLS-1',year.Academic_Year_ID,term.Term_ID,'2026-12-24','FULL_DAY','PRESENT']);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + term.Term_ID + "',term:{name:'First Term Revised',order:1,startDate:'2026-09-05',endDate:'2026-12-22'},reason:'Correction'})", context), /attendance record/i);
+  assert.equal(sheets.Academic_Terms.values[1][6], '2026-12-22');
+});
+
+test('rejects term moves, overlaps, invalid parent boundaries and audit failures safely', () => {
+  const { context, sheets } = makeContext();
+  const year = vm.runInContext("createSchoolAcademicYear_({academicYear:{name:'2026/2027',startDate:'2026-09-01',endDate:'2027-07-31'}})", context);
+  const first = vm.runInContext("createSchoolAcademicTerm_({term:{academicYearId:'" + year.Academic_Year_ID + "',name:'First Term',order:1,startDate:'2026-09-01',endDate:'2026-12-20'}})", context);
+  vm.runInContext("createSchoolAcademicTerm_({term:{academicYearId:'" + year.Academic_Year_ID + "',name:'Second Term',order:2,startDate:'2027-01-01',endDate:'2027-03-20'}})", context);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + first.Term_ID + "',term:{academicYearId:'OTHER',name:'First Term',order:1,startDate:'2026-09-01',endDate:'2026-12-20'},reason:'Correction'})", context), /cannot be moved/i);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + first.Term_ID + "',term:{name:'First Term',order:1,startDate:'2026-12-01',endDate:'2027-01-10'},reason:'Correction'})", context), /overlap/i);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + first.Term_ID + "',term:{name:'First Term',order:1,startDate:'2026-08-01',endDate:'2026-12-20'},reason:'Correction'})", context), /within/i);
+  sheets.School_Audit_Logs.appendRow = () => { throw new Error('Audit store unavailable'); };
+  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + first.Term_ID + "',term:{name:'First Term Corrected',order:1,startDate:'2026-09-01',endDate:'2026-12-20'},reason:'Correction'})", context), /Audit store unavailable/);
+  assert.equal(sheets.Academic_Terms.values[1][3], 'First Term');
 });
 
 test('creates school-scoped classes and rejects duplicate class codes', () => {
