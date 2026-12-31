@@ -171,7 +171,7 @@ module.exports = async function schoolAdminAction(req,res){
 
     const attendanceRoutes = {
       'attendance-review': { method: 'GET', scriptAction: 'getSchoolAttendanceReviewWorkspace', params: () => ({ submissionId: req.query?.submissionId || '' }) },
-      'attendance-review-decision': { method: 'POST', scriptAction: 'reviewSchoolStaffAttendanceSubmission', params: (body) => ({ submissionId: body.submissionId, decision: body.decision, reason: body.reason || '' }) }
+      'attendance-review-decision': { method: 'POST', scriptAction: 'reviewSchoolStaffAttendanceSubmission', params: (body) => ({ submissionId: body.submissionId, decision: body.decision, reason: body.reason || '', correctionItems: Array.isArray(body.correctionItems) ? body.correctionItems : [] }) }
     };
     const attendanceRoute = attendanceRoutes[action];
     if (attendanceRoute) {
