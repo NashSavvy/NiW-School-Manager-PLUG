@@ -6716,7 +6716,7 @@ function getSchoolStaffAttendanceContext_(params) {
 /*
  * ============================================================================
  * SOURCE FILE: backend/apps-script/services/StaffDailyAttendanceService.gs
- * SOURCE BLOB: 4cc9deaf054e59f04cd44b7c74dbef040b467fc8
+ * SOURCE BLOB: 9ec0b21d0c66808920422adf8ebf3fa7e22a011d
  * ============================================================================
  */
 /**
@@ -7228,11 +7228,15 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
       if(!allowedItemIds[learnerId])throw apiError_('ATTENDANCE_CORRECTION_LEARNER_INVALID','A correction flag references a learner outside this submission.');
     });
     var itemCorrectionFlagIndex=it.ix('Correction_Flag'), itemCorrectionReasonIndex=it.ix('Correction_Reason');
+    var oldCorrectionValues=entries.map(function(entry){
+      return {row:it.r.indexOf(entry)+2,flag:itemCorrectionFlagIndex>=0?entry[itemCorrectionFlagIndex]:'',reason:itemCorrectionReasonIndex>=0?entry[itemCorrectionReasonIndex]:''};
+    });
     entries.forEach(function(entry){
       var learnerId=String(entry[it.ix('Learner_ID')]), sheetRow=it.r.indexOf(entry)+2;
       if(itemCorrectionFlagIndex>=0)ih.getRange(sheetRow,itemCorrectionFlagIndex+1).setValue(Object.prototype.hasOwnProperty.call(correctionByLearner,learnerId)?'YES':'');
       if(itemCorrectionReasonIndex>=0)ih.getRange(sheetRow,itemCorrectionReasonIndex+1).setValue(correctionByLearner[learnerId]||'');
     });
+    var updateIndex=s.ix('Updated_At');
     sh.getRange(target,s.ix('Submission_Status')+1).setValue('RETURNED');sh.getRange(target,s.ix('Reviewed_By')+1).setValue(reviewer);sh.getRange(target,s.ix('Reviewed_At')+1).setValue(now);sh.getRange(target,s.ix('Review_Notes')+1).setValue(reason);if(s.ix('Updated_At')>=0)sh.getRange(target,s.ix('Updated_At')+1).setValue(now);
     try {
       var auditSheet=ss.getSheetByName('School_Audit_Logs');
@@ -7242,7 +7246,11 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
       sh.getRange(target,s.ix('Reviewed_By')+1).setValue('');
       sh.getRange(target,s.ix('Reviewed_At')+1).setValue('');
       sh.getRange(target,s.ix('Review_Notes')+1).setValue('');
-      if(updateIndex>=0)sh.getRange(target,updateIndex+1).setValue(String(row[s.ix('Updated_At')]||''));
+      if(updateIndex>=0)sh.getRange(target,updateIndex+1).setValue(String(row[updateIndex]||''));
+      oldCorrectionValues.forEach(function(value){
+        if(itemCorrectionFlagIndex>=0)ih.getRange(value.row,itemCorrectionFlagIndex+1).setValue(value.flag);
+        if(itemCorrectionReasonIndex>=0)ih.getRange(value.row,itemCorrectionReasonIndex+1).setValue(value.reason);
+      });
       throw auditError;
     }
     return {submissionId:id,status:'RETURNED',reviewedAt:now,correctionLearnerCount:Object.keys(correctionByLearner).length};
