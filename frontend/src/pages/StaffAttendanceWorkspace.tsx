@@ -15,7 +15,7 @@ type RegisterLearner = { learnerId: string; admissionNumber: string; fullName: s
 type RegisterData = {
   assignmentId: string; classId: string; className: string;
   academicYearName: string; termName: string; attendanceDate: string;
-  session: string; attendanceReady?: boolean; attendanceBlockReason?: string; existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number } | null; learners: RegisterLearner[];
+  session: string; attendanceReady?: boolean; attendanceBlockReason?: string; existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number; reviewNotes?: string } | null; learners: RegisterLearner[];
 };
 type Mark = '' | 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
 type SubmitResult = {
@@ -76,7 +76,7 @@ export default function StaffAttendanceWorkspace() {
       if(active){
         const data=payload.data as RegisterData;
         setRegister(data);
-        if(data.existingSubmission)setSubmitted({
+        if(data.existingSubmission&&data.existingSubmission.submissionStatus!=='RETURNED')setSubmitted({
           submissionId:data.existingSubmission.submissionId,
           submissionStatus:data.existingSubmission.submissionStatus,
           learnerCount:data.learners.length,
@@ -146,6 +146,7 @@ export default function StaffAttendanceWorkspace() {
               {submitted?
                 <div className="staff-daily-success" role="status"><h2>Attendance submitted successfully</h2><p>Submission reference: <strong>{submitted.submissionId}</strong></p><p>{submitted.recordedCount} marked · {submitted.unrecordedCount} unrecorded.</p><strong>{submitted.submissionStatus==='APPROVED'?'Approved attendance record.':'Pending school review — these entries are not yet official attendance records.'}</strong></div>:
                 <>
+                 {register.existingSubmission?.submissionStatus==='RETURNED'&&<div className="staff-daily-error" role="status"><strong>Correction requested by school management</strong><p>{register.existingSubmission.reviewNotes||'Please review the learner marks and submit the corrected register.'}</p><small>Previous submission: {register.existingSubmission.submissionId}</small></div>}
                  <p className="staff-daily-guidance">Select a status only for learners whose attendance you have verified. Leaving a learner blank keeps that learner unrecorded; the system will not mark them absent automatically.</p>
                  {register.learners.length?
                   <div className="staff-daily-table-wrap"><table className="staff-daily-table"><thead><tr><th>Learner</th><th>Admission no.</th><th>Attendance status</th><th>Note (optional)</th></tr></thead>
