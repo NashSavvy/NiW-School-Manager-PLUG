@@ -110,7 +110,7 @@ export default function AttendanceManagementPanel(){
     {activeView==='managers'&&<ClassManagerControlPanel/>}
     {activeView==='staff'&&<section className="school-panel attendance-section"><div className="school-panel-heading"><div><h2>Staff attendance monitoring</h2><p>Staff presence is separate from learner attendance.</p></div></div><p>Staff attendance monitoring will be connected in a later stage.</p></section>}
     {activeView==='calendar'&&<section className="school-panel attendance-section"><h2>School-day calendar</h2><p>Only confirmed instructional days will contribute to attendance denominators. Calendar management remains a later stage.</p></section>}
-    {activeView==='reports'&&<section className="school-panel attendance-section"><h2>Attendance reports</h2><p>Approved records are now written to the official attendance ledger. Learner and class reporting integration is the next stage.</p></section>}
+    {activeView==='reports'&&<section className="school-panel attendance-section"><h2>Attendance reports</h2><p>Approved records are now written to the official attendance ledger. Present and Late count as attended; Absent and Excused remain separately identifiable. Learner and class reporting will use the permanent Learner ID and the Number Attended / Total School Attendance Days measure.</p></section>}
     {activeView==='settings'&&<section className="school-panel attendance-section"><h2>Attendance settings</h2><p>Attendance policy configuration remains a later stage.</p></section>}
   </div>;
 }
