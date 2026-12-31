@@ -1,186 +1,116 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ClassManagerControlPanel from '../components/ClassManagerControlPanel';
 import '../styles/school-workspace.css';
 
 type AttendanceView = 'oversight' | 'managers' | 'staff' | 'calendar' | 'reports' | 'settings';
+type Submission = {
+  submissionId:string; classId:string; className:string; academicYearId:string; termId:string;
+  attendanceDate:string; session:string; status:string; submittedBy:string; submittedByName:string;
+  submittedAt:string; reviewedBy:string; reviewedAt:string; reviewNotes:string;
+  learnerCount:number; recordedCount:number; unrecordedCount:number;
+  counts:{PRESENT:number;LATE:number;ABSENT:number;EXCUSED:number};
+};
+type Entry = {learnerId:string;fullName:string;admissionNumber:string;status:string;reason:string};
+type ReviewData = {submissions:Submission[];selected:(Submission&{entries:Entry[]})|null;summary:{pending:number;approved:number;returned:number}};
+type Feedback = {kind:'success'|'error';message:string};
 
-const VIEWS: { id: AttendanceView; label: string; description: string }[] = [
-  { id: 'oversight', label: 'Learner oversight', description: 'Class registers and review' },
-  { id: 'managers', label: 'Class Manager control', description: 'Assign, change and withdraw' },
-  { id: 'staff', label: 'Staff attendance', description: 'Staff presence monitoring' },
-  { id: 'calendar', label: 'School-day calendar', description: 'Open days and closures' },
-  { id: 'reports', label: 'Attendance reports', description: 'Summaries and trends' },
-  { id: 'settings', label: 'Attendance settings', description: 'Rules and permissions' }
+const VIEWS:{id:AttendanceView;label:string;description:string}[]=[
+  {id:'oversight',label:'Learner oversight',description:'Class registers and review'},
+  {id:'managers',label:'Class Manager control',description:'Assign, change and withdraw'},
+  {id:'staff',label:'Staff attendance',description:'Staff presence monitoring'},
+  {id:'calendar',label:'School-day calendar',description:'Open days and closures'},
+  {id:'reports',label:'Attendance reports',description:'Summaries and trends'},
+  {id:'settings',label:'Attendance settings',description:'Rules and permissions'}
 ];
-
-const LEARNER_COLUMNS = ['Date', 'Class', 'Assigned Class Manager', 'Register status', 'Present', 'Absent', 'Late', 'Excused', 'Completion', 'Action'];
-const STAFF_COLUMNS = ['Date', 'Staff ID', 'Staff name', 'Department / role', 'Attendance status', 'Recorded time', 'Review status'];
-
-function EmptyRegister({ title, message, columns }: { title: string; message: string; columns: string[] }) {
-  return (
-    <div className="attendance-table-wrap">
-      <table className="attendance-table">
-        <thead><tr>{columns.map((column) => <th key={column}>{column}</th>)}</tr></thead>
-        <tbody><tr><td colSpan={columns.length}><div className="attendance-empty"><span aria-hidden="true">▤</span><strong>{title}</strong><p>{message}</p></div></td></tr></tbody>
-      </table>
-    </div>
-  );
+function csrf(){const item=document.cookie.split('; ').find(x=>x.startsWith('niw_school_csrf='));return item?decodeURIComponent(item.split('=').slice(1).join('=')):'';}
+async function attendanceApi(url:string,method='GET',body?:Record<string,unknown>){
+  const response=await fetch(url,{method,credentials:'same-origin',cache:'no-store',headers:{...(body?{'Content-Type':'application/json'}:{}),...(method!=='GET'?{'X-Niw-Csrf-Token':csrf()}:{})},...(body?{body:JSON.stringify(body)}:{})});
+  const payload=await response.json();
+  if(!response.ok||payload.ok!==true){if(response.status===401||response.status===403)window.location.assign('/login');throw new Error(payload.message||'Attendance review could not be completed.');}
+  return payload.data;
 }
+function Stat({label,value,detail}:{label:string;value:string|number;detail:string}){return <article className="attendance-stat"><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;}
+function dateLabel(value:string){if(!value)return '—';const d=new Date(value+'T00:00:00');return Number.isNaN(d.getTime())?value:d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'});}
+function timeLabel(value:string){if(!value)return '—';const d=new Date(value);return Number.isNaN(d.getTime())?value:d.toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});}
 
-function AttendanceStat({ label, value = '—', detail }: { label: string; value?: string; detail: string }) {
-  return <article className="attendance-stat"><span>{label}</span><strong>{value}</strong><small>{detail}</small></article>;
-}
+export default function AttendanceManagementPanel(){
+  const [activeView,setActiveView]=useState<AttendanceView>('oversight');
+  const [data,setData]=useState<ReviewData>({submissions:[],selected:null,summary:{pending:0,approved:0,returned:0}});
+  const [loading,setLoading]=useState(true);
+  const [saving,setSaving]=useState(false);
+  const [selectedId,setSelectedId]=useState('');
+  const [statusFilter,setStatusFilter]=useState('PENDING');
+  const [search,setSearch]=useState('');
+  const [decision,setDecision]=useState<'APPROVE'|'RETURN'|null>(null);
+  const [reason,setReason]=useState('');
+  const [feedback,setFeedback]=useState<Feedback|null>(null);
 
-export default function AttendanceManagementPanel() {
-  const [activeView, setActiveView] = useState<AttendanceView>('oversight');
+  async function load(id=selectedId){
+    setLoading(true);
+    try{
+      const query=id?'?submissionId='+encodeURIComponent(id):'';
+      const result=await attendanceApi('/api/school-admin/attendance-review'+query) as ReviewData;
+      setData(result);setSelectedId(result.selected?.submissionId||'');
+    }catch(error){setFeedback({kind:'error',message:error instanceof Error?error.message:'Please refresh and try again.'});}
+    finally{setLoading(false);}
+  }
+  useEffect(()=>{void load('');},[]);
+  const filtered=useMemo(()=>data.submissions.filter(x=>{
+    const status=statusFilter==='ALL'||x.status===statusFilter;
+    const q=search.trim().toLowerCase();
+    return status&&(!q||[x.className,x.submittedByName,x.submissionId,x.attendanceDate].some(v=>String(v||'').toLowerCase().includes(q)));
+  }),[data.submissions,statusFilter,search]);
 
-  return (
-    <div className="attendance-workspace">
-      <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Attendance Management</span></div>
+  async function decide(){
+    if(!selectedId||!decision)return;
+    if(decision==='RETURN'&&!reason.trim()){setFeedback({kind:'error',message:'Enter a reason before returning this register.'});return;}
+    setSaving(true);
+    try{
+      const result=await attendanceApi('/api/school-admin/attendance-review-decision','POST',{submissionId:selectedId,decision,reason:reason.trim()});
+      setFeedback({kind:'success',message:decision==='APPROVE'?String(result.officialRecordsCreated)+' learner attendance entries approved and posted to the official register.':'Register returned to the Class Manager with your correction reason.'});
+      setDecision(null);setReason('');await load('');
+    }catch(error){setFeedback({kind:'error',message:error instanceof Error?error.message:'The review action failed.'});}
+    finally{setSaving(false);}
+  }
 
-      <section className="school-module-heading attendance-heading">
-        <div>
-          <span className="school-eyebrow">SCHOOL MANAGEMENT / ATTENDANCE</span>
-          <h1>Attendance Management</h1>
-          <p>Assign attendance responsibility, monitor class registers, review exceptions and make school-level attendance decisions.</p>
+  return <div className="attendance-workspace">
+    <div className="school-module-breadcrumb"><a href="/school">Dashboard</a><span>/</span><span>Attendance Management</span></div>
+    <section className="school-module-heading attendance-heading"><div><span className="school-eyebrow">SCHOOL MANAGEMENT / ATTENDANCE</span><h1>Attendance Management</h1><p>Review staff-submitted learner registers and approve verified attendance for official school records.</p></div></section>
+    {feedback&&<div className={feedback.kind==='success'?'school-module-notice':'school-module-notice attendance-review-error'} role="status">{feedback.message}<button type="button" onClick={()=>setFeedback(null)} aria-label="Dismiss">×</button></div>}
+    <section className="attendance-stat-grid" aria-label="Attendance review overview">
+      <Stat label="Awaiting review" value={data.summary.pending} detail="Submitted by Class Managers"/>
+      <Stat label="Approved registers" value={data.summary.approved} detail="Posted to official attendance"/>
+      <Stat label="Returned for correction" value={data.summary.returned} detail="Requires staff follow-up"/>
+      <Stat label="Registers received" value={data.submissions.length} detail="All submission statuses"/>
+    </section>
+    <nav className="attendance-view-tabs" aria-label="Attendance administration sections">{VIEWS.map(v=><button type="button" key={v.id} className={activeView===v.id?'attendance-view-tab is-active':'attendance-view-tab'} aria-pressed={activeView===v.id} onClick={()=>setActiveView(v.id)}><strong>{v.label}</strong><small>{v.description}</small></button>)}</nav>
+    {activeView==='oversight'&&<section className="school-panel attendance-section">
+      <div className="school-panel-heading"><div><h2>Learner attendance review</h2><p>Inspect the submitted learner marks before approving the official register or returning it for correction.</p></div><span className="school-module-count">{filtered.length} registers</span></div>
+      <div className="attendance-filter-panel"><div className="attendance-filter-grid">
+        <label>Review status<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="PENDING">Awaiting review</option><option value="RETURNED">Returned</option><option value="APPROVED">Approved</option><option value="ALL">All statuses</option></select></label>
+        <label>Search<input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Class, staff or submission ID"/></label>
+      </div></div>
+      {loading?<div className="attendance-calendar-empty" role="status" aria-busy="true">Loading attendance submissions…</div>:filtered.length===0?<div className="attendance-empty"><strong>No submissions in this view</strong><p>New staff submissions will appear here automatically after refresh.</p><button type="button" className="button button--outline button--small" onClick={()=>void load('')}>Refresh</button></div>:
+      <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr>{['Date','Class','Class Manager','Marked','Unrecorded','Present','Late','Absent','Excused','Status','Action'].map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>
+        {filtered.map(x=><tr key={x.submissionId}><td>{dateLabel(x.attendanceDate)}</td><td>{x.className}</td><td>{x.submittedByName}</td><td>{x.recordedCount}</td><td>{x.unrecordedCount}</td><td>{x.counts.PRESENT}</td><td>{x.counts.LATE}</td><td>{x.counts.ABSENT}</td><td>{x.counts.EXCUSED}</td><td><span className="attendance-connection-state">{x.status}</span></td><td><button type="button" className="button button--outline button--small" onClick={()=>{setSelectedId(x.submissionId);void load(x.submissionId);}}>Review</button></td></tr>)}
+      </tbody></table></div>}
+      {data.selected&&<div className="attendance-review-detail">
+        <div className="school-panel-heading"><div><h3>Submission details — {data.selected.className}</h3><p>{dateLabel(data.selected.attendanceDate)} · {data.selected.session} · Submitted by {data.selected.submittedByName} · {timeLabel(data.selected.submittedAt)}</p></div><span className="attendance-connection-state">{data.selected.status}</span></div>
+        <div className="attendance-report-grid">
+          <article><span>Present</span><strong>{data.selected.counts.PRESENT}</strong></article><article><span>Late</span><strong>{data.selected.counts.LATE}</strong></article><article><span>Absent</span><strong>{data.selected.counts.ABSENT}</strong></article><article><span>Excused</span><strong>{data.selected.counts.EXCUSED}</strong></article>
         </div>
-      </section>
-
-      <div className="school-module-notice attendance-preview-notice">
-        <strong><span className="attendance-notice-dot" /> Administrator workspace — data connection pending</strong>
-        <span>
-          This area is for school administration, setup, monitoring, review and decisions. The Class Manager control now connects to the existing Staff Management assignment ledger. Daily learner attendance marking remains a staff-interface task; register monitoring, calendar, reports and policy sections are still awaiting their own services.
-        </span>
-      </div>
-
-      <section className="attendance-stat-grid" aria-label="Attendance administration overview">
-        <AttendanceStat label="School attendance days" detail="Confirmed open instructional days" />
-        <AttendanceStat label="Class registers received" detail="Submitted by assigned Class Managers" />
-        <AttendanceStat label="Registers awaiting action" detail="Not submitted or returned for correction" />
-        <AttendanceStat label="Classes with active managers" detail="Based on effective staff assignments" />
-      </section>
-
-      <section className="attendance-filter-panel" aria-label="Attendance filters">
-        <div className="attendance-filter-heading">
-          <div><strong>Administrative review period</strong><small>Filters will use the school’s Academic Setup and staff responsibility records.</small></div>
-          <span className="attendance-connection-state">Awaiting data connection</span>
-        </div>
-        <div className="attendance-filter-grid">
-          <label>Academic year<select disabled defaultValue=""><option value="">Select academic year</option></select></label>
-          <label>Term<select disabled defaultValue=""><option value="">Select term</option></select></label>
-          <label>Review date / range<input type="date" disabled /></label>
-          <label>Class / department<select disabled defaultValue=""><option value="">All classes and departments</option></select></label>
-        </div>
-      </section>
-
-      <nav className="attendance-view-tabs" aria-label="Attendance administration sections">
-        {VIEWS.map((view) => (
-          <button type="button" key={view.id} className={activeView === view.id ? 'attendance-view-tab is-active' : 'attendance-view-tab'} aria-pressed={activeView === view.id} onClick={() => setActiveView(view.id)}>
-            <strong>{view.label}</strong><small>{view.description}</small>
-          </button>
-        ))}
-      </nav>
-
-      {activeView === 'oversight' && (
-        <section className="school-panel attendance-section">
-          <div className="school-panel-heading">
-            <div><h2>Learner attendance — administrative oversight</h2><p>Monitor the daily registers submitted by Class Managers. The administrator reviews and acts on exceptions; this is not the teacher’s marking screen.</p></div>
-            <span className="school-module-count">0 registers</span>
-          </div>
-          <div className="attendance-admin-principle">
-            <span aria-hidden="true">i</span>
-            <div><strong>Who records attendance?</strong><p>The Class Manager assigned to each class marks the learners from their staff login. Management controls who holds that responsibility here and in Staff Management.</p></div>
-          </div>
-          <div className="attendance-workflow-strip">
-            <div><span>01</span><strong>Class Manager records</strong><small>Assigned teacher marks each learner and submits the class register.</small></div>
-            <div><span>02</span><strong>Administrator monitors</strong><small>Review submission, completeness, absences and late patterns.</small></div>
-            <div><span>03</span><strong>Management decides</strong><small>Follow up, return a register for correction or approve the record.</small></div>
-          </div>
-          <div className="attendance-register-toolbar">
-            <div><strong>Class register monitoring</strong><small>Review register status, assigned manager, attendance totals and exceptions by class and date.</small></div>
-            <div className="attendance-register-actions"><button type="button" className="button button--outline button--small" disabled>Export review</button></div>
-          </div>
-          <EmptyRegister columns={LEARNER_COLUMNS} title="No class registers are connected yet" message="Submitted class registers will appear here with the responsible Class Manager, submission time, attendance totals, completion status and management review actions." />
-          <div className="attendance-rule-grid">
-            <div><strong>Management review actions</strong><p>Review submitted register · flag unusual absence patterns · return an entry for correction with a reason · approve for official reporting.</p></div>
-            <div><strong>Register integrity</strong><p>Unsubmitted or missing registers remain outstanding, not zero attendance. A missing learner entry is not silently converted into an absence.</p></div>
-          </div>
-        </section>
-      )}
-
-      {activeView === 'managers' && <ClassManagerControlPanel />}
-
-      {activeView === 'staff' && (
-        <section className="school-panel attendance-section">
-          <div className="school-panel-heading"><div><h2>Staff attendance monitoring</h2><p>Review attendance for teaching and non-teaching staff. This is separate from the Class Manager’s learner register.</p></div><span className="school-module-count">0 records</span></div>
-          <div className="attendance-workflow-strip attendance-workflow-strip--staff">
-            <div><span>01</span><strong>Staff attendance is recorded</strong><small>Through the authorised staff attendance process.</small></div>
-            <div><span>02</span><strong>Management monitors</strong><small>Review daily presence, lateness and absences.</small></div>
-            <div><span>03</span><strong>Management follows up</strong><small>Review exceptions and maintain staff attendance history.</small></div>
-          </div>
-          <div className="attendance-register-toolbar"><div><strong>Staff attendance review</strong><small>Staff attendance is not mixed with learner attendance or class-manager assignment records.</small></div><button type="button" className="button button--outline button--small" disabled>Export review</button></div>
-          <EmptyRegister columns={STAFF_COLUMNS} title="Staff attendance is not connected yet" message="Staff attendance records will appear here after the staff attendance workflow and backend service are implemented." />
-        </section>
-      )}
-
-      {activeView === 'calendar' && (
-        <section className="school-panel attendance-section">
-          <div className="school-panel-heading"><div><h2>School attendance calendar</h2><p>Management defines the official school days used for register monitoring and terminal report calculations.</p></div><button type="button" className="button button--outline button--small" disabled>Manage school days</button></div>
-          <div className="attendance-calendar-intro"><div><strong>School-day register</strong><p>Open days, closed days, holidays, exceptional closures and half days will be maintained here.</p></div><span className="attendance-calendar-legend"><i className="is-open" /> Open day <i className="is-closed" /> Closed day <i className="is-half" /> Half day</span></div>
-          <div className="attendance-calendar-empty"><span aria-hidden="true">▦</span><strong>School calendar is awaiting academic data</strong><p>Calendar dates will be generated from the selected academic year and term. School-wide, education-level and class-specific exceptions can be applied where authorised.</p></div>
-          <div className="attendance-calendar-rules">
-            <div><strong>Countable days</strong><p>Only confirmed open instructional days and approved half days contribute to the attendance denominator.</p></div>
-            <div><strong>Non-instructional days</strong><p>Weekends, holidays and closed days are excluded. A class-specific closure can override the school-wide calendar.</p></div>
-          </div>
-        </section>
-      )}
-
-      {activeView === 'reports' && (
-        <section className="school-panel attendance-section">
-          <div className="school-panel-heading"><div><h2>Attendance reports and management review</h2><p>Analyse attendance by learner, class, Class Manager, staff member, academic year and term.</p></div><button type="button" className="button button--outline button--small" disabled>Export report</button></div>
-          <div className="attendance-report-grid">
-            <article><span>Learner attendance summary</span><strong>—</strong><small>By learner, class and term</small></article>
-            <article><span>Class attendance summary</span><strong>—</strong><small>Daily and period totals</small></article>
-            <article><span>Class Manager submission rate</span><strong>—</strong><small>Registers submitted on time</small></article>
-            <article><span>Outstanding registers</span><strong>—</strong><small>Missing and returned registers</small></article>
-          </div>
-          <div className="attendance-report-integration">
-            <div><span className="attendance-report-icon">↗</span><div><strong>Learner terminal academic report</strong><p>Approved learner attendance will feed the terminal academic report using the learner’s permanent Learner ID.</p></div></div>
-            <div className="attendance-report-example"><small>Planned report-card field</small><strong>Number Attended / Total School Attendance Days</strong><span>Attendance percentage will be calculated from the approved attendance summary for that learner and term.</span></div>
-          </div>
-          <div className="attendance-audit-note"><strong>Report integrity</strong><p>Missing registers and missing learner entries remain unrecorded, not absent. Present and Late count as attended; Excused and Absent remain separately identifiable. Only approved records feed official summaries. Published report cards retain the attendance figures used at publication time.</p></div>
-        </section>
-      )}
-
-      {activeView === 'settings' && (
-        <section className="school-panel attendance-section">
-          <div className="school-panel-heading"><div><h2>Attendance policy and permissions</h2><p>Management defines school-wide attendance rules and the boundaries within which staff may operate.</p></div><span className="attendance-connection-state">Settings not connected</span></div>
-          <div className="attendance-settings-grid">
-            <label>Attendance mode<select disabled defaultValue=""><option value="">Select attendance mode</option><option>Daily</option><option>By session</option></select><small>Determines whether learners are marked once per school day or for each configured session.</small></label>
-            <label>Default attendance session<select disabled defaultValue=""><option value="">Select default session</option><option>Full school day</option><option>Morning</option><option>Afternoon</option></select><small>Used as the default session when a Class Manager opens a register.</small></label>
-            <label>Attendance threshold (%)<input type="number" min="0" max="100" disabled placeholder="Set school threshold" /><small>Optional threshold for attendance monitoring and alerts.</small></label>
-          </div>
-          <div className="attendance-settings-toggles">
-            <label><input type="checkbox" disabled /> Allow Late status <small>Enable or disable the Late attendance status.</small></label>
-            <label><input type="checkbox" disabled /> Allow Excused status <small>Enable or disable Excused attendance with a recorded reason.</small></label>
-          </div>
-          <div className="attendance-settings-access">
-            <div><strong>Role-based access</strong><p>School administrators manage assignments, calendars, review and policy. Class Managers record attendance only for their currently assigned class and effective period.</p></div>
-            <div><strong>Correction and approval policy</strong><p>Teachers submit registers. Management may review, approve or return them for correction. Corrections retain original value, revised value, reason, actor and timestamp.</p></div>
-          </div>
-          <div className="attendance-settings-footnote">These controls are for workflow review only. No attendance policy, assignment or permission can be changed until the relevant services are connected.</div>
-        </section>
-      )}
-
-      <section className="attendance-capability-panel">
-        <div className="school-panel-heading"><div><h2>Governance and accountability</h2><p>Core rules governing the administrator and Class Manager responsibilities.</p></div></div>
-        <div className="attendance-capability-grid">
-          <div><strong>Administrator authority</strong><p>Assign, reassign, suspend, end and review Class Manager responsibilities; monitor all class registers within the school.</p></div>
-          <div><strong>Class Manager scope</strong><p>Record and submit learner attendance only for the class and period explicitly assigned to that staff member.</p></div>
-          <div><strong>Traceable decisions</strong><p>Assignment changes, register approvals, returns and corrections retain the responsible user, reason and timestamp.</p></div>
-          <div><strong>Official reporting</strong><p>Only approved attendance records feed learner summaries and terminal academic reports.</p></div>
-        </div>
-      </section>
-    </div>
-  );
+        <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>Learner</th><th>Learner ID</th><th>Status</th><th>Reason / note</th></tr></thead><tbody>{data.selected.entries.map(e=><tr key={e.learnerId}><td>{e.fullName}</td><td>{e.learnerId}</td><td>{e.status}</td><td>{e.reason||'—'}</td></tr>)}</tbody></table></div>
+        <p className="attendance-audit-note">Unrecorded learners: <strong>{data.selected.unrecordedCount}</strong>. They remain unrecorded and are not automatically marked absent.</p>
+        {data.selected.status==='PENDING'&&<div className="attendance-register-actions"><button type="button" className="button button--primary button--small" disabled={saving} onClick={()=>{setDecision('APPROVE');setReason('');}}>Approve attendance</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>{setDecision('RETURN');setReason('');}}>Return for correction</button></div>}
+        {data.selected.status==='RETURNED'&&<p className="attendance-audit-note">Correction requested: {data.selected.reviewNotes}</p>}
+        {data.selected.status==='APPROVED'&&<p className="attendance-audit-note">Approved at {timeLabel(data.selected.reviewedAt)}. {data.selected.reviewNotes}</p>}
+      </div>}
+      {decision&&<div className="attendance-review-decision" role="dialog" aria-modal="true" aria-labelledby="attendance-decision-title"><div className="school-panel"><h3 id="attendance-decision-title">{decision==='APPROVE'?'Approve official attendance?':'Return register for correction?'}</h3><p>{decision==='APPROVE'?'This will post the marked learner entries to Attendance_Records. This action is protected against duplicate approval.':'The Class Manager will need to correct and resubmit this register.'}</p>{decision==='RETURN'&&<label>Correction reason<textarea value={reason} onChange={e=>setReason(e.target.value)} rows={3} maxLength={1000} placeholder="Explain what must be corrected" required/></label>}{decision==='APPROVE'&&<label>Optional review note<textarea value={reason} onChange={e=>setReason(e.target.value)} rows={2} maxLength={1000} placeholder="Add a review note (optional)"/></label>}<div className="attendance-register-actions"><button type="button" className="button button--primary button--small" disabled={saving} onClick={()=>void decide()}>{saving?'Processing…':decision==='APPROVE'?'Confirm approval':'Confirm return'}</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>setDecision(null)}>Cancel</button></div></div></div>}
+    </section>}
+    {activeView==='managers'&&<ClassManagerControlPanel/>}
+    {activeView==='staff'&&<section className="school-panel attendance-section"><div className="school-panel-heading"><div><h2>Staff attendance monitoring</h2><p>Staff presence is separate from learner attendance.</p></div></div><p>Staff attendance monitoring will be connected in a later stage.</p></section>}
+    {activeView==='calendar'&&<section className="school-panel attendance-section"><h2>School-day calendar</h2><p>Only confirmed instructional days will contribute to attendance denominators. Calendar management remains a later stage.</p></section>}
+    {activeView==='reports'&&<section className="school-panel attendance-section"><h2>Attendance reports</h2><p>Approved records are now written to the official attendance ledger. Learner and class reporting integration is the next stage.</p></section>}
+    {activeView==='settings'&&<section className="school-panel attendance-section"><h2>Attendance settings</h2><p>Attendance policy configuration remains a later stage.</p></section>}
+  </div>;
 }
