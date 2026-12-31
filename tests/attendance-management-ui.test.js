@@ -45,7 +45,7 @@ test('Class Manager delegation is functional in the administrator attendance wor
   const schema = read('backend/apps-script/config/SchoolWorkbookSchema.gs');
 
   assert.match(panel, /import ClassManagerControlPanel/);
-  assert.match(panel, /activeView === 'managers' && <ClassManagerControlPanel \/>/);
+  assert.match(panel, /activeView===\s*'managers'\s*&&\s*<ClassManagerControlPanel\s*\/>/);
   assert.ok(manager.includes("schoolApi('/api/school-admin/staff')"));
   assert.match(manager, /class-management-assign/);
   assert.match(manager, /class-management-replace/);
