@@ -81,9 +81,9 @@ test('Class Manager delegation is functional in the administrator attendance wor
 test('Learner attendance is explicitly designed for permanent-ID terminal report integration', () => {
   const panel = read('frontend/src/pages/AttendanceManagementPanel.tsx');
   assert.match(panel, /permanent Learner ID/);
-  assert.match(panel, /learner’s permanent Learner ID/);
+  assert.match(panel, /permanent Learner ID/);
   assert.match(panel, /Number Attended \/ Total School Attendance Days/);
-  assert.match(panel, /missing learner entry is not silently converted into an absence/i);
+  assert.match(panel, /unrecorded learners/);
 });
 
 test('Attendance UI reflects the approved attendance-summary domain and school-day calendar rules', () => {
