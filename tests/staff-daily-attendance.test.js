@@ -109,15 +109,15 @@ test('administrator attendance review is school-scoped, locked, duplicate-safe a
 test('consolidated Apps Script bundle exactly matches all source files without duplicate globals',()=>{
   const crypto=require('node:crypto');
   const bundle=read('backend/apps-script/bundles/NIW_APPS_SCRIPT_DEDICATED_BUNDLE.gs');
-  const markers=[...bundle.matchAll(/SOURCE FILE: ([^\\n]+)\\n \\* SOURCE BLOB: ([a-f0-9]+)/g)];
+  const markers=[...bundle.matchAll(/SOURCE FILE: ([^\n]+)\n \* SOURCE BLOB: ([a-f0-9]+)/g)];
   assert.equal(markers.length,18,'the bundle must include the complete 18-file Apps Script source set');
   for(const marker of markers){
     const source=read(marker[1]);
-    const blob=Buffer.from('blob '+Buffer.byteLength(source)+'\\0'+source);
+    const blob=Buffer.from('blob '+Buffer.byteLength(source)+'\0'+source);
     const sha=crypto.createHash('sha1').update(blob).digest('hex');
     assert.equal(sha,marker[2],marker[1]+' must match the consolidated bundle');
   }
-  const functions=[...bundle.matchAll(/^function\\s+([A-Za-z_$][\\w$]*)\\s*\\(/gm)].map(x=>x[1]);
+  const functions=[...bundle.matchAll(/^function\s+([A-Za-z_$][\w$]*)\s*\(/gm)].map(x=>x[1]);
   assert.equal(new Set(functions).size,functions.length,'the bundle must not declare duplicate global functions');
   assert.match(bundle,/function getSchoolAttendanceReviewWorkspace_/);
   assert.match(bundle,/function reviewSchoolStaffAttendanceSubmission_/);
