@@ -26,7 +26,8 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
   assert.match(panel, /Approve attendance/);
   assert.match(panel, /Return for correction/);
   assert.match(panel, /Unrecorded learners/);
-  assert.match(panel, /Correction reason/);
+  assert.match(panel, /Overall correction reason/);
+  assert.match(panel, /Flag specific learners \\(optional\\)/);
   assert.match(panel, /Pending school review/);
   assert.match(panel, /Learner attendance review/);
   const manager = read('frontend/src/components/ClassManagerControlPanel.tsx');
