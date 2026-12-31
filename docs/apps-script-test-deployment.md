@@ -1,64 +1,56 @@
-# TEST Apps Script Update — Daily Learner Attendance
+# TEST Apps Script Update — Academic Configuration Editing
 
-**Purpose:** Update the existing NiW TEST Apps Script Web App so the matching Vercel Preview can load a class learner register and accept staff attendance submissions.
+**Purpose:** Add secure Edit-and-Replace operations for existing academic years and terms in the NiW TEST school workspace.
 
 **Scope:** TEST only. Do not update or deploy the Production Apps Script project.
 
-## 1. Exact source files
+## 1. Replace these complete source files
 
-Use the complete source files from the active branch:
+In the existing TEST Apps Script project, replace the complete contents of:
 
-| Apps Script file | Action | Source |
-|---|---|---|
-| `Code.gs` | Replace the complete file | [Code.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/Code.gs) |
-| `SchoolWorkbookSchema.gs` | Replace the complete file | [SchoolWorkbookSchema.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/config/SchoolWorkbookSchema.gs) |
-| `StaffAttendanceAccessService.gs` | Replace the complete file | [StaffAttendanceAccessService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/services/StaffAttendanceAccessService.gs) |
-| `StaffDailyAttendanceService.gs` | Add a new Apps Script file | [StaffDailyAttendanceService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/services/StaffDailyAttendanceService.gs) |
+| Apps Script file | Repository source |
+|---|---|
+| `Code.gs` | [Complete Code.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/Code.gs) |
+| `AcademicSetupService.gs` | [Complete AcademicSetupService.gs](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/services/AcademicSetupService.gs) |
 
-Keep the existing `SchoolStaffInvitationService.gs` and all unrelated service files. Do not paste these files together into one file if the TEST project already has the corresponding separate files.
+Keep all other existing Apps Script source files and `appsscript.json` unchanged. No new workbook tabs or schema migration are required.
 
-**Bundle warning:** The repository's older `NIW_APPS_SCRIPT_COPY_PASTE_BUNDLE.txt` was generated from a different branch and does not contain the current staff attendance services. Do not use that old bundle for this update.
+**Alternative:** The [consolidated Apps Script bundle](https://github.com/NashSavvy/NiW-School-Manager-PLUG/blob/fix/staff-registration-class-workflow/backend/apps-script/bundles/NIW_APPS_SCRIPT_DEDICATED_BUNDLE.gs) contains the complete current 18-file source set. Use it only if intentionally replacing the entire TEST Apps Script code with one consolidated `.gs` file. Do not paste it alongside existing copies of those functions.
 
 ## 2. Before updating TEST
 
-1. Open the existing TEST Apps Script project, not Production.
-2. Confirm the existing Web App deployment URL is the one configured for this Vercel Preview.
-3. Back up the TEST project and TEST school workbook.
-4. Confirm the Central Registry and TEST Workspaces Drive folder are accessible.
-5. Do not change or regenerate Script Properties or shared secrets.
+1. Confirm you are in the existing TEST Apps Script project, not Production.
+2. Back up the TEST Apps Script project and TEST school workbook.
+3. Confirm the existing TEST Web App deployment and its Vercel Preview configuration.
+4. Do not change Script Properties, shared secrets, spreadsheet IDs, deployment URLs or access settings.
 
-## 3. Apply the source update
+## 3. Apply and deploy
 
-1. Replace the complete contents of the three existing files listed above.
-2. Add a new file named `StaffDailyAttendanceService.gs` and paste its complete contents.
-3. Save the project and resolve any syntax errors before deployment.
-4. Create a new version of the existing TEST Web App deployment and update that deployment to the new version. Keep its deployment URL and access settings unchanged.
-5. Do not create or update a Production deployment.
+1. Replace the complete contents of the two files listed above.
+2. Save the project and resolve any syntax errors.
+3. Create a new version of the existing TEST Web App deployment and update that deployment to the new version, keeping its URL and access settings unchanged.
+4. Do not create or update a Production deployment.
 
-The workbook schema advances additively to version **1.7.0**. It adds:
-- `Attendance_Submissions`
-- `Attendance_Submission_Items`
+## 4. Behaviour and safeguards
 
-Existing `Attendance_Records` are not rewritten. Staff submissions are stored as **PENDING** in the new submission ledger and are not written into the official attendance ledger by this stage.
+- Academic-year and term records retain their permanent IDs.
+- Current status and current-period flags are preserved.
+- Year date changes are blocked if they exclude existing terms or dated academic records.
+- Term date changes are blocked if they exclude dated attendance, school-calendar or assessment records.
+- Historical attendance, assessment, learner, staff, fee and report transactions are not rewritten to fit replacement dates.
+- Dependent services resolve corrected values through the same academic-year and term IDs when they next load.
+- Successful replacements record previous values, replacement values and the administrator-supplied reason in the audit log.
+- If an audit write fails, the edited row is restored to its previous values.
 
-## 4. TEST acceptance
+## 5. TEST acceptance
 
-Use a staff account with an effective Class Manager assignment.
+After the frontend and Preview changes are ready:
 
-- Staff can open only a class listed in their server-verified effective assignments.
-- The register shows active learners belonging to that class.
-- Attendance statuses are Present, Late, Absent and Excused.
-- A blank status remains unrecorded; it is never converted to Absent.
-- Submission requires at least one explicitly marked learner.
-- A submitted register is stored with PENDING status.
-- Duplicate submissions for the same school, class, date and session are rejected, including concurrent requests.
-- Reopening the register displays its existing submission status.
-- Unreviewed submissions do not enter `Attendance_Records`.
-- A staff member cannot submit attendance for another class or school by changing request parameters.
-- Staff POST requests require the staff CSRF token.
+- Edit an academic year name and dates, then confirm the same record ID remains.
+- Edit a term name/order/dates, then confirm its parent year and permanent term ID remain.
+- Confirm conflicting dates are blocked with a clear reason and no records are changed.
+- Confirm the current academic period remains selected.
+- Reload School Management, Academics, Staff and attendance views to verify corrected configuration.
+- Confirm no historical attendance, assessment, fee or report data has been rewritten.
 
-## 5. Current workflow boundary
-
-This stage implements the staff daily register and pending submission ledger. Administrator review/approval, school-day calendar validation and publication into the official attendance ledger remain separate follow-on work. Do not use pending submissions in official reports.
-
-No Production deployment or PR merge is authorised by this guide.
+No Production deployment, Production data mutation or PR merge is authorised by this guide.

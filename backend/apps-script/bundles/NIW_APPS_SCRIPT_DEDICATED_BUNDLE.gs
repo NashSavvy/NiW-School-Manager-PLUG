@@ -1,8 +1,8 @@
 /* NIW SCHOOL MANAGER PLUG — CURRENT CONSOLIDATED APPS SCRIPT BUNDLE
  * Generated from branch: fix/staff-registration-class-workflow
- * Source commit: ea12f3419ab2c1e9a631dbf5864e4f5368c32c6e
+ * Source commit: a90e8845388ba512284e8ff1cdf05d86cb252cf9
  * Source files: 18 Apps Script .gs files
- * Generated: 2026-12-29
+ * Generated: 2026-12-31
  *
  * This is a consolidated copy of the current repository Apps Script source.
  * Paste the complete contents into ONE .gs file in the existing TEST Apps Script project.
@@ -15,7 +15,7 @@
 /*
  * ============================================================================
  * SOURCE FILE: backend/apps-script/Code.gs
- * SOURCE BLOB: b187d56160bfbffd13f264a896e997815959572a
+ * SOURCE BLOB: a480366a5307af584d52f6e11d46e595a2a2601f
  * ============================================================================
  */
 
@@ -70,7 +70,9 @@ function doGet() {
       'uploadSchoolCrest',
       'getSchoolAcademicWorkspace',
       'createSchoolAcademicYear',
+      'updateSchoolAcademicYear',
       'createSchoolAcademicTerm',
+      'updateSchoolAcademicTerm',
       'setSchoolCurrentAcademicPeriod',
       'createSchoolClass',
       'updateSchoolClassStatus',
@@ -213,8 +215,14 @@ function doPost(event) {
         case 'createSchoolAcademicYear':
           data = createSchoolAcademicYear_(params);
           break;
+        case 'updateSchoolAcademicYear':
+          data = updateSchoolAcademicYear_(params);
+          break;
         case 'createSchoolAcademicTerm':
           data = createSchoolAcademicTerm_(params);
+          break;
+        case 'updateSchoolAcademicTerm':
+          data = updateSchoolAcademicTerm_(params);
           break;
         case 'setSchoolCurrentAcademicPeriod':
           data = setSchoolCurrentAcademicPeriod_(params);
@@ -516,7 +524,6 @@ function apiError_(code, publicMessage, internalCode) {
   error.publicMessage = publicMessage;
   return error;
 }
-
 
 
 /*
@@ -2635,7 +2642,7 @@ function nextCentralSequence_(spreadsheet, name) {
 /*
  * ============================================================================
  * SOURCE FILE: backend/apps-script/services/AcademicSetupService.gs
- * SOURCE BLOB: 62bd8a9e0921c0cdd0f01e396c0b18df8af5de0d
+ * SOURCE BLOB: 6598b7e33888b973b5e614558c020fa98e41ab6c
  * ============================================================================
  */
 
@@ -2781,6 +2788,242 @@ function createSchoolAcademicTerm_(params) {
     return record;
   } finally {
     lock.releaseLock();
+  }
+}
+
+
+/**
+ * Replace an existing academic year without changing its permanent identifier.
+ * Dependent records retain their IDs; date changes are blocked when they would
+ * invalidate terms or dated academic transactions.
+ */
+function updateSchoolAcademicYear_(params) {
+  var yearId = academicText_(params.academicYearId, 80, 'Select an academic year to edit.');
+  var input = params.academicYear || {};
+  var name = academicText_(input.name, 40, 'Enter an academic year name.');
+  var startDate = academicDate_(input.startDate, 'Enter a valid academic year start date.');
+  var endDate = academicDate_(input.endDate, 'Enter a valid academic year end date.');
+  var reason = academicText_(params.reason, 500, 'Enter the reason for this academic-year correction.');
+  if (endDate < startDate) {
+    throw apiError_('INVALID_ACADEMIC_DATES', 'The academic year end date must be on or after its start date.');
+  }
+
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Academic_Years');
+    var found = academicFindRow_(sheet, 'Academic_Year_ID', yearId, context.schoolId);
+    if (!found) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'The academic year could not be found in this school workspace.');
+
+    var before = found.values.slice();
+    var record = academicObject_(found.headers, before);
+    var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+    if (years.some(function (item) {
+      return String(item.Academic_Year_ID) !== yearId &&
+        String(item.Academic_Year_Name || '').trim().toLowerCase() === name.toLowerCase();
+    })) {
+      throw apiError_('DUPLICATE_ACADEMIC_YEAR', 'Another academic year already uses this name.');
+    }
+    if (years.some(function (item) {
+      return String(item.Academic_Year_ID) !== yearId &&
+        academicRangesOverlap_(startDate, endDate, item.Start_Date, item.End_Date);
+    })) {
+      throw apiError_('ACADEMIC_YEAR_OVERLAP', 'The replacement dates overlap another academic year.');
+    }
+
+    var previousStart = String(record.Start_Date || '');
+    var previousEnd = String(record.End_Date || '');
+    var datesChanged = previousStart !== startDate || previousEnd !== endDate;
+    if (datesChanged) {
+      var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId)
+        .filter(function (item) { return String(item.Academic_Year_ID) === yearId; });
+      var outsideTerms = terms.filter(function (item) {
+        return String(item.Start_Date || '') < startDate || String(item.End_Date || '') > endDate;
+      });
+      if (outsideTerms.length) {
+        var termNames = outsideTerms.slice(0, 3).map(function (item) {
+          return String(item.Term_Name || item.Term_ID) + ' (' + item.Start_Date + ' to ' + item.End_Date + ')';
+        });
+        throw apiError_('ACADEMIC_YEAR_HAS_OUTSIDE_TERMS',
+          'The proposed year dates would exclude ' + outsideTerms.length +
+          ' existing academic term(s): ' + termNames.join('; ') +
+          '. Edit the affected term dates first, or choose year dates that contain every term. No records were changed.');
+      }
+      academicAssertNoDateDependencyConflicts_(
+        context.spreadsheet, context.schoolId, yearId, 'Academic_Year_ID',
+        startDate, endDate, 'YEAR'
+      );
+    }
+
+    record.Academic_Year_Name = name;
+    record.Start_Date = startDate;
+    record.End_Date = endDate;
+    record.Updated_At = new Date().toISOString();
+    academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    try {
+      writeAcademicAudit_(context, 'UPDATE_ACADEMIC_YEAR', 'ACADEMICS', 'ACADEMIC_YEAR', yearId,
+        'Replaced academic year values from [' + String(before[found.headers.indexOf('Academic_Year_Name')]) +
+        '; ' + previousStart + ' to ' + previousEnd + '] to [' + name + '; ' +
+        startDate + ' to ' + endDate + ']. Reason: ' + reason);
+    } catch (error) {
+      sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
+      throw error;
+    }
+    return record;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Replace an existing term while retaining its permanent ID and parent year.
+ * Re-parenting a term is deliberately excluded because it would require an
+ * explicit migration of every record that references the term and its year.
+ */
+function updateSchoolAcademicTerm_(params) {
+  var termId = academicText_(params.termId, 80, 'Select an academic term to edit.');
+  var input = params.term || {};
+  var name = academicText_(input.name, 40, 'Enter a term name.');
+  var order = Number(input.order);
+  var startDate = academicDate_(input.startDate, 'Enter a valid term start date.');
+  var endDate = academicDate_(input.endDate, 'Enter a valid term end date.');
+  var reason = academicText_(params.reason, 500, 'Enter the reason for this academic-term correction.');
+  if (!Number.isInteger(order) || order < 1 || order > 20) {
+    throw apiError_('INVALID_TERM_ORDER', 'Term order must be a whole number between 1 and 20.');
+  }
+  if (endDate < startDate) {
+    throw apiError_('INVALID_TERM_DATES', 'The term end date must be on or after its start date.');
+  }
+
+  var context = getSchoolAcademicContext_(params);
+  var lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    var sheet = context.spreadsheet.getSheetByName('Academic_Terms');
+    var found = academicFindRow_(sheet, 'Term_ID', termId, context.schoolId);
+    if (!found) throw apiError_('ACADEMIC_TERM_NOT_FOUND', 'The academic term could not be found in this school workspace.');
+
+    var before = found.values.slice();
+    var record = academicObject_(found.headers, before);
+    var yearId = String(record.Academic_Year_ID || '');
+    if (input.academicYearId && String(input.academicYearId) !== yearId) {
+      throw apiError_('ACADEMIC_TERM_YEAR_IMMUTABLE',
+        'An existing term cannot be moved to another academic year through Edit. Its existing year relationship must be preserved.');
+    }
+    var years = readAcademicRows_(context.spreadsheet, 'Academic_Years', context.schoolId);
+    var year = years.find(function (item) { return String(item.Academic_Year_ID) === yearId; });
+    if (!year) throw apiError_('ACADEMIC_YEAR_NOT_FOUND', 'The academic year linked to this term could not be found.');
+    if (startDate < String(year.Start_Date) || endDate > String(year.End_Date)) {
+      throw apiError_('TERM_OUTSIDE_ACADEMIC_YEAR', 'The replacement term dates must remain within ' +
+        String(year.Academic_Year_Name) + ' (' + year.Start_Date + ' to ' + year.End_Date + ').');
+    }
+
+    var terms = readAcademicRows_(context.spreadsheet, 'Academic_Terms', context.schoolId);
+    if (terms.some(function (item) {
+      return String(item.Term_ID) !== termId && String(item.Academic_Year_ID) === yearId &&
+        (String(item.Term_Name || '').trim().toLowerCase() === name.toLowerCase() ||
+          Number(item.Term_Order) === order);
+    })) {
+      throw apiError_('DUPLICATE_ACADEMIC_TERM', 'Another term in this academic year already uses this name or order.');
+    }
+    if (terms.some(function (item) {
+      return String(item.Term_ID) !== termId && String(item.Academic_Year_ID) === yearId &&
+        academicRangesOverlap_(startDate, endDate, item.Start_Date, item.End_Date);
+    })) {
+      throw apiError_('ACADEMIC_TERM_OVERLAP', 'The replacement term dates overlap another term in this academic year.');
+    }
+
+    var previousStart = String(record.Start_Date || '');
+    var previousEnd = String(record.End_Date || '');
+    var datesChanged = previousStart !== startDate || previousEnd !== endDate;
+    if (datesChanged) {
+      academicAssertNoDateDependencyConflicts_(
+        context.spreadsheet, context.schoolId, termId, 'Term_ID',
+        startDate, endDate, 'TERM'
+      );
+    }
+
+    record.Term_Name = name;
+    record.Term_Order = order;
+    record.Start_Date = startDate;
+    record.End_Date = endDate;
+    record.Updated_At = new Date().toISOString();
+    academicWriteRecord_(sheet, found.rowNumber, found.headers, record);
+    try {
+      writeAcademicAudit_(context, 'UPDATE_ACADEMIC_TERM', 'ACADEMICS', 'ACADEMIC_TERM', termId,
+        'Replaced term values from [' + String(before[found.headers.indexOf('Term_Name')]) +
+        '; order ' + String(before[found.headers.indexOf('Term_Order')]) + '; ' +
+        previousStart + ' to ' + previousEnd + '] to [' + name + '; order ' + order +
+        '; ' + startDate + ' to ' + endDate + ']. Reason: ' + reason);
+    } catch (error) {
+      sheet.getRange(found.rowNumber, 1, 1, found.headers.length).setValues([before]);
+      throw error;
+    }
+    return record;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * Checks only date-bearing records whose dates represent activity inside the
+ * selected academic period. ID-linked assignments and financial history are
+ * not rewritten: their effective scope is recalculated from the updated period.
+ */
+function academicAssertNoDateDependencyConflicts_(spreadsheet, schoolId, periodId, idHeader, startDate, endDate, scope) {
+  var specifications = [
+    { sheet: 'School_Calendar', label: 'school calendar event', dateFields: ['Start_Date', 'End_Date'] },
+    { sheet: 'School_Attendance_Days', label: 'school attendance day', dateFields: ['Attendance_Date'] },
+    { sheet: 'Attendance_Records', label: 'official attendance record', dateFields: ['Attendance_Date'] },
+    { sheet: 'Attendance_Submissions', label: 'staff attendance submission', dateFields: ['Attendance_Date'] },
+    { sheet: 'Assessment_Entries', label: 'assessment entry', dateFields: ['Entry_Date'] }
+  ];
+  var conflicts = [];
+
+  specifications.forEach(function (specification) {
+    var sheet = spreadsheet.getSheetByName(specification.sheet);
+    if (!sheet || sheet.getLastRow() < 2) return;
+    var values = sheet.getDataRange().getValues();
+    var headers = values[0].map(function (value) { return String(value || '').trim(); });
+    var schoolIndex = headers.indexOf('School_ID');
+    var periodIndex = headers.indexOf(idHeader);
+    var dateIndexes = specification.dateFields.map(function (field) { return headers.indexOf(field); });
+    if (schoolIndex < 0 || periodIndex < 0 || dateIndexes.some(function (index) { return index < 0; })) {
+      throw apiError_('SCHOOL_WORKBOOK_SCHEMA_MISMATCH',
+        'The ' + specification.sheet + ' worksheet is missing columns required to validate academic-period corrections.');
+    }
+
+    var count = 0;
+    var examples = [];
+    values.slice(1).forEach(function (row) {
+      if (String(row[schoolIndex] || '') !== String(schoolId) ||
+          String(row[periodIndex] || '') !== String(periodId)) return;
+      var dates = dateIndexes.map(function (index) {
+        return String(academicSerialise_(row[index]) || '');
+      }).filter(Boolean);
+      var outside = dates.some(function (date) { return date < startDate || date > endDate; });
+      if (outside) {
+        count += 1;
+        if (examples.length < 3) examples.push(dates.join(' to '));
+      }
+    });
+    if (count) conflicts.push({
+      label: specification.label,
+      count: count,
+      examples: examples
+    });
+  });
+
+  if (conflicts.length) {
+    var details = conflicts.map(function (item) {
+      return item.count + ' ' + item.label + (item.count === 1 ? '' : 's') +
+        (item.examples.length ? ' (date(s): ' + item.examples.join(', ') + ')' : '');
+    });
+    throw apiError_('ACADEMIC_PERIOD_HAS_DEPENDENT_RECORDS',
+      'The proposed dates would place existing records outside this ' + scope.toLowerCase() +
+      ': ' + details.join('; ') +
+      '. No records were changed. Review the affected records before changing this period.');
   }
 }
 
@@ -3512,7 +3755,6 @@ function academicSerialise_(value) {
 function academicId_(prefix) {
   return prefix + '-' + Utilities.getUuid().replace(/-/g, '').substring(0, 16).toUpperCase();
 }
-
 
 
 /*
