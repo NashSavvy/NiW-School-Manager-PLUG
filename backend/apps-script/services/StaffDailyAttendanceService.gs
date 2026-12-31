@@ -413,10 +413,25 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
         sh.getRange(target,s.ix('Reviewed_At')+1).setValue(now);
         sh.getRange(target,s.ix('Review_Notes')+1).setValue(reason||'Approved for official attendance reporting.');
         if(s.ix('Updated_At')>=0)sh.getRange(target,s.ix('Updated_At')+1).setValue(now);
-      }catch(error){if(official.getLastRow()>=start)official.deleteRows(start,official.getLastRow()-start+1);throw error;}
+        var audit=ss.getSheetByName('School_Audit_Logs');
+        if(audit&&audit.getLastColumn()>0){
+          var ah=audit.getRange(1,1,1,audit.getLastColumn()).getDisplayValues()[0].map(function(v){return String(v||'').trim();});
+          var log={Log_ID:'LOG-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase(),School_ID:String(context.schoolId),User_ID:reviewer,Action:'APPROVE_ATTENDANCE',Module:'ATTENDANCE',Entity_Type:'ATTENDANCE_SUBMISSION',Entity_ID:id,Timestamp:now,Change_Summary:'Approved '+rowsToWrite.length+' learner attendance entries for '+date+'.',Outcome:'SUCCESS',Request_ID:''};
+          audit.appendRow(ah.map(function(h){return Object.prototype.hasOwnProperty.call(log,h)?log[h]:'';}));
+        }
+      }catch(error){
+        if(official.getLastRow()>=start)official.deleteRows(start,official.getLastRow()-start+1);
+        sh.getRange(target,s.ix('Submission_Status')+1).setValue('PENDING');
+        sh.getRange(target,s.ix('Reviewed_By')+1).setValue('');
+        sh.getRange(target,s.ix('Reviewed_At')+1).setValue('');
+        sh.getRange(target,s.ix('Review_Notes')+1).setValue('');
+        throw error;
+      }
       return {submissionId:id,status:'APPROVED',officialRecordsCreated:rowsToWrite.length,reviewedAt:now};
     }
     sh.getRange(target,s.ix('Submission_Status')+1).setValue('RETURNED');sh.getRange(target,s.ix('Reviewed_By')+1).setValue(reviewer);sh.getRange(target,s.ix('Reviewed_At')+1).setValue(now);sh.getRange(target,s.ix('Review_Notes')+1).setValue(reason);if(s.ix('Updated_At')>=0)sh.getRange(target,s.ix('Updated_At')+1).setValue(now);
+    var auditSheet=ss.getSheetByName('School_Audit_Logs');
+    if(auditSheet&&auditSheet.getLastColumn()>0){var auditHeaders=auditSheet.getRange(1,1,1,auditSheet.getLastColumn()).getDisplayValues()[0].map(function(v){return String(v||'').trim();});var auditRecord={Log_ID:'LOG-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase(),School_ID:String(context.schoolId),User_ID:reviewer,Action:'RETURN_ATTENDANCE',Module:'ATTENDANCE',Entity_Type:'ATTENDANCE_SUBMISSION',Entity_ID:id,Timestamp:now,Change_Summary:'Returned attendance submission for correction: '+reason,Outcome:'SUCCESS',Request_ID:''};auditSheet.appendRow(auditHeaders.map(function(h){return Object.prototype.hasOwnProperty.call(auditRecord,h)?auditRecord[h]:'';}));}
     return {submissionId:id,status:'RETURNED',reviewedAt:now};
   }finally{lock.releaseLock();}
 }
