@@ -106,7 +106,7 @@ export default function StaffAttendanceWorkspace() {
 
   async function submitAttendance(){
     if(!register||!markedCount)return;
-    if(!window.confirm((register.existingSubmission?.submissionStatus==='RETURNED'?'Resubmit the complete ':'Submit ')+register.learners.length+' learner register rows for '+register.className+'? '+markedCount+' will be marked and '+unrecordedCount+' will remain unrecorded.'))return;
+    if(!window.confirm((register.existingSubmission?.submissionStatus==='RETURNED'?'Resubmit the complete ':'Submit ')+register.learners.length+' learner register rows for '+register.className+'? '+markedCount+' will be marked and '+unrecordedCount+' will remain unrecorded. Unmarked learners will remain unrecorded.'))return;
     setSubmitBusy(true);setError('');
     try{
       const entries=register.learners.map(item=>({
