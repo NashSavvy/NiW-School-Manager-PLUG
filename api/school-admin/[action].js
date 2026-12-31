@@ -169,6 +169,20 @@ module.exports = async function schoolAdminAction(req,res){
       return res.status(req.method === 'POST' ? 201 : 200).json({ ok: true, data });
     }
 
+    const attendanceRoutes = {
+      'attendance-review': { method: 'GET', scriptAction: 'getSchoolAttendanceReviewWorkspace', params: () => ({ submissionId: req.query?.submissionId || '' }) },
+      'attendance-review-decision': { method: 'POST', scriptAction: 'reviewSchoolStaffAttendanceSubmission', params: (body) => ({ submissionId: body.submissionId, decision: body.decision, reason: body.reason || '' }) }
+    };
+    const attendanceRoute = attendanceRoutes[action];
+    if (attendanceRoute) {
+      if (req.method !== attendanceRoute.method) { res.setHeader('Allow', attendanceRoute.method); return res.status(405).json({ok:false,message:'Method not allowed.'}); }
+      if (attendanceRoute.method !== 'GET') assertSchoolCsrf(req);
+      const user = await verifySchoolSession(req);
+      const input = attendanceRoute.params(req.body || {});
+      const data = await callCentralAppsScript(attendanceRoute.scriptAction, Object.assign({}, input, {firebaseUid:user.uid,schoolId:user.schoolId}), systemActor());
+      return res.status(200).json({ok:true,data});
+    }
+
     const staffRoutes = {
       staff: { method: 'GET', scriptAction: 'getSchoolStaffWorkspace', params: () => ({}) },
       'staff-register': { method: 'POST', scriptAction: 'createSchoolStaff', params: (body) => ({ staff: body.staff || {}, classManagement: body.classManagement || null, teachingClasses: body.teachingClasses || null }) },
