@@ -10,7 +10,7 @@ type Submission = {
   learnerCount:number; recordedCount:number; unrecordedCount:number;
   counts:{PRESENT:number;LATE:number;ABSENT:number;EXCUSED:number};
 };
-type Entry = {learnerId:string;fullName:string;admissionNumber:string;status:string;reason:string};
+type Entry = {learnerId:string;fullName:string;admissionNumber:string;status:string;reason:string;correctionFlag?:boolean;correctionReason?:string};
 type ReviewData = {submissions:Submission[];selected:(Submission&{entries:Entry[]})|null;summary:{pending:number;approved:number;returned:number}};
 type Feedback = {kind:'success'|'error';message:string};
 
@@ -43,6 +43,7 @@ export default function AttendanceManagementPanel(){
   const [search,setSearch]=useState('');
   const [decision,setDecision]=useState<'APPROVE'|'RETURN'|null>(null);
   const [reason,setReason]=useState('');
+  const [correctionItems,setCorrectionItems]=useState<Record<string,string>>({});
   const [feedback,setFeedback]=useState<Feedback|null>(null);
 
   async function load(id=selectedId){
@@ -51,6 +52,7 @@ export default function AttendanceManagementPanel(){
       const query=id?'?submissionId='+encodeURIComponent(id):'';
       const result=await attendanceApi('/api/school-admin/attendance-review'+query) as ReviewData;
       setData(result);setSelectedId(result.selected?.submissionId||'');
+      if(result.selected)setCorrectionItems(Object.fromEntries(result.selected.entries.filter(entry=>entry.correctionFlag).map(entry=>[entry.learnerId,entry.correctionReason||''])));
     }catch(error){setFeedback({kind:'error',message:error instanceof Error?error.message:'Please refresh and try again.'});}
     finally{setLoading(false);}
   }
@@ -66,9 +68,12 @@ export default function AttendanceManagementPanel(){
     if(decision==='RETURN'&&!reason.trim()){setFeedback({kind:'error',message:'Enter a reason before returning this register.'});return;}
     setSaving(true);
     try{
-      const result=await attendanceApi('/api/school-admin/attendance-review-decision','POST',{submissionId:selectedId,decision,reason:reason.trim()});
+      const result=await attendanceApi('/api/school-admin/attendance-review-decision','POST',{
+        submissionId:selectedId,decision,reason:reason.trim(),
+        correctionItems:decision==='RETURN'?Object.entries(correctionItems).filter(([learnerId])=>data.selected?.entries.some(entry=>entry.learnerId===learnerId)).map(([learnerId,learnerReason])=>({learnerId,reason:learnerReason.trim()})):[]
+      });
       setFeedback({kind:'success',message:decision==='APPROVE'?String(result.officialRecordsCreated)+' learner attendance entries approved and posted to the official register.':'Register returned to the Class Manager with your correction reason.'});
-      setDecision(null);setReason('');await load('');
+      setDecision(null);setReason('');setCorrectionItems({});await load('');
     }catch(error){setFeedback({kind:'error',message:error instanceof Error?error.message:'The review action failed.'});}
     finally{setSaving(false);}
   }
@@ -99,13 +104,22 @@ export default function AttendanceManagementPanel(){
         <div className="attendance-report-grid">
           <article><span>Present</span><strong>{data.selected.counts.PRESENT}</strong></article><article><span>Late</span><strong>{data.selected.counts.LATE}</strong></article><article><span>Absent</span><strong>{data.selected.counts.ABSENT}</strong></article><article><span>Excused</span><strong>{data.selected.counts.EXCUSED}</strong></article>
         </div>
-        <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>Learner</th><th>Learner ID</th><th>Status</th><th>Reason / note</th></tr></thead><tbody>{data.selected.entries.map(e=><tr key={e.learnerId}><td>{e.fullName}</td><td>{e.learnerId}</td><td>{e.status}</td><td>{e.reason||'—'}</td></tr>)}</tbody></table></div>
+        <div className="attendance-table-wrap"><table className="attendance-table"><thead><tr><th>Learner</th><th>Learner ID</th><th>Status</th><th>Reason / note</th></tr></thead><tbody>{data.selected.entries.map(e=><tr key={e.learnerId} className={e.correctionFlag?'attendance-correction-row':''}><td>{e.fullName}</td><td>{e.learnerId}</td><td>{e.status||'Not recorded'}</td><td>{e.reason||'—'}{e.correctionFlag&&<small className="attendance-correction-note">Correction flagged: {e.correctionReason||'Review required'}</small>}</td></tr>)}</tbody></table></div>
         <p className="attendance-audit-note">Unrecorded learners: <strong>{data.selected.unrecordedCount}</strong>. They remain unrecorded and are not automatically marked absent.</p>
-        {data.selected.status==='PENDING'&&<div className="attendance-register-actions"><button type="button" className="button button--primary button--small" disabled={saving} onClick={()=>{setDecision('APPROVE');setReason('');}}>Approve attendance</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>{setDecision('RETURN');setReason('');}}>Return for correction</button></div>}
+        {data.selected.status==='PENDING'&&<div className="attendance-register-actions"><button type="button" className="button button--primary button--small" disabled={saving} onClick={()=>{setDecision('APPROVE');setReason('');}}>Approve attendance</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>{setDecision('RETURN');setReason('');setCorrectionItems({});}}>Return for correction</button></div>}
         {data.selected.status==='RETURNED'&&<p className="attendance-audit-note">Correction requested: {data.selected.reviewNotes}</p>}
         {data.selected.status==='APPROVED'&&<p className="attendance-audit-note">Approved at {timeLabel(data.selected.reviewedAt)}. {data.selected.reviewNotes}</p>}
       </div>}
-      {decision&&<div className="attendance-review-decision" role="dialog" aria-modal="true" aria-labelledby="attendance-decision-title"><div className="school-panel"><h3 id="attendance-decision-title">{decision==='APPROVE'?'Approve official attendance?':'Return register for correction?'}</h3><p>{decision==='APPROVE'?'This will post the marked learner entries to Attendance_Records. This action is protected against duplicate approval.':'The Class Manager will need to correct and resubmit this register.'}</p>{decision==='RETURN'&&<label>Correction reason<textarea value={reason} onChange={e=>setReason(e.target.value)} rows={3} maxLength={1000} placeholder="Explain what must be corrected" required/></label>}{decision==='APPROVE'&&<label>Optional review note<textarea value={reason} onChange={e=>setReason(e.target.value)} rows={2} maxLength={1000} placeholder="Add a review note (optional)"/></label>}<div className="attendance-register-actions"><button type="button" className="button button--primary button--small" disabled={saving} onClick={()=>void decide()}>{saving?'Processing…':decision==='APPROVE'?'Confirm approval':'Confirm return'}</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>setDecision(null)}>Cancel</button></div></div></div>}
+      {decision&&<div className="attendance-review-decision" role="dialog" aria-modal="true" aria-labelledby="attendance-decision-title"><div className="school-panel"><h3 id="attendance-decision-title">{decision==='APPROVE'?'Approve official attendance?':'Return register for correction?'}</h3><p>{decision==='APPROVE'?'This will post the marked learner entries to Attendance_Records. This action is protected against duplicate approval.':'The Class Manager will receive the full class register with previous marks restored. Only flagged learners need correction; the complete class register must be resubmitted.'}</p>{decision==='RETURN'&&<>
+          <label>Overall correction reason<textarea value={reason} onChange={e=>setReason(e.target.value)} rows={3} maxLength={1000} placeholder="Explain what must be corrected" required/></label>
+          <div className="attendance-correction-picker"><strong>Flag specific learners (optional)</strong><p>Select learners whose entries need attention. Their previous marks remain visible to the Class Manager.</p>
+            <div className="attendance-correction-picker-list">{data.selected?.entries.map(entry=><label key={entry.learnerId} className="attendance-correction-option">
+              <input type="checkbox" checked={Object.prototype.hasOwnProperty.call(correctionItems,entry.learnerId)} onChange={event=>setCorrectionItems(current=>{const next={...current};if(event.target.checked)next[entry.learnerId]='';else delete next[entry.learnerId];return next;})}/>
+              <span><b>{entry.fullName}</b><small>{entry.status||'Not recorded'} · {entry.learnerId}</small></span>
+              {Object.prototype.hasOwnProperty.call(correctionItems,entry.learnerId)&&<input aria-label={'Correction note for '+entry.fullName} value={correctionItems[entry.learnerId]} maxLength={500} placeholder="Learner-specific correction (optional)" onChange={event=>setCorrectionItems(current=>({...current,[entry.learnerId]:event.target.value}))}/>}
+            </label>)}</div>
+          </div>
+        </>}{decision==='APPROVE'&&<label>Optional review note<textarea value={reason} onChange={e=>setReason(e.target.value)} rows={2} maxLength={1000} placeholder="Add a review note (optional)"/></label>}<div className="attendance-register-actions"><button type="button" className="button button--primary button--small" disabled={saving} onClick={()=>void decide()}>{saving?'Processing…':decision==='APPROVE'?'Confirm approval':'Confirm return'}</button><button type="button" className="button button--outline button--small" disabled={saving} onClick={()=>setDecision(null)}>Cancel</button></div></div></div>}
     </section>}
     {activeView==='managers'&&<ClassManagerControlPanel/>}
     {activeView==='staff'&&<section className="school-panel attendance-section"><div className="school-panel-heading"><div><h2>Staff attendance monitoring</h2><p>Staff presence is separate from learner attendance.</p></div></div><p>Staff attendance monitoring will be connected in a later stage.</p></section>}
