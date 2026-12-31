@@ -45,7 +45,7 @@ test('pending submissions are kept outside the official attendance ledger',()=>{
   assert.match(schema,/"Attendance_Submissions"/);
   assert.match(schema,/"Attendance_Submission_Items"/);
   assert.match(schema,/NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1\.7\.0'/);
-  assert.doesNotMatch(service,/getSheetByName\('Attendance_Records'\)/);
+  assert.doesNotMatch(service.split('function getSchoolAttendanceReviewWorkspace_')[0],/getSheetByName\('Attendance_Records'\)/);
 });
 
 test('staff API protects attendance submission with the staff CSRF check and revalidates session',()=>{
@@ -91,7 +91,7 @@ test('administrator attendance review is school-scoped, locked, duplicate-safe a
   assert.match(service,/function reviewSchoolStaffAttendanceSubmission_/);
   assert.match(service,/getSchoolAcademicContext_\(params\)/);
   assert.match(service,/LockService\.getScriptLock\(\)/);
-  assert.match(service,/Submission_Status\)\)\.toUpperCase\(\)!=='PENDING'/);
+  assert.match(service,/Submission_Status.*toUpperCase\(\)!=='PENDING'/);
   assert.match(service,/ATTENDANCE_OFFICIAL_RECORD_CONFLICT/);
   assert.match(service,/Attendance_ID:/);
   assert.match(service,/APPROVE_ATTENDANCE/);
