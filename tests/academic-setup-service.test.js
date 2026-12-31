@@ -243,7 +243,7 @@ test('updates a term in place and rejects dates that conflict with existing atte
   assert.equal(updated.Is_Current, true);
   assert.equal(sheets.School_Audit_Logs.values.at(-1)[3], 'UPDATE_ACADEMIC_TERM');
   sheets.Attendance_Records.appendRow(['ATT-2',schoolId,'LRN-1','CLS-1',year.Academic_Year_ID,term.Term_ID,'2026-12-24','FULL_DAY','PRESENT']);
-  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + term.Term_ID + "',term:{name:'First Term Revised',order:1,startDate:'2026-09-05',endDate:'2026-12-22'},reason:'Correction'})", context), /attendance record/i);
+  assert.throws(() => vm.runInContext("updateSchoolAcademicTerm_({termId:'" + term.Term_ID + "',term:{name:'First Term Revised',order:1,startDate:'2026-09-05',endDate:'2026-12-23'},reason:'Correction'})", context), /attendance record/i);
   assert.equal(sheets.Academic_Terms.values[1][6], '2026-12-22');
 });
 
