@@ -539,15 +539,14 @@ function apiError_(code, publicMessage, internalCode) {
 /*
  * ============================================================================
  * SOURCE FILE: backend/apps-script/config/SchoolWorkbookSchema.gs
- * SOURCE BLOB: 02745b09415ad5a63edbeb0e1991eeefff29fc21
+ * SOURCE BLOB: fc918b6ee78252e968d1b2986bce57a15062763d
  * ============================================================================
  */
-
 /**
  * NiW School Manager PLUG — school workbook schema and template seeding.
  * Schema upgrades are additive; this code never deletes tabs, rows or columns.
  */
-const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.7.0';
+const NIW_SCHOOL_WORKBOOK_SCHEMA_VERSION_ = '1.8.0';
 const NIW_SCHOOL_WORKBOOK_TEMPLATE_VERSION_ = '1.6.0';
 const NIW_SCHOOL_WORKBOOK_TABS_ = {
   "School_Profile": [
@@ -994,7 +993,9 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Recorded_Count",
     "Unrecorded_Count",
     "Created_At",
-    "Updated_At"
+    "Updated_At",
+    "Parent_Submission_ID",
+    "Revision_Number"
   ],
   "Attendance_Submission_Items": [
     "Submission_Item_ID",
@@ -1003,7 +1004,9 @@ const NIW_SCHOOL_WORKBOOK_TABS_ = {
     "Learner_ID",
     "Attendance_Status",
     "Reason",
-    "Created_At"
+    "Created_At",
+    "Correction_Flag",
+    "Correction_Reason"
   ],
   "Fee_Categories": [
     "Fee_Category_ID",
@@ -6713,10 +6716,9 @@ function getSchoolStaffAttendanceContext_(params) {
 /*
  * ============================================================================
  * SOURCE FILE: backend/apps-script/services/StaffDailyAttendanceService.gs
- * SOURCE BLOB: ffe54ddb678d1866f00e985ed3a37378e869f071
+ * SOURCE BLOB: 4cc9deaf054e59f04cd44b7c74dbef040b467fc8
  * ============================================================================
  */
-
 /**
  * Daily learner attendance register and staff submission workflow.
  *
@@ -6865,8 +6867,34 @@ function getSchoolStaffAttendanceRegister_(params) {
         submissionStatus: String(existingRow[submissionIndex('Submission_Status')] || ''),
         recordedCount: Number(existingRow[submissionIndex('Recorded_Count')] || 0),
         unrecordedCount: Number(existingRow[submissionIndex('Unrecorded_Count')] || 0),
-        reviewNotes: String(existingRow[submissionIndex('Review_Notes')] || '')
+        reviewNotes: String(existingRow[submissionIndex('Review_Notes')] || ''),
+        parentSubmissionId: submissionIndex('Parent_Submission_ID') >= 0 ? String(existingRow[submissionIndex('Parent_Submission_ID')] || '') : '',
+        revisionNumber: submissionIndex('Revision_Number') >= 0 ? Number(existingRow[submissionIndex('Revision_Number')] || 1) : 1
       };
+    }
+  }
+
+  if (existingSubmission && existingSubmission.submissionStatus === 'RETURNED') {
+    var submissionItemsSheet = ss.getSheetByName('Attendance_Submission_Items');
+    if (submissionItemsSheet && submissionItemsSheet.getLastRow() > 1) {
+      var itemValues = submissionItemsSheet.getDataRange().getValues();
+      var itemHeaders = itemValues[0].map(function (value) { return String(value || '').trim(); });
+      var itemIndex = function (name) { return itemHeaders.indexOf(name); };
+      existingSubmission.entries = itemValues.slice(1).filter(function (row) {
+        return String(row[itemIndex('School_ID')] || '') === String(params.schoolId) &&
+          String(row[itemIndex('Submission_ID')] || '') === existingSubmission.submissionId;
+      }).map(function (row) {
+        return {
+          learnerId: String(row[itemIndex('Learner_ID')] || ''),
+          status: String(row[itemIndex('Attendance_Status')] || '').toUpperCase(),
+          reason: String(row[itemIndex('Reason')] || ''),
+          correctionFlag: itemIndex('Correction_Flag') >= 0 && String(row[itemIndex('Correction_Flag')] || '').toUpperCase() === 'YES',
+          correctionReason: itemIndex('Correction_Reason') >= 0 ? String(row[itemIndex('Correction_Reason')] || '') : ''
+        };
+      });
+      existingSubmission.correctionLearnerIds = existingSubmission.entries.filter(function (entry) {
+        return entry.correctionFlag;
+      }).map(function (entry) { return entry.learnerId; });
     }
   }
 
@@ -6912,9 +6940,9 @@ function submitSchoolStaffAttendance_(params) {
   var entries = Array.isArray(input.entries) ? input.entries : [];
   if (!entries.length || entries.length > 500) {
     throw apiError_('ATTENDANCE_ENTRIES_REQUIRED',
-      'Mark at least one learner before submitting attendance.');
+      'Submit the complete class register with at least one marked learner.');
   }
-  var seen = {};
+  var seen = {}, markedEntries = [];
   entries.forEach(function (entry) {
     var learnerId = String(entry.learnerId || '');
     var status = String(entry.status || '').toUpperCase();
@@ -6922,18 +6950,28 @@ function submitSchoolStaffAttendance_(params) {
       throw apiError_('ATTENDANCE_DUPLICATE_LEARNER',
         'The attendance list contains a missing or duplicate learner.');
     }
-    if (['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].indexOf(status) < 0) {
+    if (status && ['PRESENT', 'LATE', 'ABSENT', 'EXCUSED'].indexOf(status) < 0) {
       throw apiError_('INVALID_ATTENDANCE_STATUS',
         'Use Present, Late, Absent or Excused for marked learners.');
     }
+    if (status) markedEntries.push(entry);
     seen[learnerId] = true;
   });
+  if (!markedEntries.length) {
+    throw apiError_('ATTENDANCE_ENTRIES_REQUIRED',
+      'Mark at least one learner before submitting attendance.');
+  }
 
   var register = getSchoolStaffAttendanceRegister_({
     firebaseUid: params.firebaseUid,
     schoolId: params.schoolId,
     assignmentId: assignmentId
   });
+  if (entries.length !== register.learners.length ||
+      register.learners.some(function (learner) { return !seen[learner.learnerId]; })) {
+    throw apiError_('ATTENDANCE_REGISTER_INCOMPLETE',
+      'Resubmit every learner in the class register, including unchanged and unmarked learners.');
+  }
   if (register.existingSubmission && register.existingSubmission.submissionStatus !== 'RETURNED') {
     throw apiError_('ATTENDANCE_ALREADY_SUBMITTED',
       'Attendance for this class has already been submitted for today.');
@@ -7008,10 +7046,14 @@ function submitSchoolStaffAttendance_(params) {
       Reviewed_At: '',
       Review_Notes: '',
       Learner_Count: register.learners.length,
-      Recorded_Count: entries.length,
-      Unrecorded_Count: register.learners.length - entries.length,
+      Recorded_Count: markedEntries.length,
+      Unrecorded_Count: register.learners.length - markedEntries.length,
       Created_At: now,
-      Updated_At: now
+      Updated_At: now,
+      Parent_Submission_ID: register.existingSubmission && register.existingSubmission.submissionStatus === 'RETURNED'
+        ? (register.existingSubmission.parentSubmissionId || register.existingSubmission.submissionId) : '',
+      Revision_Number: register.existingSubmission && register.existingSubmission.submissionStatus === 'RETURNED'
+        ? Number(register.existingSubmission.revisionNumber || 1) + 1 : 1
     };
     var sh = submissions;
     var shHeaders = sh.getRange(1, 1, 1, sh.getLastColumn()).getDisplayValues()[0]
@@ -7026,9 +7068,11 @@ function submitSchoolStaffAttendance_(params) {
         School_ID: String(params.schoolId),
         Submission_ID: submissionId,
         Learner_ID: String(entry.learnerId),
-        Attendance_Status: String(entry.status).toUpperCase(),
+        Attendance_Status: String(entry.status || '').toUpperCase(),
         Reason: String(entry.reason || '').trim(),
-        Created_At: now
+        Created_At: now,
+        Correction_Flag: '',
+        Correction_Reason: ''
       };
       return itemHeaders.map(function (header) {
         return Object.prototype.hasOwnProperty.call(item, header) ? item[header] : '';
@@ -7051,8 +7095,8 @@ function submitSchoolStaffAttendance_(params) {
         Entity_Type: 'ATTENDANCE_SUBMISSION',
         Entity_ID: submissionId,
         Timestamp: now,
-        Change_Summary: 'Submitted ' + entries.length + ' marked learner records; ' +
-          (register.learners.length - entries.length) + ' remain unrecorded.',
+        Change_Summary: 'Submitted full class register with ' + markedEntries.length + ' marked learner records; ' +
+          (register.learners.length - markedEntries.length) + ' remain unrecorded.',
         Outcome: 'SUCCESS',
         Request_ID: ''
       };
@@ -7071,8 +7115,8 @@ function submitSchoolStaffAttendance_(params) {
       submissionId: submissionId,
       submissionStatus: 'PENDING',
       learnerCount: register.learners.length,
-      recordedCount: entries.length,
-      unrecordedCount: register.learners.length - entries.length,
+      recordedCount: markedEntries.length,
+      unrecordedCount: register.learners.length - markedEntries.length,
       submittedAt: now
     };
   } finally {
@@ -7096,10 +7140,10 @@ function getSchoolAttendanceReviewWorkspace_(params) {
     var id=String(x.Submission_ID||''), entries=items.filter(function(y){return String(y.Submission_ID)===id;});
     var counts={PRESENT:0,LATE:0,ABSENT:0,EXCUSED:0};
     entries.forEach(function(y){var s=String(y.Attendance_Status||'').toUpperCase();if(counts[s]!==undefined)counts[s]++;});
-    return {submissionId:id,classId:String(x.Class_ID||''),className:classes[String(x.Class_ID)]||'Unknown class',academicYearId:String(x.Academic_Year_ID||''),termId:String(x.Term_ID||''),attendanceDate:staffAttendanceDateText_(x.Attendance_Date),session:String(x.Session||''),status:String(x.Submission_Status||'').toUpperCase(),submittedBy:String(x.Submitted_By||''),submittedByName:staff[String(x.Submitted_By)]||String(x.Submitted_By||'Unknown staff'),submittedAt:String(x.Submitted_At||''),reviewedBy:String(x.Reviewed_By||''),reviewedAt:String(x.Reviewed_At||''),reviewNotes:String(x.Review_Notes||''),learnerCount:Number(x.Learner_Count||0),recordedCount:Number(x.Recorded_Count||entries.length),unrecordedCount:Number(x.Unrecorded_Count||0),counts:counts};
+    return {submissionId:id,classId:String(x.Class_ID||''),className:classes[String(x.Class_ID)]||'Unknown class',academicYearId:String(x.Academic_Year_ID||''),termId:String(x.Term_ID||''),attendanceDate:staffAttendanceDateText_(x.Attendance_Date),session:String(x.Session||''),status:String(x.Submission_Status||'').toUpperCase(),submittedBy:String(x.Submitted_By||''),submittedByName:staff[String(x.Submitted_By)]||String(x.Submitted_By||'Unknown staff'),submittedAt:String(x.Submitted_At||''),reviewedBy:String(x.Reviewed_By||''),reviewedAt:String(x.Reviewed_At||''),reviewNotes:String(x.Review_Notes||''),learnerCount:Number(x.Learner_Count||0),recordedCount:Number(x.Recorded_Count||entries.filter(function(y){return String(y.Attendance_Status||'').trim();}).length),unrecordedCount:Number(x.Unrecorded_Count||0),parentSubmissionId:String(x.Parent_Submission_ID||''),revisionNumber:Number(x.Revision_Number||1),counts:counts};
   }).sort(function(a,b){return String(b.attendanceDate).localeCompare(String(a.attendanceDate))||String(b.submittedAt).localeCompare(String(a.submittedAt));});
   var selected=submissions.filter(function(x){return x.submissionId===String(params.submissionId||'');})[0]||null;
-  if(selected)selected.entries=items.filter(function(x){return String(x.Submission_ID)===selected.submissionId;}).map(function(x){var l=learners[String(x.Learner_ID)]||{};return {learnerId:String(x.Learner_ID||''),fullName:l.name||'Learner record unavailable',admissionNumber:l.admissionNumber||'',status:String(x.Attendance_Status||'').toUpperCase(),reason:String(x.Reason||'')};}).sort(function(a,b){return a.fullName.localeCompare(b.fullName);});
+  if(selected)selected.entries=items.filter(function(x){return String(x.Submission_ID)===selected.submissionId;}).map(function(x){var l=learners[String(x.Learner_ID)]||{};return {learnerId:String(x.Learner_ID||''),fullName:l.name||'Learner record unavailable',admissionNumber:l.admissionNumber||'',status:String(x.Attendance_Status||'').toUpperCase(),reason:String(x.Reason||''),correctionFlag:String(x.Correction_Flag||'').toUpperCase()==='YES',correctionReason:String(x.Correction_Reason||'')};}).sort(function(a,b){return a.fullName.localeCompare(b.fullName);});
   return {submissions:submissions,selected:selected,summary:{pending:submissions.filter(function(x){return x.status==='PENDING';}).length,approved:submissions.filter(function(x){return x.status==='APPROVED';}).length,returned:submissions.filter(function(x){return x.status==='RETURNED';}).length}};
 }
 
@@ -7117,7 +7161,8 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
     if(rowIndex<0)throw apiError_('ATTENDANCE_SUBMISSION_NOT_FOUND','Submission not found in this school.');
     var row=s.r[rowIndex];if(String(row[s.ix('Submission_Status')]).toUpperCase()!=='PENDING')throw apiError_('ATTENDANCE_SUBMISSION_ALREADY_REVIEWED','This submission has already been reviewed. Refresh the register.');
     var entries=it.r.filter(function(x){return String(x[it.ix('School_ID')])===String(context.schoolId)&&String(x[it.ix('Submission_ID')])===id;});
-    if(!entries.length)throw apiError_('ATTENDANCE_SUBMISSION_EMPTY','There are no marked learners to review.');
+    var markedEntries=entries.filter(function(x){return String(x[it.ix('Attendance_Status')]||'').trim()!=='';});
+    if(!markedEntries.length)throw apiError_('ATTENDANCE_SUBMISSION_EMPTY','There are no marked learners to review.');
     var now=new Date().toISOString(), reviewer=String(context.membership.userId||context.membership.email||params.firebaseUid||''), target=rowIndex+2;
     if(decision==='APPROVE'){
       var date=staffAttendanceDateText_(row[s.ix('Attendance_Date')]), classId=String(row[s.ix('Class_ID')]), session=String(row[s.ix('Session')]);
@@ -7139,7 +7184,7 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
         var learnerId=String(x[lh.indexOf('Learner_ID')]),currentClass=String(x[lh.indexOf('Current_Class_ID')]||'');
         if(currentClass===classId||historyByLearner[learnerId])allowed[learnerId]=true;
       });
-      var seen={},rowsToWrite=entries.map(function(x){
+      var seen={},rowsToWrite=markedEntries.map(function(x){
         var learnerId=String(x[it.ix('Learner_ID')]),status=String(x[it.ix('Attendance_Status')]).toUpperCase();
         if(!allowed[learnerId]||seen[learnerId]||['PRESENT','LATE','ABSENT','EXCUSED'].indexOf(status)<0)throw apiError_('ATTENDANCE_SUBMISSION_DATA_INVALID','The submission contains an invalid, duplicate, inactive or out-of-class learner.');
         seen[learnerId]=true;
@@ -7170,6 +7215,24 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
       }
       return {submissionId:id,status:'APPROVED',officialRecordsCreated:rowsToWrite.length,reviewedAt:now};
     }
+    var correctionItems=Array.isArray(params.correctionItems)?params.correctionItems:[];
+    var correctionByLearner={};
+    correctionItems.forEach(function(item){
+      var learnerId=String(item.learnerId||''), learnerReason=String(item.reason||'').trim();
+      if(!learnerId||correctionByLearner[learnerId]!==undefined||learnerReason.length>500)throw apiError_('ATTENDANCE_CORRECTION_FLAGS_INVALID','Correction flags must contain unique learner IDs and notes within 500 characters.');
+      correctionByLearner[learnerId]=learnerReason;
+    });
+    var allowedItemIds={};
+    entries.forEach(function(entry){allowedItemIds[String(entry[it.ix('Learner_ID')])]=true;});
+    Object.keys(correctionByLearner).forEach(function(learnerId){
+      if(!allowedItemIds[learnerId])throw apiError_('ATTENDANCE_CORRECTION_LEARNER_INVALID','A correction flag references a learner outside this submission.');
+    });
+    var itemCorrectionFlagIndex=it.ix('Correction_Flag'), itemCorrectionReasonIndex=it.ix('Correction_Reason');
+    entries.forEach(function(entry){
+      var learnerId=String(entry[it.ix('Learner_ID')]), sheetRow=it.r.indexOf(entry)+2;
+      if(itemCorrectionFlagIndex>=0)ih.getRange(sheetRow,itemCorrectionFlagIndex+1).setValue(Object.prototype.hasOwnProperty.call(correctionByLearner,learnerId)?'YES':'');
+      if(itemCorrectionReasonIndex>=0)ih.getRange(sheetRow,itemCorrectionReasonIndex+1).setValue(correctionByLearner[learnerId]||'');
+    });
     sh.getRange(target,s.ix('Submission_Status')+1).setValue('RETURNED');sh.getRange(target,s.ix('Reviewed_By')+1).setValue(reviewer);sh.getRange(target,s.ix('Reviewed_At')+1).setValue(now);sh.getRange(target,s.ix('Review_Notes')+1).setValue(reason);if(s.ix('Updated_At')>=0)sh.getRange(target,s.ix('Updated_At')+1).setValue(now);
     try {
       var auditSheet=ss.getSheetByName('School_Audit_Logs');
@@ -7182,10 +7245,9 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
       if(updateIndex>=0)sh.getRange(target,updateIndex+1).setValue(String(row[s.ix('Updated_At')]||''));
       throw auditError;
     }
-    return {submissionId:id,status:'RETURNED',reviewedAt:now};
+    return {submissionId:id,status:'RETURNED',reviewedAt:now,correctionLearnerCount:Object.keys(correctionByLearner).length};
   }finally{lock.releaseLock();}
 }
-
 
 
 
