@@ -84,3 +84,24 @@ test('daily register navigation and attendance submit controls expose accessible
   assert.match(page,/aria-busy=\{submitBusy\}/);
   assert.match(css,/@keyframes niw-staff-spin/);
 });
+
+test('administrator attendance review is school-scoped, locked, duplicate-safe and writes only approved records',()=>{
+  const adminApi=read('api/school-admin/[action].js');
+  assert.match(service,/function getSchoolAttendanceReviewWorkspace_/);
+  assert.match(service,/function reviewSchoolStaffAttendanceSubmission_/);
+  assert.match(service,/getSchoolAcademicContext_\(params\)/);
+  assert.match(service,/LockService\.getScriptLock\(\)/);
+  assert.match(service,/Submission_Status\)\)\.toUpperCase\(\)!=='PENDING'/);
+  assert.match(service,/ATTENDANCE_OFFICIAL_RECORD_CONFLICT/);
+  assert.match(service,/Attendance_ID:/);
+  assert.match(service,/APPROVE_ATTENDANCE/);
+  assert.match(service,/RETURN_ATTENDANCE/);
+  assert.match(service,/ATTENDANCE_REVIEW_REASON_REQUIRED/);
+  assert.match(adminApi,/'attendance-review'/);
+  assert.match(adminApi,/'attendance-review-decision'/);
+  assert.match(adminApi,/assertSchoolCsrf\(req\)/);
+  assert.match(code,/case 'getSchoolAttendanceReviewWorkspace'/);
+  assert.match(code,/case 'reviewSchoolStaffAttendanceSubmission'/);
+  assert.match(page,/Correction requested by school management/);
+  assert.match(service,/register\.existingSubmission/);
+});
