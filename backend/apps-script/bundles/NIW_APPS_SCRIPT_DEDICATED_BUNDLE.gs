@@ -1,6 +1,6 @@
 /* NIW SCHOOL MANAGER PLUG — CURRENT CONSOLIDATED APPS SCRIPT BUNDLE
  * Generated from branch: fix/staff-registration-class-workflow
- * Source commit: aaa2ba5784906c5d885aba74209fd5f18edcfb35
+ * Source commit: 7d38af6ed3f13ccd90505f64c05b5a4e06251a4e
  * Source files: 18 Apps Script .gs files
  * Generated: 2026-12-31
  *
@@ -6713,7 +6713,7 @@ function getSchoolStaffAttendanceContext_(params) {
 /*
  * ============================================================================
  * SOURCE FILE: backend/apps-script/services/StaffDailyAttendanceService.gs
- * SOURCE BLOB: 144cd4671b684cf52dd8caa06723387213c6e5f9
+ * SOURCE BLOB: 32cae6de11efdd86bd5e43115c68934410f5528e
  * ============================================================================
  */
 
@@ -6844,13 +6844,21 @@ function getSchoolStaffAttendanceRegister_(params) {
     var submissionRows = submissionSheet.getDataRange().getValues();
     var submissionHeaders = submissionRows[0].map(function (value) { return String(value || '').trim(); });
     var submissionIndex = function (name) { return submissionHeaders.indexOf(name); };
-    var existingRow = submissionRows.slice(1).filter(function (row) {
+    var existingRows = submissionRows.slice(1).filter(function (row) {
       return String(row[submissionIndex('School_ID')] || '') === String(params.schoolId) &&
         String(row[submissionIndex('Class_ID')] || '') === assignment.classId &&
         staffAttendanceDateText_(row[submissionIndex('Attendance_Date')]) === today &&
         String(row[submissionIndex('Session')] || '') === 'FULL_DAY' &&
         ['PENDING', 'APPROVED', 'RETURNED'].indexOf(String(row[submissionIndex('Submission_Status')] || '')) >= 0;
-    })[0];
+    });
+    existingRows.sort(function (a, b) {
+      var aStatus = String(a[submissionIndex('Submission_Status')] || '').toUpperCase();
+      var bStatus = String(b[submissionIndex('Submission_Status')] || '').toUpperCase();
+      var priority = function (status) { return status === 'PENDING' ? 3 : status === 'APPROVED' ? 2 : 1; };
+      if (priority(aStatus) !== priority(bStatus)) return priority(bStatus) - priority(aStatus);
+      return String(b[submissionIndex('Submitted_At')] || '').localeCompare(String(a[submissionIndex('Submitted_At')] || ''));
+    });
+    var existingRow = existingRows[0] || null;
     if (existingRow) {
       existingSubmission = {
         submissionId: String(existingRow[submissionIndex('Submission_ID')] || ''),
