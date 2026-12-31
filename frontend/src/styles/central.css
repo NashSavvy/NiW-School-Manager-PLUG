@@ -166,3 +166,22 @@
 .staff-daily-calendar-notice p{margin:5px 0 0}
 @keyframes niw-staff-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.staff-workspace-button-spinner{animation:none;border-right-color:currentColor;border-top-color:transparent}}
+
+/* Compact 10px attendance register details */
+.staff-daily-page .staff-daily-school,
+.staff-daily-page .staff-daily-field,
+.staff-daily-page .staff-daily-field select,
+.staff-daily-page .staff-daily-register-meta,
+.staff-daily-page .staff-daily-guidance,
+.staff-daily-page .staff-daily-table,
+.staff-daily-page .staff-daily-table th,
+.staff-daily-page .staff-daily-table td,
+.staff-daily-page .staff-daily-table select,
+.staff-daily-page .staff-daily-table input,
+.staff-daily-page .staff-daily-error,
+.staff-daily-page .staff-daily-success { font-size:10px; }
+.staff-daily-page .staff-daily-register-meta strong { font-size:10px; }
+.staff-daily-page .staff-daily-correction-row { background:#fff8eb; }
+.staff-daily-page .staff-daily-correction-label { display:block; margin-top:3px; color:#9a6c2f; font-size:10px; }
+.staff-daily-page .staff-daily-table select:disabled,
+.staff-daily-page .staff-daily-table input:disabled { background:#f2f3ef; color:#8b948c; cursor:not-allowed; opacity:1; }
