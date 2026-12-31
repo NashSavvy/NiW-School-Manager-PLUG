@@ -130,14 +130,15 @@ function getSchoolStaffAttendanceRegister_(params) {
         String(row[submissionIndex('Class_ID')] || '') === assignment.classId &&
         staffAttendanceDateText_(row[submissionIndex('Attendance_Date')]) === today &&
         String(row[submissionIndex('Session')] || '') === 'FULL_DAY' &&
-        ['PENDING', 'APPROVED'].indexOf(String(row[submissionIndex('Submission_Status')] || '')) >= 0;
+        ['PENDING', 'APPROVED', 'RETURNED'].indexOf(String(row[submissionIndex('Submission_Status')] || '')) >= 0;
     })[0];
     if (existingRow) {
       existingSubmission = {
         submissionId: String(existingRow[submissionIndex('Submission_ID')] || ''),
         submissionStatus: String(existingRow[submissionIndex('Submission_Status')] || ''),
         recordedCount: Number(existingRow[submissionIndex('Recorded_Count')] || 0),
-        unrecordedCount: Number(existingRow[submissionIndex('Unrecorded_Count')] || 0)
+        unrecordedCount: Number(existingRow[submissionIndex('Unrecorded_Count')] || 0),
+        reviewNotes: String(existingRow[submissionIndex('Review_Notes')] || '')
       };
     }
   }
@@ -206,7 +207,7 @@ function submitSchoolStaffAttendance_(params) {
     schoolId: params.schoolId,
     assignmentId: assignmentId
   });
-  if (register.existingSubmission) {
+  if (register.existingSubmission && register.existingSubmission.submissionStatus !== 'RETURNED') {
     throw apiError_('ATTENDANCE_ALREADY_SUBMITTED',
       'Attendance for this class has already been submitted for today.');
   }
