@@ -12,10 +12,12 @@ type AttendanceContext = {
   effectiveClassAssignments: Assignment[]; upcomingClassAssignments: Assignment[];
 };
 type RegisterLearner = { learnerId: string; admissionNumber: string; fullName: string };
+type ReturnedEntry = {learnerId:string;status:string;reason:string;correctionFlag:boolean;correctionReason:string};
 type RegisterData = {
   assignmentId: string; classId: string; className: string;
   academicYearName: string; termName: string; attendanceDate: string;
-  session: string; attendanceReady?: boolean; attendanceBlockReason?: string; existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number; reviewNotes?: string } | null; learners: RegisterLearner[];
+  session: string; attendanceReady?: boolean; attendanceBlockReason?: string;
+  existingSubmission?: { submissionId: string; submissionStatus: string; recordedCount: number; unrecordedCount: number; reviewNotes?: string; parentSubmissionId?:string; revisionNumber?:number; entries?:ReturnedEntry[]; correctionLearnerIds?:string[] } | null; learners: RegisterLearner[];
 };
 type Mark = '' | 'PRESENT' | 'LATE' | 'ABSENT' | 'EXCUSED';
 type SubmitResult = {
@@ -41,6 +43,7 @@ export default function StaffAttendanceWorkspace() {
   const [register,setRegister]=useState<RegisterData|null>(null);
   const [marks,setMarks]=useState<Record<string,Mark>>({});
   const [reasons,setReasons]=useState<Record<string,string>>({});
+  const [correctionLearnerIds,setCorrectionLearnerIds]=useState<string[]>([]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(true);
   const [registerBusy,setRegisterBusy]=useState(false);
@@ -67,7 +70,7 @@ export default function StaffAttendanceWorkspace() {
   useEffect(()=>{
     if(!assignmentId)return;
     let active=true;
-    setRegisterBusy(true);setError('');setRegister(null);setMarks({});setReasons({});setSubmitted(null);
+    setRegisterBusy(true);setError('');setRegister(null);setMarks({});setReasons({});setCorrectionLearnerIds([]);setSubmitted(null);
     fetch('/api/school-staff/attendance-register?assignmentId='+encodeURIComponent(assignmentId),{
       credentials:'same-origin',cache:'no-store'
     }).then(async response=>{
@@ -76,6 +79,12 @@ export default function StaffAttendanceWorkspace() {
       if(active){
         const data=payload.data as RegisterData;
         setRegister(data);
+        if(data.existingSubmission?.submissionStatus==='RETURNED'){
+          const previousEntries=data.existingSubmission.entries||[];
+          setMarks(Object.fromEntries(previousEntries.filter(entry=>entry.status).map(entry=>[entry.learnerId,entry.status as Mark])));
+          setReasons(Object.fromEntries(previousEntries.filter(entry=>entry.reason).map(entry=>[entry.learnerId,entry.reason])));
+          setCorrectionLearnerIds(data.existingSubmission.correctionLearnerIds||[]);
+        }
         if(data.existingSubmission&&data.existingSubmission.submissionStatus!=='RETURNED')setSubmitted({
           submissionId:data.existingSubmission.submissionId,
           submissionStatus:data.existingSubmission.submissionStatus,
@@ -97,11 +106,11 @@ export default function StaffAttendanceWorkspace() {
 
   async function submitAttendance(){
     if(!register||!markedCount)return;
-    if(!window.confirm('Submit '+markedCount+' marked learner records for '+register.className+'? Unmarked learners will remain unrecorded.'))return;
+    if(!window.confirm((register.existingSubmission?.submissionStatus==='RETURNED'?'Resubmit the complete ':'Submit ')+register.learners.length+' learner register rows for '+register.className+'? '+markedCount+' will be marked and '+unrecordedCount+' will remain unrecorded.'))return;
     setSubmitBusy(true);setError('');
     try{
-      const entries=register.learners.filter(item=>marks[item.learnerId]).map(item=>({
-        learnerId:item.learnerId,status:marks[item.learnerId],reason:(reasons[item.learnerId]||'').trim()
+      const entries=register.learners.map(item=>({
+        learnerId:item.learnerId,status:marks[item.learnerId]||'',reason:(reasons[item.learnerId]||'').trim()
       }));
       const response=await fetch('/api/school-staff/attendance-submit',{
         method:'POST',credentials:'same-origin',
@@ -146,11 +155,21 @@ export default function StaffAttendanceWorkspace() {
               {submitted?
                 <div className="staff-daily-success" role="status"><h2>Attendance submitted successfully</h2><p>Submission reference: <strong>{submitted.submissionId}</strong></p><p>{submitted.recordedCount} marked · {submitted.unrecordedCount} unrecorded.</p><strong>{submitted.submissionStatus==='APPROVED'?'Approved attendance record.':'Pending school review — these entries are not yet official attendance records.'}</strong></div>:
                 <>
-                 {register.existingSubmission?.submissionStatus==='RETURNED'&&<div className="staff-daily-error" role="status"><strong>Correction requested by school management</strong><p>{register.existingSubmission.reviewNotes||'Please review the learner marks and submit the corrected register.'}</p><small>Previous submission: {register.existingSubmission.submissionId}</small></div>}
-                 <p className="staff-daily-guidance">Select a status only for learners whose attendance you have verified. Leaving a learner blank keeps that learner unrecorded; the system will not mark them absent automatically.</p>
+                 {register.existingSubmission?.submissionStatus==='RETURNED'&&<div className="staff-daily-error" role="status"><strong>Correction requested by school management</strong><p>{register.existingSubmission.reviewNotes||'Please review the learner marks and submit the corrected register.'}</p><small>Previous submission: {register.existingSubmission.submissionId} · Revision {Number(register.existingSubmission.revisionNumber||1)+1}</small><p>All previous marks and notes have been restored. Only flagged learner rows need editing; resubmit the complete class register.</p></div>}
+                 <p className="staff-daily-guidance">{register.existingSubmission?.submissionStatus==='RETURNED'?'Review the flagged learner rows. Existing marks for all other learners are retained and will be included in the full-class resubmission.':'Select a status only for learners whose attendance you have verified. Leaving a learner blank keeps that learner unrecorded; the system will not mark them absent automatically.'}</p>
                  {register.learners.length?
                   <div className="staff-daily-table-wrap"><table className="staff-daily-table"><thead><tr><th>Learner</th><th>Admission no.</th><th>Attendance status</th><th>Note (optional)</th></tr></thead>
-                    <tbody>{register.learners.map((learner,index)=><tr key={learner.learnerId}><td><span className="staff-daily-row-number">{index+1}</span>{learner.fullName}</td><td>{learner.admissionNumber||'—'}</td><td><select aria-label={'Attendance status for '+learner.fullName} value={marks[learner.learnerId]||''} onChange={event=>setMark(learner.learnerId,event.target.value as Mark)}><option value="">Not recorded</option><option value="PRESENT">Present</option><option value="LATE">Late</option><option value="ABSENT">Absent</option><option value="EXCUSED">Excused</option></select></td><td><input aria-label={'Optional note for '+learner.fullName} maxLength={500} value={reasons[learner.learnerId]||''} onChange={event=>setReason(learner.learnerId,event.target.value)} placeholder="Optional note"/></td></tr>)}</tbody>
+                    <tbody>{register.learners.map((learner,index)=>{
+                      const isReturned=register.existingSubmission?.submissionStatus==='RETURNED';
+                      const locked=isReturned&&correctionLearnerIds.length>0&&!correctionLearnerIds.includes(learner.learnerId);
+                      const correction=register.existingSubmission?.entries?.find(entry=>entry.learnerId===learner.learnerId);
+                      return <tr key={learner.learnerId} className={isReturned&&correctionLearnerIds.includes(learner.learnerId)?'staff-daily-correction-row':''}>
+                        <td><span className="staff-daily-row-number">{index+1}</span>{learner.fullName}{isReturned&&correctionLearnerIds.includes(learner.learnerId)&&<small className="staff-daily-correction-label">Correction required</small>}</td>
+                        <td>{learner.admissionNumber||'—'}</td>
+                        <td><select aria-label={'Attendance status for '+learner.fullName} value={marks[learner.learnerId]||''} disabled={locked} onChange={event=>setMark(learner.learnerId,event.target.value as Mark)}><option value="">Not recorded</option><option value="PRESENT">Present</option><option value="LATE">Late</option><option value="ABSENT">Absent</option><option value="EXCUSED">Excused</option></select>{correction?.correctionReason&&<small className="staff-daily-correction-label">{correction.correctionReason}</small>}</td>
+                        <td><input aria-label={'Optional note for '+learner.fullName} maxLength={500} disabled={locked} value={reasons[learner.learnerId]||''} onChange={event=>setReason(learner.learnerId,event.target.value)} placeholder="Optional note"/></td>
+                      </tr>;
+                    })}</tbody>
                   </table></div>:
                   <div className="staff-daily-empty"><h2>No active learners found</h2><p>There are no active learner records currently assigned to this class.</p></div>}
                  {!register.attendanceReady?<div className="form-notice form-notice--error staff-daily-calendar-notice" role="status"><strong>Attendance submission is paused</strong><p>{register.attendanceBlockReason||'The active academic term could not be verified. Contact the school administrator before submitting attendance.'}</p></div>:null}
