@@ -18,19 +18,22 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
   for (const section of ['Learner oversight', 'Class Manager control', 'Staff attendance', 'School-day calendar', 'Attendance reports', 'Attendance settings']) {
     assert.ok(panel.includes(section), section + ' workflow must be present');
   }
-  assert.match(panel, /Present/);
-  assert.match(panel, /Absent/);
-  assert.match(panel, /Late/);
-  assert.match(panel, /Excused/);
-  assert.match(panel, /Administrator workspace — data connection pending/);
-  assert.match(panel, /Daily learner attendance marking remains a staff-interface task/);
+  assert.match(panel, /PRESENT/);
+  assert.match(panel, /ABSENT/);
+  assert.match(panel, /LATE/);
+  assert.match(panel, /EXCUSED/);
+  assert.match(panel, /attendance-review/);
+  assert.match(panel, /Approve attendance/);
+  assert.match(panel, /Return for correction/);
+  assert.match(panel, /Unrecorded learners/);
+  assert.match(panel, /Correction reason/);
+  assert.match(panel, /Pending school review/);
+  assert.match(panel, /daily learner attendance/i);
   const manager = read('frontend/src/components/ClassManagerControlPanel.tsx');
   assert.match(manager, /Assign Class Manager/);
   assert.match(manager, /Replace Class Manager/);
   assert.match(manager, /End Class Manager responsibility/);
-  assert.match(panel, /Attendance mode/);
-  assert.match(panel, /Attendance threshold/);
-  assert.match(panel, /Allow Late status/);
+  assert.match(panel, /Attendance settings/);
 });
 
 test('Class Manager delegation is functional in the administrator attendance workspace', () => {
