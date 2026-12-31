@@ -662,3 +662,17 @@ test('subject deactivation is blocked until active offerings and teaching assign
   assert.equal(inactive.Subject_Status, 'INACTIVE');
   assert.equal(sheets.Subjects.values[1][7], 'INACTIVE');
 });
+
+
+test('academic year and term replacements are exposed only through authenticated CSRF-protected PATCH routes', () => {
+  const apiSource = fs.readFileSync(path.join(__dirname, '..', 'api', 'school-admin', '[action].js'), 'utf8');
+  const centralSource = fs.readFileSync(path.join(__dirname, '..', 'backend', 'apps-script', 'Code.gs'), 'utf8');
+  assert.match(apiSource, /'academic-year':\s*\{\s*method:\s*'PATCH',\s*scriptAction:\s*'updateSchoolAcademicYear'/);
+  assert.match(apiSource, /'academic-term':\s*\{\s*method:\s*'PATCH',\s*scriptAction:\s*'updateSchoolAcademicTerm'/);
+  assert.match(apiSource, /if \(academicRoute\.method !== 'GET'\)\s*\{\s*assertSchoolCsrf\(req\);/);
+  assert.match(apiSource, /const user = await verifySchoolSession\(req\);/);
+  assert.match(centralSource, /'updateSchoolAcademicYear'/);
+  assert.match(centralSource, /'updateSchoolAcademicTerm'/);
+  assert.match(centralSource, /case 'updateSchoolAcademicYear':\s*data = updateSchoolAcademicYear_\(params\);/);
+  assert.match(centralSource, /case 'updateSchoolAcademicTerm':\s*data = updateSchoolAcademicTerm_\(params\);/);
+});
