@@ -406,10 +406,23 @@ function reviewSchoolStaffAttendanceSubmission_(params) {
       if(duplicate)throw apiError_('ATTENDANCE_OFFICIAL_RECORD_CONFLICT','Official attendance already exists for this class, date and session. Nothing was changed.');
       var ls=ss.getSheetByName('Learners');if(!ls)throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE','Learner register is unavailable.');
       var lv=ls.getDataRange().getValues(),lh=lv[0].map(function(x){return String(x||'').trim();}),allowed={};
-      lv.slice(1).forEach(function(x){if(String(x[lh.indexOf('School_ID')])===String(context.schoolId)&&String(x[lh.indexOf('Learner_Status')]).toUpperCase()==='ACTIVE')allowed[String(x[lh.indexOf('Learner_ID')])]=true;});
+      var historySheet=ss.getSheetByName('Learner_Class_History');
+      if(!historySheet)throw apiError_('SCHOOL_WORKBOOK_SCHEMA_INCOMPLETE','Learner class history is unavailable.');
+      var hv=historySheet.getDataRange().getValues(),hh=hv[0].map(function(x){return String(x||'').trim();});
+      var historyByLearner={};
+      hv.slice(1).forEach(function(x){
+        if(String(x[hh.indexOf('School_ID')])!==String(context.schoolId)||String(x[hh.indexOf('Class_ID')])!==classId||String(x[hh.indexOf('Status')]||'ACTIVE').toUpperCase()!=='ACTIVE')return;
+        var startDate=staffAttendanceDateText_(x[hh.indexOf('Start_Date')]),endDate=staffAttendanceDateText_(x[hh.indexOf('End_Date')]);
+        if((!startDate||startDate<=date)&&(!endDate||endDate>=date))historyByLearner[String(x[hh.indexOf('Learner_ID')])]=true;
+      });
+      lv.slice(1).forEach(function(x){
+        if(String(x[lh.indexOf('School_ID')])!==String(context.schoolId)||String(x[lh.indexOf('Learner_Status')]).toUpperCase()!=='ACTIVE')return;
+        var learnerId=String(x[lh.indexOf('Learner_ID')]),currentClass=String(x[lh.indexOf('Current_Class_ID')]||'');
+        if(currentClass===classId||historyByLearner[learnerId])allowed[learnerId]=true;
+      });
       var seen={},rowsToWrite=entries.map(function(x){
         var learnerId=String(x[it.ix('Learner_ID')]),status=String(x[it.ix('Attendance_Status')]).toUpperCase();
-        if(!allowed[learnerId]||seen[learnerId]||['PRESENT','LATE','ABSENT','EXCUSED'].indexOf(status)<0)throw apiError_('ATTENDANCE_SUBMISSION_DATA_INVALID','The submission contains an invalid, duplicate or inactive learner.');
+        if(!allowed[learnerId]||seen[learnerId]||['PRESENT','LATE','ABSENT','EXCUSED'].indexOf(status)<0)throw apiError_('ATTENDANCE_SUBMISSION_DATA_INVALID','The submission contains an invalid, duplicate, inactive or out-of-class learner.');
         seen[learnerId]=true;
         var record={Attendance_ID:'ATR-'+Utilities.getUuid().replace(/-/g,'').substring(0,16).toUpperCase(),School_ID:String(context.schoolId),Learner_ID:learnerId,Class_ID:classId,Academic_Year_ID:String(row[s.ix('Academic_Year_ID')]),Term_ID:String(row[s.ix('Term_ID')]),Attendance_Date:date,Session:session,Attendance_Status:status,Reason:String(x[it.ix('Reason')]||''),Recorded_By:String(row[s.ix('Submitted_By')]),Recorded_At:String(row[s.ix('Submitted_At')]||now),Updated_At:now,Entry_Revision:1,Supersedes_Attendance_ID:''};
         return o.h.map(function(h){return Object.prototype.hasOwnProperty.call(record,h)?record[h]:'';});
