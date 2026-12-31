@@ -750,7 +750,7 @@ test('Staff Register and Teaching Allocation expose and lock preliminary classes
   assert.match(allocation,/preliminaryClassIds/);
   assert.match(allocation,/disabled=\{locked\}/);
   assert.match(schema,/"Staff_Teaching_Class_Selections": \[/);
-  assert.match(schema,/SCHEMA_VERSION_ = '1\.7\.0'/);
+  assert.match(schema,/SCHEMA_VERSION_ = '1\.8\.0'/);
 });
 
 
