@@ -28,7 +28,7 @@ test('Attendance workspace separates learner, staff, calendar and reporting work
   assert.match(panel, /Unrecorded learners/);
   assert.match(panel, /Correction reason/);
   assert.match(panel, /Pending school review/);
-  assert.match(panel, /daily learner attendance/i);
+  assert.match(panel, /Learner attendance review/);
   const manager = read('frontend/src/components/ClassManagerControlPanel.tsx');
   assert.match(manager, /Assign Class Manager/);
   assert.match(manager, /Replace Class Manager/);
@@ -83,7 +83,7 @@ test('Learner attendance is explicitly designed for permanent-ID terminal report
   assert.match(panel, /permanent Learner ID/);
   assert.match(panel, /permanent Learner ID/);
   assert.match(panel, /Number Attended \/ Total School Attendance Days/);
-  assert.match(panel, /unrecorded learners/);
+  assert.match(panel, /Unrecorded learners/i);
 });
 
 test('Attendance UI reflects the approved attendance-summary domain and school-day calendar rules', () => {
