@@ -42,6 +42,8 @@ function doGet() {
       'getSchoolStaffAttendanceContext',
       'getSchoolStaffAttendanceRegister',
       'submitSchoolStaffAttendance',
+      'getSchoolAttendanceReviewWorkspace',
+      'reviewSchoolStaffAttendanceSubmission',
       'getSchoolDashboardSummary',
       'getSchoolManagementWorkspace',
       'updateSchoolProfile',
@@ -172,6 +174,12 @@ function doPost(event) {
           break;
         case 'submitSchoolStaffAttendance':
           data = submitSchoolStaffAttendance_(params);
+          break;
+        case 'getSchoolAttendanceReviewWorkspace':
+          data = getSchoolAttendanceReviewWorkspace_(params);
+          break;
+        case 'reviewSchoolStaffAttendanceSubmission':
+          data = reviewSchoolStaffAttendanceSubmission_(params);
           break;
         case 'getSchoolDashboardSummary':
           data = getSchoolDashboardSummary_(params);
