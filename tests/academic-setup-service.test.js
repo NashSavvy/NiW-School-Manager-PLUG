@@ -82,7 +82,7 @@ function makeContext() {
       })
     },
     Utilities: {
-      getUuid: () => '00000000-0000-4000-8000-' + String(++id).padStart(12, '0'),
+      getUuid: () => String(++id).padStart(8, '0') + '-0000-4000-8000-000000000000',
       formatDate: (date) => date.toISOString().slice(0, 10)
     },
     getSchoolAdminMembership_: (params) => {
